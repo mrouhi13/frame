@@ -1,0 +1,29 @@
+/* Frame's own layout. Everything else comes from the GR III tokens and components. */
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: manipulation; -webkit-text-size-adjust: 100%; }
+/* The page scrolls in an inner scroller, so the document never moves (a GR III rule for Home Screen apps). */
+#root {
+  position: fixed; inset: 0; overflow-y: auto; overscroll-behavior: contain;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + var(--space-28)) env(safe-area-inset-left);
+}
+.app { max-width: 520px; margin: 0 auto; }
+.main { padding: 0 var(--space-16); }
+.preview { display: grid; place-items: center; -webkit-user-select: none; user-select: none; }
+.preview canvas { display: block; touch-action: none; cursor: grab; box-shadow: 0 0 0 1px var(--line); }
+.empty {
+  display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 3; padding: var(--space-24); box-sizing: border-box;
+  border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface);
+  color: var(--ink-muted); font: 400 10.5px/15px var(--font-sans); letter-spacing: .01em; text-align: center; cursor: pointer;
+}
+.controls { display: grid; gap: var(--space-24); padding: var(--space-24) var(--space-16) 0; }
+.section { display: grid; gap: var(--space-12); }
+.slider-row { padding: var(--space-14); }
+.export { display: grid; gap: var(--space-12); }
+.error { color: var(--danger); }
+
+/* iPad landscape and wider: the frame on the left, the controls beside it. */
+@media (min-width: 900px) {
+  .app { max-width: 1280px; display: grid; grid-template-columns: minmax(0, 1fr) 380px; grid-template-rows: auto 1fr; column-gap: var(--space-8); }
+  .gr-header { grid-column: 1 / -1; }
+  .main { position: sticky; top: 0; align-self: start; }
+  .controls { padding-top: 0; }
+}
