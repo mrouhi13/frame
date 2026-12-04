@@ -1,4 +1,16 @@
-/* Frame's own layout. Everything else comes from the GR III tokens and components. */
+/* Frame's own layout and motion. Everything else comes from the GR III tokens and components. */
+:root {
+  /* Motion, as Porter: ease-out for most, a small overshoot (spring) for selection markers. */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-spring: cubic-bezier(0.32, 1.25, 0.5, 1);
+  --dur-press: 140ms;
+  --dur-base: 220ms;
+  --dur-panel: 320ms;
+  /* Pressed: a brief darkening of whatever fill is there. */
+  --press: #0000001f;
+}
+
 html, body { height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 /* The page scrolls in an inner scroller, so the document never moves (a GR III rule for Home Screen apps). */
 #root {
@@ -6,24 +18,64 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; touch-ac
   padding: env(safe-area-inset-top) env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + var(--space-28)) env(safe-area-inset-left);
 }
 .app { max-width: 520px; margin: 0 auto; }
-.main { padding: 0 var(--space-16); }
+/* The frame stays pinned while the options scroll under it, so every change shows at once. */
+.main { position: sticky; top: 0; z-index: 2; padding: var(--space-8) var(--space-16) var(--space-12); background: var(--canvas); }
 .preview { display: grid; place-items: center; -webkit-user-select: none; user-select: none; }
-.preview canvas { display: block; touch-action: none; cursor: grab; box-shadow: 0 0 0 1px var(--line); }
+.preview canvas { display: block; touch-action: none; cursor: grab; box-shadow: 0 0 0 1px var(--line); animation: stage-in var(--dur-base) var(--ease-out); }
 .empty {
   display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 3; padding: var(--space-24); box-sizing: border-box;
   border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface);
   color: var(--ink-muted); font: 400 10.5px/15px var(--font-sans); letter-spacing: .01em; text-align: center; cursor: pointer;
 }
-.controls { display: grid; gap: var(--space-24); padding: var(--space-24) var(--space-16) 0; }
-.section { display: grid; gap: var(--space-12); }
+.controls { display: flex; flex-direction: column; gap: var(--space-24); padding: var(--space-12) var(--space-16) 0; }
+/* Flex, not grid: a grid track can't go below 0, so a closed fold's negative margin couldn't cancel its gap. */
+.section { display: flex; flex-direction: column; gap: var(--space-12); }
 .slider-row { padding: var(--space-14); }
 .export { display: grid; gap: var(--space-12); }
-.error { color: var(--danger); }
+.error { color: var(--danger); animation: fade-in var(--dur-base) var(--ease-out); }
+/* Ratio chips run to the screen's edges and scroll sideways. */
+.section .gr-chips { margin: 0 calc(-1 * var(--space-16)); padding: 0 var(--space-16); }
+.custom-ratio { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--space-8); }
+.custom-ratio__colon { font: 400 16px/1 var(--font-mono); color: var(--ink-muted); }
+.custom-ratio .gr-field__input { font-family: var(--font-mono); text-align: center; }
+
+/* Pressed: a control presses in to 0.97 and its fill darkens a step; a row only darkens. */
+.gr-btn, .gr-icon-btn, .gr-chip, .gr-picker__cell, .empty, .gr-seg__opt {
+  transition: scale 150ms var(--ease-out), background-color 150ms var(--ease-out), border-color 150ms var(--ease-out),
+    color 150ms var(--ease-out), opacity 150ms var(--ease-out);
+}
+.gr-btn:active:not(:disabled), .gr-icon-btn:active, .gr-chip:active, .empty:active { scale: .97; background-image: linear-gradient(var(--press), var(--press)); }
+.gr-picker__cell:active:not(:disabled) { background-image: linear-gradient(var(--press), var(--press)); }
+
+/* Segmented control: the selected segment is one marker that springs to the new choice. */
+.seg { position: relative; isolation: isolate; }
+.seg-thumb {
+  position: absolute; top: 0; left: 0; z-index: 1; pointer-events: none;
+  border-radius: calc(var(--radius-md) - var(--space-4)); background: var(--control);
+  transition: transform 420ms var(--ease-spring), width 420ms var(--ease-spring);
+}
+.seg .gr-seg__opt { position: relative; z-index: 2; }
+.seg .gr-seg__opt.is-active { background: none; }
+
+/* Options that depend on another fold open and closed; folded, they take no space and can't be reached. */
+.reveal { display: grid; grid-template-rows: 0fr; margin-top: calc(-1 * var(--gap)); opacity: 0;
+  transition: grid-template-rows var(--dur-panel) var(--ease-out), opacity var(--dur-base) var(--ease-out); }
+.reveal.is-open { grid-template-rows: 1fr; opacity: 1; }
+.reveal__inner { display: grid; gap: var(--gap); min-height: 0; overflow: hidden; }
+.reveal__inner > :first-child { margin-top: var(--gap); }
+
+@keyframes stage-in { from { opacity: .4; } }
+@keyframes fade-in { from { opacity: 0; } }
 
 /* iPad landscape and wider: the frame on the left, the controls beside it. */
 @media (min-width: 900px) {
   .app { max-width: 1280px; display: grid; grid-template-columns: minmax(0, 1fr) 380px; grid-template-rows: auto 1fr; column-gap: var(--space-8); }
   .gr-header { grid-column: 1 / -1; }
-  .main { position: sticky; top: 0; align-self: start; }
+  .main { align-self: start; padding-top: 0; }
   .controls { padding-top: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  .gr-spinner { animation-duration: 2.4s !important; }
 }

@@ -1,5 +1,5 @@
 // Offline: the app's own files are cached on install and served from the cache. Bump VERSION on every deploy.
-const VERSION = 'frame-v1';
+const VERSION = 'frame-v3';
 const FILES = [
   './', 'index.html', 'app.css', 'app.js', 'frame.js', 'manifest.webmanifest',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',

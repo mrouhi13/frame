@@ -22,19 +22,28 @@
     return parts.join('   ');
   }
 
-  // en-US to match the reference frames; ICU puts U+202F before AM/PM, which the mono font has no glyph for.
-  const fmtDate = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-  const fmtTime = (d) => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/[  ]/g, ' ');
+  // Built from parts, so they never depend on the device's locale (and never get ICU's narrow space before AM/PM).
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const p2 = (n) => String(n).padStart(2, '0');
+  const DATE_FORMATS = {
+    mdy: (d) => MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear(), // Dec 2, 2026
+    dmy: (d) => d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear(), // 2 Dec 2026
+    iso: (d) => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()), // 2026-12-02
+    dot: (d) => p2(d.getDate()) + '.' + p2(d.getMonth() + 1) + '.' + d.getFullYear(), // 02.12.2026
+  };
+  const fmtDate = (d, f) => (DATE_FORMATS[f] || DATE_FORMATS.mdy)(d);
+  const fmtTime = (d, clock) => clock === '24'
+    ? p2(d.getHours()) + ':' + p2(d.getMinutes())
+    : ((d.getHours() + 11) % 12 + 1) + ':' + p2(d.getMinutes()) + (d.getHours() < 12 ? ' AM' : ' PM');
 
   // ---- Crop ---------------------------------------------------------------
 
-  // Ratios follow the photo's orientation: a portrait photo gets 4:5, 2:3, 9:16.
-  function ratios(W, H) {
-    const portrait = H > W;
-    return [{ id: 'orig', label: 'Original', value: 0 }].concat([[1, 1], [5, 4], [3, 2], [16, 9]].map(([a, b]) => {
+  // Preset ratios in the chosen orientation: landscape 5:4, 3:2, 16:9; portrait 4:5, 2:3, 9:16.
+  function ratios(portrait) {
+    return [[1, 1], [5, 4], [3, 2], [16, 9]].map(([a, b]) => {
       const [x, y] = portrait ? [b, a] : [a, b];
       return { id: a + ':' + b, label: x + ':' + y, value: x / y };
-    }));
+    });
   }
 
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -51,7 +60,8 @@
   // ---- Layout and drawing ---------------------------------------------------
 
   // Every size is a % of the photo's width, so a frame looks the same at any resolution.
-  const K = { name: 2.8, meta: 2.2, line: 4.4, radius: 2.5, minInset: 3, cap: 0.73 };
+  // radius: measured on the reference frames, a circular corner of 5.4% of the photo's width.
+  const K = { name: 2.8, meta: 2.2, line: 4.4, radius: 5.4, minInset: 3, cap: 0.73 };
   const THEMES = {
     light: { bg: '#ffffff', ink: '#111111', muted: 'rgba(17,17,17,.55)' },
     dark: { bg: '#0e0e0e', ink: '#ededed', muted: 'rgba(237,237,237,.55)' },
@@ -134,6 +144,80 @@
     return out;
   }
 
+  // Lossless metadata removal for a JPEG: the image data is kept byte for byte, with what decoding needs (tables,
+  // frame header, colour profile, Adobe colour transform). EXIF, XMP, IPTC, comments, other APP blocks and anything
+  // after the image's end (cameras append preview images there, with their own EXIF) are dropped. Null if not a JPEG.
+  // shortcut: APP/COM blocks between the scans of a progressive JPEG are kept; cameras don't write them.
+  function cleanJPEG(buf) {
+    if (buf[0] !== 0xff || buf[1] !== 0xd8) return null;
+    const ascii = (a, b) => String.fromCharCode.apply(null, buf.subarray(a, b));
+    const parts = [buf.subarray(0, 2)];
+    let i = 2;
+    for (;;) {
+      if (i + 4 > buf.length || buf[i] !== 0xff) return null;
+      const m = buf[i + 1];
+      if (m === 0xff) { i++; continue; } // fill byte
+      if (m === 0xda) { // the scans: up to the first EOI (inside the data an FF is always followed by 00 or RSTn)
+        let end = i + 2;
+        while (end + 1 < buf.length && !(buf[end] === 0xff && buf[end + 1] === 0xd9)) end++;
+        if (end + 1 >= buf.length) return null;
+        parts.push(buf.subarray(i, end + 2));
+        break;
+      }
+      const len = (buf[i + 2] << 8) | buf[i + 3];
+      const meta = (m >= 0xe0 && m <= 0xef) || m === 0xfe;
+      const needed = (m === 0xe2 && ascii(i + 4, i + 16) === 'ICC_PROFILE\0') || (m === 0xee && ascii(i + 4, i + 9) === 'Adobe');
+      if (!meta || needed) parts.push(buf.subarray(i, i + 2 + len));
+      i += 2 + len;
+    }
+    const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+    parts.reduce((o, p) => (out.set(p, o), o + p.length), 0);
+    return out;
+  }
+
+  // ---- RAW (DNG) --------------------------------------------------------------
+
+  // Browsers can't decode RAW files, but a DNG carries the camera's own JPEG rendering. This finds the
+  // largest embedded JPEG preview and the RAW's orientation; null when the file isn't TIFF-based or has none.
+  // shortcut: reads single-strip and JPEGInterchangeFormat previews only; tiled previews are skipped.
+  function rawPreview(buf) {
+    const le = buf[0] === 0x49 && buf[1] === 0x49 && buf[2] === 42;
+    if (!le && !(buf[0] === 0x4d && buf[1] === 0x4d && buf[3] === 42)) return null;
+    const v = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+    const u16 = (o) => v.getUint16(o, le), u32 = (o) => v.getUint32(o, le);
+    const first = u32(4), seen = new Set();
+    let best = null, orientation = 1;
+    (function walk(off, depth) {
+      if (!off || off + 2 > buf.length || seen.has(off) || depth > 4) return;
+      seen.add(off);
+      const n = u16(off), t = {};
+      for (let i = 0; i < n && off + 14 + i * 12 <= buf.length; i++) {
+        const p = off + 2 + i * 12, type = u16(p + 2), cnt = u32(p + 4);
+        t[u16(p)] = { cnt, val: type === 3 && cnt === 1 ? u16(p + 8) : u32(p + 8) };
+      }
+      const g = (k) => t[k] && t[k].val;
+      if (off === first && t[274]) orientation = g(274);
+      const lossy = (g(259) === 6 || g(259) === 7) && g(262) !== 32803 && g(262) !== 34892; // not the CFA or linear raw data
+      const [start, len] = t[513] ? [g(513), g(514)] : lossy && t[273] && t[273].cnt === 1 ? [g(273), g(279)] : [0, 0];
+      if (len && start + len <= buf.length && buf[start] === 0xff && buf[start + 1] === 0xd8 && (!best || len > best.length)) best = buf.subarray(start, start + len);
+      if (t[330]) for (let i = 0; i < t[330].cnt; i++) walk(t[330].cnt === 1 ? g(330) : u32(g(330) + 4 * i), depth + 1);
+      if (off + 6 + n * 12 <= buf.length) walk(u32(off + 2 + n * 12), depth);
+    })(first, 0);
+    return best && { jpeg: best, orientation };
+  }
+
+  // The preview has no orientation of its own: a minimal EXIF block with the RAW's lets the browser turn it upright.
+  function withOrientation(jpeg, o) {
+    if (!(o > 1 && o <= 8)) return jpeg;
+    const app1 = Uint8Array.of(0xff, 0xe1, 0, 34, 0x45, 0x78, 0x69, 0x66, 0, 0, 0x4d, 0x4d, 0, 42, 0, 0, 0, 8,
+      0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, o, 0, 0, 0, 0, 0, 0);
+    const out = new Uint8Array(jpeg.length + app1.length);
+    out.set(jpeg.subarray(0, 2));
+    out.set(app1, 2);
+    out.set(jpeg.subarray(2), 2 + app1.length);
+    return out;
+  }
+
   // ---- PNG ------------------------------------------------------------------
 
   const CRC = new Int32Array(256).map((_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n; });
@@ -211,5 +295,5 @@
     finally { cv.width = cv.height = 0; } // free the strip's memory on iOS
   }
 
-  root.Frame = { fmtCamera, fmtSettings, fmtDate, fmtTime, ratios, cropRect, clamp, layout, draw, jpegICC, crc32, encodePNG, exportPNG, THEMES };
+  root.Frame = { fmtCamera, fmtSettings, fmtDate, fmtTime, DATE_FORMATS, ratios, cropRect, clamp, layout, draw, jpegICC, cleanJPEG, rawPreview, withOrientation, crc32, encodePNG, exportPNG, THEMES };
 })(typeof window !== 'undefined' ? window : globalThis);

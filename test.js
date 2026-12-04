@@ -12,15 +12,19 @@ assert.equal(F.fmtSettings({}), '');
 assert.equal(F.fmtCamera({ Make: 'RICOH IMAGING COMPANY, LTD.', Model: 'RICOH GR III' }), 'RICOH GR III');
 assert.equal(F.fmtCamera({ Make: 'FUJIFILM', Model: 'X100V' }), 'FUJIFILM X100V');
 const d = new Date(2026, 11, 2, 16, 8);
-assert.equal(F.fmtDate(d), 'Dec 2, 2026');
-assert.equal(F.fmtTime(d), '4:08 PM');
+assert.deepEqual(['mdy', 'dmy', 'iso', 'dot', 'nope'].map((f) => F.fmtDate(d, f)), ['Dec 2, 2026', '2 Dec 2026', '2026-12-02', '02.12.2026', 'Dec 2, 2026']);
+assert.equal(F.fmtTime(d, '12'), '4:08 PM');
+assert.equal(F.fmtTime(d, '24'), '16:08');
+assert.equal(F.fmtTime(new Date(2026, 0, 1, 0, 5), '12'), '12:05 AM');
+assert.equal(F.fmtTime(new Date(2026, 0, 1, 12, 0), '12'), '12:00 PM');
 
 // Crop
 assert.deepEqual(F.cropRect(6000, 4000, 0, 1, 3000, 2000), { x: 0, y: 0, w: 6000, h: 4000 });
 assert.deepEqual(F.cropRect(6000, 4000, 1, 1, 0, 0), { x: 0, y: 0, w: 4000, h: 4000 });
 assert.deepEqual(F.cropRect(6000, 4000, 1, 2, 9999, 9999), { x: 4000, y: 2000, w: 2000, h: 2000 });
-assert.equal(F.ratios(4000, 6000)[2].label, '4:5');
-assert.equal(F.ratios(6000, 4000)[2].label, '5:4');
+assert.deepEqual(F.ratios(true).map((r) => r.label), ['1:1', '4:5', '2:3', '9:16']);
+assert.deepEqual(F.ratios(false).map((r) => r.label), ['1:1', '5:4', '3:2', '16:9']);
+assert.equal(F.ratios(true)[1].value, 4 / 5);
 
 // Layout: no details means an even border; details add rows below the photo
 const crop = { x: 0, y: 0, w: 1000, h: 800 };
@@ -38,6 +42,41 @@ const seg = (seq, bytes) => { const body = [...Buffer.from('ICC_PROFILE\0'), seq
 const jpeg = Uint8Array.from([0xff, 0xd8, ...seg(2, [3, 4]), ...seg(1, [1, 2]), 0xff, 0xda, 0, 2]);
 assert.deepEqual([...F.jpegICC(jpeg)], [1, 2, 3, 4]);
 assert.equal(F.jpegICC(Uint8Array.from([0xff, 0xd8, 0xff, 0xda, 0, 2])), null);
+
+// JPEG cleaning: drops EXIF, XMP, comments and what follows the image; keeps tables, ICC, Adobe and the data
+{
+  const seg = (m, text, extra = []) => { const body = [...Buffer.from(text, 'latin1'), ...extra]; return [0xff, m, (body.length + 2) >> 8, (body.length + 2) & 255, ...body]; };
+  const kept = [...seg(0xdb, 'Q'), ...seg(0xe2, 'ICC_PROFILE\0', [1, 1, 9]), ...seg(0xee, 'Adobe', [0]), ...seg(0xc0, 'F'), ...seg(0xc4, 'H')];
+  const scan = [0xff, 0xda, 0, 3, 1, 0x12, 0xff, 0x00, 0x34, 0xff, 0xd0, 0x56, 0xff, 0xd9];
+  const jpeg = Uint8Array.from([0xff, 0xd8, ...seg(0xe0, 'JFIF\0'), ...seg(0xe1, 'Exif\0\0GPS'), ...kept.slice(0, 5), ...seg(0xfe, 'comment'),
+    ...seg(0xe1, 'http://ns.adobe.com/xap/1.0/\0'), ...kept.slice(5), ...seg(0xe2, 'MPF\0'), ...scan, 0xff, 0xd8, 0xff, 0xe1, 0, 4, 1, 2, 0xff, 0xd9]);
+  assert.deepEqual([...F.cleanJPEG(jpeg)], [0xff, 0xd8, ...kept, ...scan]);
+  assert.equal(F.cleanJPEG(Uint8Array.from([0x89, 0x50])), null);
+  assert.equal(F.cleanJPEG(Uint8Array.from([0xff, 0xd8, ...seg(0xe1, 'Exif'), 0xff, 0xda, 0, 2, 1])), null); // no end: refuse, don't guess
+}
+
+// DNG: picks the embedded JPEG preview (not the CFA raw data) and the RAW's orientation
+{
+  const b = Buffer.alloc(182);
+  const entry = (p, tag, type, cnt, val) => { b.writeUInt16LE(tag, p); b.writeUInt16LE(type, p + 2); b.writeUInt32LE(cnt, p + 4); type === 3 ? b.writeUInt16LE(val, p + 8) : b.writeUInt32LE(val, p + 8); };
+  b.write('II', 0, 'latin1'); b.writeUInt16LE(42, 2); b.writeUInt32LE(8, 4);
+  b.writeUInt16LE(2, 8); entry(10, 274, 3, 1, 6); entry(22, 330, 4, 2, 38); // IFD0: orientation, two SubIFDs
+  b.writeUInt32LE(46, 38); b.writeUInt32LE(100, 42);
+  const sub = (off, photometric, start, len) => { b.writeUInt16LE(4, off); entry(off + 2, 259, 3, 1, 7); entry(off + 14, 262, 3, 1, photometric); entry(off + 26, 273, 4, 1, start); entry(off + 38, 279, 4, 1, len); };
+  sub(46, 6, 154, 8); // the preview
+  sub(100, 32803, 162, 20); // the CFA raw data: bigger, but must be skipped
+  Buffer.from([0xff, 0xd8, 0xff, 0xdb, 0, 2, 0xff, 0xd9]).copy(b, 154);
+  Buffer.from([0xff, 0xd8]).copy(b, 162);
+  const raw = F.rawPreview(new Uint8Array(b));
+  assert.equal(raw.orientation, 6);
+  assert.deepEqual([...raw.jpeg], [0xff, 0xd8, 0xff, 0xdb, 0, 2, 0xff, 0xd9]);
+  const turned = F.withOrientation(raw.jpeg, 6);
+  assert.deepEqual([...turned.subarray(0, 4)], [0xff, 0xd8, 0xff, 0xe1]);
+  assert.equal(turned[2 + 29], 6);
+  assert.deepEqual([...turned.subarray(38)], [0xff, 0xdb, 0, 2, 0xff, 0xd9]);
+  assert.equal(F.withOrientation(raw.jpeg, 1), raw.jpeg);
+  assert.equal(F.rawPreview(Uint8Array.from([0xff, 0xd8, 0xff, 0xd9])), null);
+}
 
 // PNG: decodes back to the exact pixels, and holds no chunk but IHDR, the colour tag, IDAT and IEND
 function readPNG(buf) {
