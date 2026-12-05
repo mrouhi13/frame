@@ -47,6 +47,15 @@ assert.deepEqual(ref.lines.map((l) => [l.left || '', l.right || '', l.y]),
 assert.deepEqual([ref.inset, ref.H], [73, 1066]);
 // Corners: the reference's 5.4% by default, adjustable, square when there's no border
 assert.deepEqual([ref.r, F.layout(crop, 6, {}, 2).r, F.layout(crop, 0, {}, 8).r], [54, 20, 0]);
+// Fit: the paper grows to exactly the shape, never taller, with the print centred and its own size unchanged
+for (const [fw, fh] of [[1, 1], [4, 5], [3, 4], [9, 16]]) {
+  const f = F.layout(crop, 6, { camera: 'GR', settings: '28mm' }, undefined, [fw, fh]), p = F.layout(crop, 6, { camera: 'GR', settings: '28mm' });
+  assert.equal(f.W * fh, f.H * fw);
+  assert.ok(f.W >= p.W && f.H >= p.H && (f.W - p.W < fw || f.H - p.H < fh)); // tight on one side
+  assert.deepEqual([f.pw, f.ph, f.ox, f.oy, f.lines], [p.W, p.H, (f.W - p.W) >> 1, (f.H - p.H) >> 1, p.lines]);
+}
+assert.deepEqual([none.ox, none.oy, none.pw], [0, 0, none.W]);
+
 // No place: settings and date share the row under the camera name
 assert.deepEqual(F.layout(crop, 6, { camera: 'GR', settings: '28mm', when: 'Dec 2' }).lines.map((l) => l.y), [925, 983]);
 

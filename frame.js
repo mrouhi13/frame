@@ -85,7 +85,8 @@
   // d: { camera, location, settings, when }; empty strings are hidden and leave no gap.
   // As the reference: the camera name alone on top; settings and the date share the bottom row, with the place
   // stacked just above the date on the right.
-  function layout(crop, border, d, radius = K.radius) {
+  // fit: [w, h], an Instagram shape. The paper grows to exactly that shape, the print centred on it.
+  function layout(crop, border, d, radius = K.radius, fit = null) {
     const u = crop.w / 100;
     const b = Math.round(border * u);
     const right = [d.location, d.when].filter(Boolean);
@@ -98,8 +99,11 @@
       lines.push({ y, left: d.settings, right: right[right.length - 1] });
     }
     lines.forEach((ln) => { ln.y = Math.round(ln.y); });
-    const H = lines.length ? Math.round(y + K.foot * u) : crop.h + 2 * b;
-    return { W: crop.w + 2 * b, H, b, u, inset: b + Math.round(K.inset * u), r: b ? radius * u : 0, crop, lines };
+    const pw = crop.w + 2 * b, ph = lines.length ? Math.round(y + K.foot * u) : crop.h + 2 * b;
+    // The smallest whole multiple of the shape that holds the print, so the ratio is exact and never taller than asked.
+    const n = fit ? Math.max(Math.ceil(pw / fit[0]), Math.ceil(ph / fit[1])) : 0;
+    const W = fit ? fit[0] * n : pw, H = fit ? fit[1] * n : ph;
+    return { W, H, ox: (W - pw) >> 1, oy: (H - ph) >> 1, pw, ph, b, u, inset: b + Math.round(K.inset * u), r: b ? radius * u : 0, crop, lines };
   }
 
   function fit(ctx, text, maxW) {
@@ -115,13 +119,15 @@
     ctx.fillStyle = c.bg;
     ctx.fillRect(0, 0, L.W, L.H);
     ctx.save();
+    ctx.translate(L.ox, L.oy); // the print on its sheet
+    ctx.save();
     ctx.beginPath();
     ctx.roundRect(b, b, crop.w, crop.h, L.r);
     ctx.clip();
     ctx.drawImage(src, crop.x * sf, crop.y * sf, crop.w * sf, crop.h * sf, b, b, crop.w, crop.h);
     ctx.restore();
     ctx.textBaseline = 'alphabetic';
-    const xL = L.inset, xR = L.W - L.inset;
+    const xL = L.inset, xR = L.pw - L.inset;
     for (const ln of L.lines) {
       let used = 0;
       if (ln.left) {
@@ -139,6 +145,7 @@
         ctx.fillText(fit(ctx, ln.right, xR - xL - used), xR, ln.y);
       }
     }
+    ctx.restore();
   }
 
   // ---- Colour ---------------------------------------------------------------

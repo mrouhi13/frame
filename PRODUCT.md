@@ -38,6 +38,7 @@ Three things together set Frame apart:
 **Tools:**
 - **Crop:** free, or to a fixed ratio.
 - **Frame:** none, light or dark, with adjustable border and corner radius.
+- **Fit:** the frame's paper grows to exactly Instagram's 1:1, 4:5, 3:4 or 9:16, with the print centred on it, so Instagram shows it whole. It adds paper only and never crops the photo.
 - **Details:** camera, settings, place, and date and time, each of which can be turned off. The place can be edited. The date reads Dec 02, 2026, Dec 2026 or December 02; the time shows the hour alone, 24-hour or 12-hour.
 - **Slice:** a grid of up to 5 × 3. It is available only with the frame off.
 - **Metadata:** remove it (on by default), with a list of what the photo carries.
@@ -57,7 +58,6 @@ Three things together set Frame apart:
 **Network:** when a photo has GPS, its coordinates are sent to OpenStreetMap Nominatim to look up a place name. This is the only data that leaves the device.
 
 **Undecided:**
-- Fitting the frame to Instagram's 4:5 or 9:16 shapes.
 - Batch framing of several photos at once.
 
 ## Brand Commitments

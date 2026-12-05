@@ -60,13 +60,31 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 .gr-icon-btn::after { content: ""; position: absolute; inset: -5px; }
 
 .stage { grid-area: stage; position: relative; display: grid; place-items: center; min-height: 0; margin: var(--space-16) var(--gutter); -webkit-user-select: none; user-select: none; }
-.shot { position: relative; display: grid; }
+/* One cell for all: opening another photo shows its spinner where the photo was, not in a row under it. */
+.stage > * { grid-area: 1 / 1; }
+.shot { position: relative; display: grid; transition: opacity var(--dur-base) var(--ease-out); }
+/* The photo shown steps aside for the next one's spinner, after the spinner's own pause, so a quick open doesn't flash. */
+.stage:has(> .loading) > .shot { opacity: 0; transition-delay: 120ms; }
+/* Opening the first photo, the empty frame holds and the spinner takes the place of its words, after the same pause. If
+   the photo can't be opened the words come back and the marks don't draw again. */
+.stage:has(> .loading) > .empty > :not(.empty__mark) { visibility: hidden; transition: visibility 0s 120ms; }
 .stage canvas { display: block; touch-action: none; cursor: grab; box-shadow: 0 0 0 1px var(--line); animation: stage-in var(--dur-panel) var(--ease-out); }
 .stage canvas:active { cursor: grabbing; }
 .stage canvas.is-crop { box-shadow: none; cursor: move; }
 
 /* No photo yet: Porter's empty state, a strong line over a muted one, and the one way in. */
-.empty { display: grid; justify-items: center; gap: var(--space-4); max-width: 44ch; padding: 0 var(--space-20); text-align: center; animation: fade-in var(--dur-base) var(--ease-out); }
+.empty {
+  position: relative; display: grid; justify-items: center; align-content: center; gap: var(--space-4);
+  /* A 3:2 frame, a camera's own shape, that grows with its content if it must. */
+  box-sizing: border-box; width: min(100%, 320px); aspect-ratio: 3 / 2; padding: var(--space-24);
+  text-align: center; animation: fade-in var(--dur-base) var(--ease-out);
+}
+/* The icon's two corner marks frame the way in, as an empty viewfinder: at each launch they draw themselves, top-left
+   then bottom-right, from an arm's tip through the corner. Graphics, so Faint Ink. */
+.empty__mark { position: absolute; top: 0; left: 0; width: 24px; height: 24px; fill: none; stroke: var(--ink-faint); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.empty__mark + .empty__mark { top: auto; left: auto; right: 0; bottom: 0; rotate: 180deg; }
+.empty__mark path { stroke-dasharray: 1 2; animation: mark-draw 600ms cubic-bezier(0.16, 1, 0.3, 1) 120ms backwards; }
+.empty__mark + .empty__mark path { animation-delay: 240ms; }
 .empty__title { margin: 0; font: 600 13px/18px var(--font-sans); }
 .empty__sub { margin: 0 0 var(--space-12); font: 400 10.5px/15px var(--font-sans); letter-spacing: .01em; color: var(--ink-muted); text-wrap: balance; }
 .loading { display: grid; justify-items: center; gap: var(--space-12); font: 400 10.5px/15px var(--font-sans); letter-spacing: .01em; color: var(--ink-muted); animation: fade-in var(--dur-base) var(--ease-out) 120ms backwards; }
@@ -76,11 +94,14 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
    its arrows nudging the way a finger would. Over a photo: the media set. */
 .hint-pill {
   position: absolute; left: 50%; top: 50%; translate: -50% -50%; display: inline-flex; align-items: center; gap: var(--space-8);
+  /* A narrow photo (upright, or a phone on its side) wraps the words rather than letting the pill run off the photo. */
+  width: max-content; max-width: calc(100% - 2 * var(--space-16)); box-sizing: border-box;
   padding: var(--space-8) var(--space-14) var(--space-8) var(--space-12); border-radius: var(--radius-full);
-  background: var(--media-scrim); color: var(--on-media); font: 500 12px/16px var(--font-sans); letter-spacing: .01em; white-space: nowrap; pointer-events: none;
+  background: var(--media-scrim); color: var(--on-media); font: 500 12px/16px var(--font-sans); letter-spacing: .01em; text-align: center; text-wrap: balance; pointer-events: none;
   animation: pill-in var(--dur-push) var(--ease-spring) 300ms backwards;
 }
-.hint-pill .gr-icon { animation: nudge 1.6s var(--ease-out) 700ms infinite; }
+.hint-pill .gr-icon { flex: none; animation: nudge 1.6s var(--ease-out) 700ms infinite; }
+.hint-pill span > span { display: inline-block; }
 
 /* Dropping a file anywhere opens it. */
 .drop {
@@ -97,7 +118,11 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 .tool {
   display: flex; flex-direction: column; gap: var(--space-12); min-width: 0;
   height: var(--tool-h); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
-  margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter) var(--space-12);
+  margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter) var(--space-24);
+  /* With more below, the rows fade out at the tool's foot instead of stopping at a hard edge; scrolled to the end, only
+     this padding is under the fade. */
+  -webkit-mask-image: linear-gradient(#000 calc(100% - var(--space-24)), transparent);
+  mask-image: linear-gradient(#000 calc(100% - var(--space-24)), transparent);
 }
 .tool::-webkit-scrollbar { display: none; }
 .tool:not(.is-current) { display: none; }
@@ -107,17 +132,19 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 .tool > .gr-section-label { margin-top: var(--space-12); }
 /* A footnote under a group, 8px under it. */
 .tool > .gr-fineprint { margin-top: calc(-1 * var(--space-4)); }
-.note { align-self: center; max-width: 44ch; margin: var(--space-8) 0 0; padding: 0 var(--space-20); font: 400 10.5px/15px var(--font-sans); letter-spacing: .01em; color: var(--ink-muted); text-align: center; text-wrap: balance; }
+.note { align-self: center; max-width: 44ch; margin: 0; padding: 0 var(--space-20); font: 400 10.5px/15px var(--font-sans); letter-spacing: .01em; color: var(--ink-muted); text-align: center; text-wrap: balance; }
 .note-action { display: flex; justify-content: center; }
 .error { color: var(--danger); animation: fade-in var(--dur-base) var(--ease-out); }
 
 /* Rows, as Porter's: 10px, a 36px control, 10px. The title keeps at least 6 characters. */
 .gr-row { padding: 10px var(--space-14); }
-.gr-row__title { flex: none; min-width: 6ch; }
+/* At least 4.5em (Pharos's Settings title), so the controls in a group start in line. */
+.gr-row__title { flex: none; min-width: 4.5em; }
 .gr-row__text .gr-row__title { min-width: 0; }
 .gr-row > .gr-toggle:last-child { margin-left: auto; }
 .gr-row .gr-seg { height: var(--size-control); }
-.mono { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0; }
+/* What the camera or the file reports is set in mono, as the readout and the print are. */
+.mono, .found .gr-row__sub { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0; }
 /* A row whose choices don't fit beside its title: the title line, then the chips under it, running to the group's edges. */
 .gr-row--stack { flex-direction: column; align-items: stretch; gap: var(--space-8); padding: 10px 0 var(--space-12); }
 .gr-row__line { display: flex; align-items: center; gap: var(--space-14); min-height: var(--size-chip); padding: 0 var(--space-14); }
@@ -144,13 +171,19 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 .dock {
   grid-area: dock; display: flex; justify-content: space-between; align-items: center; gap: var(--space-8);
   width: 100%; max-width: calc(560px + 2 * var(--gutter)); justify-self: center; box-sizing: border-box;
-  padding: var(--space-12) var(--gutter) var(--dock-y);
+  /* No top padding: the tool's own 24px foot is the gap above the tab bar. */
+  padding: 0 var(--gutter) var(--dock-y);
 }
 /* Floating chrome: opaque surface-float edged with the firmer control line; no blur and no shadow. */
 .float { background-color: var(--surface-float); border: 1px solid var(--control); }
 .tabbar { display: flex; gap: var(--space-4); flex: none; min-width: 0; height: var(--size-row); box-sizing: border-box; padding: 7px; border-radius: var(--radius-full); touch-action: none; }
 /* "Metadata" is wider than Porter's widest name: on a 375px phone the tabs sit 2px apart so Export keeps its 16px. */
 @media (max-width: 380px) { .tabbar { gap: 2px; } }
+/* Under 375px (Display Zoom, a small Android) no name fits beside Export: the current tab keeps its pill, as an icon. */
+@media (max-width: 374px) {
+  .tabbar > [data-on] { padding: 0 12px; }
+  [data-on] > .tab-name { display: none; }
+}
 /* Each tab is 40px tall, 46px wide as an icon; its tap reaches the bar's 56px. */
 .tabbar > button {
   appearance: none; position: relative; display: flex; flex: none; align-items: center; margin: 0; padding: 0 12px;
@@ -203,8 +236,9 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
   /* Follows a finger pulling it down (--drag) or up from the medium detent (--lift), and springs back when let go short. */
   translate: 0 var(--drag, 0px); transition: translate var(--dur-push) var(--ease-ios), top var(--dur-push) var(--ease-ios);
 }
-/* Porter's detents, upright: it opens at medium (from 48% down) and drags up to large (10px under the status bar). */
-@media (max-width: 739px) {
+/* Porter's detents, upright: it opens at medium (from 48% down) and drags up to large (10px under the status bar).
+   Matches DETENTS in app.js; a phone on its side gets the panel. */
+@media (max-width: 559px), (max-width: 739px) and (orientation: portrait) {
   .sheet[data-detent="medium"] { top: calc(48% + var(--lift, 0px)); }
   .sheet[data-detent="large"] { top: calc(var(--sa-t) + 10px); }
 }
@@ -224,7 +258,6 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 /* A section: its label 6px in from its group's edge, in a 32px row 12px above the group; 24px between sections. */
 .s-body .gr-section-label { display: flex; align-items: center; min-height: 32px; box-sizing: border-box; margin: var(--space-24) 0 0; padding: 0 var(--space-6) var(--space-12); }
 .s-body .gr-section-label:first-child { margin-top: 0; }
-.s-body .gr-row .seg { flex: 1; }
 /* A row's title before a choice keeps one width, so the controls in a group start in line (Pharos's 4.5em). */
 .s-body .gr-row > .gr-row__title { width: 4.5em; }
 .s-body .gr-row__value { flex: none; margin-left: auto; font: 400 10px/14px var(--font-mono); letter-spacing: 0; color: var(--ink-muted); }
@@ -255,11 +288,18 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 }
 .seg .gr-seg__opt { position: relative; z-index: 2; }
 .seg .gr-seg__opt.is-active { background: none; }
+/* A choice fills the rest of its row after the title, in the tools as in Settings. */
+.gr-row > .seg { flex: 1; }
+/* A segment takes taps across its track's padding and, in a row, out to the row's edges: a 26px segment, a 56px target. */
+.seg .gr-seg__opt::after { content: ""; position: absolute; inset: -5px -2px; }
+.gr-row .seg .gr-seg__opt::after { inset: -15px -2px; }
 
 @keyframes stage-in { from { opacity: 0; scale: .985; } }
 @keyframes tool-in { from { opacity: 0; translate: 0 6px; } }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes fade-out { to { opacity: 0; } }
+/* Hidden at the start, its round cap included, then drawn along the path. */
+@keyframes mark-draw { from { stroke-dashoffset: 1; opacity: 0; } 10% { opacity: 1; } }
 @keyframes pill-in { from { opacity: 0; translate: -50% calc(-50% + 8px); scale: .9; } }
 @keyframes notice-in { from { transform: translateY(calc(-100% - var(--sa-t) - 16px)); } }
 @keyframes notice-out { to { transform: translateY(calc(-100% - var(--sa-t) - 16px)); } }
@@ -270,10 +310,11 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 @keyframes nudge { 0%, 55%, 100% { translate: 0 0; } 20% { translate: -3px 0; } 38% { translate: 3px 0; } }
 @keyframes pulse { 50% { opacity: .35; } }
 
-/* Wide screens: Settings is Porter's right-hand panel, 400px, the full height less --float-y at each end, over a dimmed screen. */
-@media (min-width: 740px) {
-  /* Porter's wide gutter: cards and controls 32px from the edge (plus the side inset), titles 36px. */
-  :root { --gutter: 32px; }
+/* Porter's wide gutter: cards and controls 32px from the edge (plus the side inset), titles 36px. */
+@media (min-width: 740px) { :root { --gutter: 32px; } }
+/* Wide screens, and a phone on its side: Settings is Porter's right-hand panel, 400px, the full height less --float-y at
+   each end, over a dimmed screen. */
+@media (min-width: 740px), (min-width: 560px) and (orientation: landscape) {
   .sheet { inset: var(--float-y) calc(16px + var(--sa-r)) var(--float-y) auto; width: 400px; height: calc(100dvh - 2 * var(--float-y));
     max-width: none; max-height: none; margin: 0; border-radius: var(--radius-lg); }
   .sheet[open] { animation: panel-in 380ms var(--ease-out); }
@@ -287,9 +328,10 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
   :root { --gutter: 64px; }
   .top { margin-top: var(--space-16); }
 }
-/* A wide screen on its side (iPad, a phone in landscape, a desk): the photo on the left; the current tool on the right,
-   the tab bar under it. An upright iPad keeps the phone's editor, with a larger photo. */
-@media (min-width: 740px) and (orientation: landscape) {
+/* A screen on its side (iPad, any phone in landscape, a desk, a small window): the photo on the left; the
+   current tool on the right, the tab bar under it. Stacked, a short screen has no room left for the photo. An upright
+   iPad keeps the phone's editor, with a larger photo. */
+@media (min-width: 560px) and (orientation: landscape) {
   .app {
     max-width: 1440px; column-gap: var(--space-24);
     grid-template-columns: minmax(0, 1fr) calc(360px + var(--gutter)); grid-template-rows: auto auto minmax(0, 1fr) auto;
@@ -299,7 +341,7 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
   .stage { margin-right: 0; }
   .is-empty .stage { margin-right: var(--gutter); }
   .panel { max-width: none; min-height: 0; padding: var(--space-16) var(--gutter) 0 0; }
-  .tool { height: auto; max-height: 100%; margin: 0; padding: 0 0 var(--space-12); }
+  .tool { height: auto; max-height: 100%; margin: 0; padding: 0 0 var(--space-24); }
   /* In the side column every chip shows at once, instead of a row that scrolls off the screen. */
   .gr-row--stack .gr-chips { flex-wrap: wrap; overflow: visible; }
   .dock { max-width: none; padding-left: 0; }
@@ -315,8 +357,11 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after, ::backdrop { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
   .gr-spinner { animation-duration: 2.4s !important; animation-iteration-count: infinite !important; }
+  /* The empty frame's marks have no reason to wait: they are there from the first frame. */
+  .empty__mark path { animation: none; }
 }
-:root[data-motion="off"] *, :root[data-motion="off"] *::before, :root[data-motion="off"] *::after, :root[data-motion="off"] ::backdrop {
+:root[data-motion="off"] *,:root[data-motion="off"] *::before, :root[data-motion="off"] *::after, :root[data-motion="off"] ::backdrop {
   animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important;
 }
 :root[data-motion="off"] .gr-spinner { animation-duration: 2.4s !important; animation-iteration-count: infinite !important; }
+:root[data-motion="off"] .empty__mark path { animation: none; }

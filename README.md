@@ -12,6 +12,7 @@ It is made for an iPhone or iPad. In Safari, use Share → Add to Home Screen to
 
 - **Crop:** free, or to a fixed ratio (1:1, 5:4, 3:2, 16:9 or your own).
 - **Frame:** none, light or dark, with an adjustable border and corner radius.
+- **Fit:** the frame's paper grows to Instagram's 1:1, 4:5, 3:4 or 9:16, so the whole print shows. The photo is never cropped.
 - **Details:** camera, exposure settings, place, date and time under the photo. Each can be turned off, the place can be edited, and the date and time have a few formats.
 - **Slice:** up to 5 × 3 equal parts, with the frame off.
 - **Metadata:** see what the photo carries, and remove it.

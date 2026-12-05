@@ -230,14 +230,14 @@ The palette is monochrome: warm off-white on near-black, the two swapping places
 
 ### Neutral
 - **Darkroom Black** (canvas, `{colors.canvas}`): the screen, the status bar, the label colour on inverse fills. On Light it becomes **Print Paper White** (`{colors.canvas-light}`).
-- **Darkroom Surface** (surface): Settings groups, the sheet and the empty state. It is the first step up from the canvas.
+- **Darkroom Surface** (surface): Settings groups and the sheet. It is the first step up from the canvas.
 - **Darkroom Surface Raised** (surface-2): whatever sits on a surface: chips, fields, segment tracks, secondary and icon buttons.
-- **Darkroom Surface High** (surface-3): a row's icon tile, and the empty state's tile.
+- **Darkroom Surface High** (surface-3): a row's icon tile.
 - **Floating Chrome** (surface-float): the tab bar, the round Export button, the notice.
 - **Hairline** (line): the 1px edge on every layer and between rows. A 1px ring of it outlines the photo in the preview.
 - **Control Grey** (control): the edge of floating chrome and the sheet, the selected segment, a toggle that's off, the slider track and the sheet's grabber.
 - **Muted Ink** (ink-muted): subtitles, values, the readout, unselected tabs and section labels.
-- **Faint Ink** (ink-faint): graphics only, never text.
+- **Faint Ink** (ink-faint): graphics only, never text, such as the empty state's corner marks.
 - **Signal Red** (danger): error words in the readout and in a tool. It always comes with words.
 
 ### Print colours
@@ -293,16 +293,16 @@ Only the tool panel scrolls. The document never scrolls or zooms.
 
 **Phone, upright:**
 - The column is the screen width less 16px gutters plus the side safe areas, at most 760px.
-- The tool panel holds a fixed height as tabs change (30% of the screen, 198px to 300px), so the photo above never jumps.
+- The tool panel holds a fixed height as tabs change (30% of the screen, 198px to 300px), so the photo above never jumps. Its rows fade out over its 24px foot while more is below; scrolled to the end, that foot is the gap above the tab bar.
 - Chip rows scroll sideways, edge to edge of their group.
 
 **iPad upright:** the phone's editor with a larger photo. The tools stay at most 528px wide and the tab bar row 560px (Porter's column), so their controls don't stretch.
 
-**Wide landscape (740px and wider, in landscape):**
+**On its side (560px and wider, in landscape):** any phone turned sideways, an iPhone SE's 667 × 375 included, an iPad, a desk or a small window. Stacked, a short screen leaves the photo no room.
 - The photo sits on the left and a 360px tool column on the right, 24px from the photo; the tab bar and Export sit under the tool.
 - The whole layout is at most 1440px wide.
 - In the side column, chips wrap instead of scrolling.
-- Settings opens as Porter's right-hand panel (400px, 16px from the right edge) from 740px wide.
+- Settings opens as Porter's right-hand panel (400px, 16px from the right edge), as it does on any screen from 740px wide.
 
 **Desk (1180px and wider, not a touch screen):** the same layout with 64px gutters, the top band 16px lower. Porter and Pharos push their content in behind a sidebar; Frame has none, so its gutter does that work.
 
@@ -340,7 +340,7 @@ Blur appears only behind overlays: the sheet's backdrop on a phone (the canvas a
 
 **Radii nest.**
 - Groups and the notice are 20px. The segment track is 12px, and its selected segment 8px, sitting concentric 4px in.
-- The Settings sheet is 38px on all four corners under 740px, concentric with an iPhone's screen corner from 8px in; the 740px panel, a phone on its side included, is 20px.
+- The Settings sheet is 38px on all four corners when upright under 740px, concentric with an iPhone's screen corner from 8px in; the panel (from 740px, or on its side from 560px) is 20px.
 - The drop overlay uses the same 38px with a dashed edge.
 
 **The print's corners are its own.** The photo's corners inside the frame default to a circular 5.4% of the photo's width (measured from the reference frames), adjustable from 0 to 12%. They are only rounded when the frame has a border.
@@ -360,14 +360,14 @@ Tactile pills that press in under the thumb.
 
 ### Segmented control
 - **Style:** a 40px `surface-2` track at 12px radius, with options in Muted Ink.
-- **Selected:** a single `control`-grey marker springs to the chosen option (420ms, ease-spring) with Ink text at 600. Segments are equal widths. Full width (40px) for the frame's None, Light and Dark; 36px as a row's control for the orientation, the slice grid and Settings choices. Dimmed to 40% where it doesn't apply (the orientation of Original, 1:1).
+- **Selected:** a single `control`-grey marker springs to the chosen option (420ms, ease-spring) with Ink text at 600. Segments are equal widths. Full width (40px) for the frame's None, Light and Dark; 36px as a row's control for the orientation, the slice grid and Settings choices, filling the rest of the row after its title. Each option takes taps out to its row's edges. Dimmed to 40% where it doesn't apply (the orientation of Original, 1:1).
 
 ### Cards / Containers
 - **Corner style:** 20px (`{rounded.lg}`) for groups.
 - **Background:** `surface`, with a 1px hairline.
 - **Shadow strategy:** none; see Elevation & Depth.
-- **Internal padding:** 56px rows, as Porter's: 10px, a 36px control, 10px, and 14px at the sides. Each row is its title (at least 6 characters) and its control at the end. Row dividers are inset 14px from the leading edge.
-- **Tools are built this way.** Crop: Ratio (chips), Orientation or the custom Size, Position with Reset. Frame: the style, then Border and Corners, then a Details group (Camera, Settings, Place with its field, Date and Time, each with its format chips). Slice: Columns and Rows. Metadata: Remove metadata, then In this photo (place, altitude, when, camera and lens with their serials, exposure, mode, software, artist, copyright, description: whichever it has), then File (type and size, pixels, colour profile).
+- **Internal padding:** 56px rows, as Porter's: 10px, a 36px control, 10px, and 14px at the sides. Each row is its title (at least 4.5em, so the controls in a group start in line) and its control at the end. Row dividers are inset 14px from the leading edge.
+- **Tools are built this way.** Crop: Ratio (chips), Orientation or the custom Size, Position with Reset. Frame: the style, then Border, Corners and Fit (chips: Off, 1:1, 4:5, 3:4, 9:16; the paper grows to exactly that shape, the print centred and the tight side keeping its measured border), then a Details group (Camera, Settings, Place with its field, Date and Time, each with its format chips). Slice: Columns and Rows. Metadata: Remove metadata, then In this photo (place, altitude, when, camera and lens with their serials, exposure, mode, software, artist, copyright, description: whichever it has), then File (type and size, pixels, colour profile).
 
 ### Inputs / Fields
 - **Style:** `surface-2`, a hairline, 12px radius, body type; 36px as a row's control (Place, the custom ratio). The custom ratio fields set JetBrains Mono and centre their text around a mono colon.
@@ -378,7 +378,7 @@ Tactile pills that press in under the thumb.
 ### Navigation
 Porter's tab bar and top band.
 - **The tab bar:** a 56px floating pill (`surface-float` with a `control` edge) at the leading edge, hugging the four tools (Crop, Frame, Slice, Metadata), each a 46 × 40 icon tab in Muted Ink, 4px apart (2px on a 375px phone).
-- **The current tab:** opens into an inverse pill with its name beside the icon; the old one folds back as the new one opens (320ms). A pressed tab takes a light ink wash. A finger sliding across the bar switches as it goes.
+- **The current tab:** opens into an inverse pill with its name beside the icon; the old one folds back as the new one opens (320ms). A pressed tab takes a light ink wash. A finger sliding across the bar switches as it goes. Under 375px wide (Display Zoom) no name fits beside Export, so the current tab is its icon in the inverse pill.
 - **Export:** a 56px floating circle at the trailing edge, as Porter's Ask button.
 - **Placement:** the tab bar never moves, whatever the tool.
 - **The top band:** the current tool's name in Display type 4px inside the gutter (20px from the edge on a phone, 36px from 740px, 68px on a desk), centred on a 52px band, its readout under it; New (open another photo, once one is open) and Settings as 36px `surface-2` icon buttons on the trailing edge, 8px apart, each with a 44px hit area.
@@ -396,8 +396,8 @@ The primary round button shows the progress of the work it started.
 ### Settings sheet
 - **Style:** Porter's phone sheet: a `surface` dialog with a `control` edge and 38px corners, floating 8px from the sides and the bottom, a 56 × 5 grabber, then a 52px head row (the title in Headline type, a Close icon button). On a phone the grabber shows and Close is kept for VoiceOver only; from 740px, or with a mouse, there is no grabber and Close shows. Pharos's body: a plain block 16px in from the sheet's sides that scrolls under the fixed grabber and head (its groups never shrink). Each section label sits 6px in, in a 32px row 12px above its group, 24px between sections. Groups of 56px rows with 32px `surface-3` icon tiles; a choice fills the rest of its row after a 4.5em title, so the controls in a group start in line. Notes sit 8px under their group.
 - **Contents:** Export (Format: JPEG or PNG; Quality: High q92, Medium q80, Low q60, dimmed for PNG), Appearance (Theme, Motion), About (Version, from the service worker's cache name; Source code, License and Report a problem, each a link out to GitHub with an arrow), then the legal notes (no warranty; OpenStreetMap attribution; the libraries' and fonts' licences; camera names as their owners' trademarks) and a muted line on privacy.
-- **Placement:** under 740px, Porter's detents: it opens at medium (its top 48% down) and drags up to large (10px under the status bar); between them it follows the finger and settles on the nearer one, and pulled down from medium it closes. From 740px Porter's right-hand panel, 400px, 16px from the right edge and `--float-y` from the top and bottom (16px past the larger of the top and bottom insets), 20px corners. A phone on its side gets the panel, with its grabber and no detents.
-- **Backdrop:** the canvas at 70% with a 6px blur on a phone; the wide scrim (no blur) from 740px, where the sheet is a 400px right-hand panel.
+- **Placement:** upright under 740px, Porter's detents: it opens at medium (its top 48% down) and drags up to large (10px under the status bar); between them it follows the finger and settles on the nearer one, and pulled down from medium it closes. From 740px, and on its side from 560px, Porter's right-hand panel, 400px, 16px from the right edge and `--float-y` from the top and bottom (16px past the larger of the top and bottom insets), 20px corners. A phone on its side gets the panel, with its grabber and no detents.
+- **Backdrop:** the canvas at 70% with a 6px blur on a phone; the wide scrim (no blur) wherever the sheet is the 400px right-hand panel.
 - **Motion:** it rises in 350ms on the iOS curve and drops out in 220ms. On a phone it follows the finger from the grabber, the head, or a list scrolled to its top: up from medium to large, down from large to medium, and down from medium (or on a phone on its side, which has no detents) to close, past 120px or on a flick. Short of that it springs back. The panel comes in from 40px right. The theme cross-fades where View Transitions exist.
 
 ### The print (signature)
@@ -406,6 +406,7 @@ The product's output, drawn on canvas by `frame.js`.
 - **Caption:** below the photo. The camera name sits alone on top; the settings sit bottom left, with the place stacked over the date on the right. A hidden detail leaves no gap.
 - **Edges:** text edges line up with the photo's edges, inset 1.33%.
 - **Colours:** the Light and Dark print colours above, never interface tokens.
+- **Motion:** a choice that reshapes the preview eases into its new shape instead of cutting: in the crop view the box moves to a new ratio, orientation or Reset; in the framed view, a Fit shape grows or shrinks the paper while the print stays centred. It runs 320ms on the ease-out (`cubic-bezier(0.22, 1, 0.36, 1)`) and starts from what is on screen, so a second choice mid-way never jumps. A drag or a slider follows the finger with no ease. With Motion off or Reduce Motion it lands at once.
 
 ### Crop overlay (signature)
 In the crop view, the whole photo shows with the crop box over it:
@@ -418,6 +419,11 @@ The box moves when dragged from inside and resizes from a dragged corner, and a 
 ### Hint pill
 - **Style:** a pill over the photo's centre in the media set (`media-scrim`, `on-media` text).
 - **Purpose:** it explains the crop gesture until the first drag, its arrow icon nudging the way a finger would.
+
+### Empty state
+- **Drawing:** the app icon's two corner marks in Faint Ink (24px, 4px round-capped strokes) at the corners of a 3:2 frame, at most 320px wide: an empty viewfinder. The title, the line under it and Choose a photo sit centred inside.
+- **Motion:** at each launch the marks draw themselves along their stroke, top-left at 120ms and bottom-right at 240ms, each over 600ms on an ease-out. With Motion off or Reduce Motion they are there from the first frame.
+- **Opening the first photo:** the frame holds. After 120ms its words and button hide and the spinner takes their place inside the marks, so a failed open never draws the marks again.
 
 ### App icon
 - **Drawing:** two corner marks in Print Paper (`#f3f1ed`, 28px round-capped strokes on a 512px canvas) framing an empty space, on Darkroom Black. Nothing else.

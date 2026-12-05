@@ -49,7 +49,7 @@ Each of our files is an IIFE that assigns to the global object, so `test.js` and
   - **Photo loading** (`readPhoto`): the file is decoded once. The preview draws a copy at most 2048 px on its long side, and `sf` scales `L` (the `layout()` result) to that copy.
   - **Preview redraws** happen in `useLayoutEffect` keyed on a JSON `key` of everything that affects the drawing. Keep progress and other UI state out of that key: redrawing on every export-progress render made exports several times slower.
   - **Rotation**: a ResizeObserver calls `ReactDOM.flushSync` so the canvas repaints in the same frame (this avoids a blink).
-  - **Shell**: the layout follows Porter (a sibling app on the same design system; its contract is `~/Projects/teras/porter/docs/design-system.md`): a top band with the tool's name as the display title, the readout as its mono meta line, and New (open a photo) and Settings as icon buttons on the trailing edge; Porter's tab bar at the bottom (at most four tools, the current one an inverse pill with its name) with Export as the round button beside it; a Settings sheet (opening at Porter's medium detent and dragging up to large; a right-hand panel from 740px); and Porter's notice under the status bar.
+  - **Shell**: the layout follows Porter (a sibling app on the same design system; its contract is `~/Projects/teras/porter/docs/design-system.md`): a top band with the tool's name as the display title, the readout as its mono meta line, and New (open a photo) and Settings as icon buttons on the trailing edge; Porter's tab bar at the bottom (at most four tools, the current one an inverse pill with its name) with Export as the round button beside it; a Settings sheet (opening at Porter's medium detent and dragging up to large; a right-hand panel from 740px, or from 560px on its side); and Porter's notice under the status bar.
   - **Tools** are built as Porter's Settings are: groups of 56px rows, each its title and a 36px control (segmented, toggle, slider, field). Choices too many for a row sit as chips under its title (`gr-row--stack`). The frame's details live in the Frame tool.
 
 ## Export rules (the user's hard requirements)
@@ -77,6 +77,6 @@ Each of our files is an IIFE that assigns to the global object, so `test.js` and
   - The inline script in `index.html` applies the theme and motion settings before the first paint. Keep it in step with `applyLook()` in `app.js`.
 - **Sibling apps:** Pharos and Porter use the same design system and have already solved iOS problems: safe areas, status bar, rotation, zoom, selection, motion. Reuse their fixes before inventing new ones.
 - **Layout checks:**
-  - Check at phone sizes (393×852, 375×667, 852×393), at iPad sizes in both orientations and in a desktop window (1440×900, where the gutter is 64px), in light and dark.
+  - Check at phone sizes (393×852, 375×667, 852×393, 667×375), at iPad sizes in both orientations and in a desktop window (1440×900, where the gutter is 64px), in light and dark.
   - The desk gutter keys on `not (pointer: coarse)` rather than `pointer: fine`, so headless Chromium (which reports `pointer: none`) renders it as a desktop does.
   - The 375 px width has broken the layout before (sideways overflow).
