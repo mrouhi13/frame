@@ -2,6 +2,8 @@
 
 Frame puts a photo in a frame with its camera details below it, the way a Ricoh GR III frames a photo on the camera. It can also cut a photo into equal slices for a carousel, or only strip its metadata.
 
+<p align="center"><img src="docs/app-crop.jpg" width="203" alt="Frame on an iPhone, in the Crop tool: the photo with a 16:9 crop box over it, the ratio chips under it, and the tab bar at the bottom."> <img src="docs/export.jpg" width="560" alt="A photo of a steel stair tower against a blue sky, in a white frame. Under it: RICOH GR III, then 28mm, f/2.8, 1/60s, ISO 160 on the left and Berlin, Germany, Dec 2026 on the right."></p>
+
 **Open it:** https://mrouhi13.github.io/frame/
 
 It is made for an iPhone or iPad. In Safari, use Share → Add to Home Screen to install it like an app. After the first visit it works offline. It also runs in a desktop browser, where you can drop a photo on the window.
