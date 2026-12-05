@@ -1,13 +1,13 @@
 // Self-check for jpeg.js: node test-jpeg.js
-// Decoding needs jpeg-js (tests only, never shipped) and the real-photo checks need sample files: each is skipped when missing.
+// Decoding uses test/jpeg-decoder.js, jpeg-js 0.4.4's lib/decoder.js as published (Apache-2.0; tests only, never shipped).
+// The real-photo checks read every file in samples/ (git ignores it: put your own camera JPEGs and DNGs there).
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 require('./jpeg.js');
 const J = globalThis.JPEG;
 const exifr = require('./vendor/exifr.umd.js');
-const DECODER = '/tmp/claude-1000/s/421111884076/scratchpad/npm/x/jpeg-js/package/lib/decoder.js';
-const REAL = ['/tmp/claude-1000/s/421111884076/scratchpad/photos/gr3-landscape.jpg', '/home/maged/Downloads/R0002862.DNG'];
-const decode = fs.existsSync(DECODER) ? require(DECODER) : null;
+const SAMPLES = __dirname + '/samples', REAL = fs.existsSync(SAMPLES) ? fs.readdirSync(SAMPLES).map((f) => SAMPLES + '/' + f) : [];
+const decode = require('./test/jpeg-decoder.js');
 
 const bytesOf = async (blob) => Buffer.from(await (await blob).arrayBuffer());
 const stripsOf = (rgba, w, heights) => async function* () { let o = 0; for (const h of heights) { yield rgba.subarray(o, o + w * h * 4); o += w * h * 4; } };
@@ -109,20 +109,16 @@ async function checkExifr(src, icc) {
       rgba.set([40 + x * 4 + noise, 60 + y * 6 + noise, 200 - x * 2 - y * 2 + noise, 255], i);
     }
   }
-  const progress = [];
-  const jpg = await bytesOf(J.encode(w, h, stripsOf(rgba, w, [10, 7, 6])(), { onProgress: (n, of) => progress.push([n, of]) }));
-  assert.deepEqual(progress, [[16, 23], [23, 23]]);
+  const jpg = await bytesOf(J.encode(w, h, stripsOf(rgba, w, [10, 7, 6])()));
   const sof = segments(jpg).find(([m]) => m === 0xc0)[1];
   assert.deepEqual([sof.readUInt16BE(1), sof.readUInt16BE(3), sof[7], sof[10], sof[13]], [h, w, 0x22, 0x11, 0x11]);
-  if (decode) {
-    const img = decode(jpg, { useTArray: true });
-    assert.deepEqual([img.width, img.height], [w, h]);
-    let se = 0;
-    for (let i = 0; i < rgba.length; i++) if (i % 4 !== 3) se += (img.data[i] - rgba[i]) ** 2;
-    const psnr = 10 * Math.log10(255 * 255 / (se / (w * h * 3)));
-    assert.ok(psnr > 38, 'PSNR ' + psnr.toFixed(2));
-    console.log('jpeg.js: PSNR at q92, 37x23 in strips of 10, 7 and 6 rows: ' + psnr.toFixed(2) + ' dB');
-  } else console.log('jpeg.js: skipped decode checks, no jpeg-js at ' + DECODER);
+  const img = decode(jpg, { useTArray: true });
+  assert.deepEqual([img.width, img.height], [w, h]);
+  let se = 0;
+  for (let i = 0; i < rgba.length; i++) if (i % 4 !== 3) se += (img.data[i] - rgba[i]) ** 2;
+  const psnr = 10 * Math.log10(255 * 255 / (se / (w * h * 3)));
+  assert.ok(psnr > 38, 'PSNR ' + psnr.toFixed(2));
+  console.log('jpeg.js: PSNR at q92, 37x23 in strips of 10, 7 and 6 rows: ' + psnr.toFixed(2) + ' dB');
   await assert.rejects(J.encode(w, h + 1, stripsOf(rgba, w, [10, 7, 6])()), /rows/);
   await assert.rejects(J.encode(w, h - 1, stripsOf(rgba, w, [10, 7, 6])()), /rows/);
   await assert.rejects(J.encode(w, h, stripsOf(rgba, w, [10.5])()), /whole rows/);
@@ -167,12 +163,12 @@ async function checkExifr(src, icc) {
   for (let n = 0; n < le.length; n += 7) J.exifFrom(le.subarray(0, n)); // truncated: never throws
 
   // Real files, when present
+  if (!REAL.length) console.log('jpeg.js: skipped the real-photo checks, no files in samples/');
   for (const f of REAL) {
-    if (!fs.existsSync(f)) { console.log('jpeg.js: skipped ' + f + ', missing'); continue; }
     const src = new Uint8Array(fs.readFileSync(f));
     checkRebuilt(src, J.exifFrom(src));
     const a = await checkExifr(src, null);
-    assert.ok(a.Make && a.ExposureTime && a.DateTimeOriginal && (a.latitude || f.endsWith('.DNG')), f);
+    assert.ok(a.Make && a.ExposureTime && a.DateTimeOriginal && (a.latitude || /\.dng$/i.test(f)), f);
   }
   console.log('jpeg.js: all checks pass');
 })().catch((e) => { console.error(e); process.exit(1); });

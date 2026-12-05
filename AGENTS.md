@@ -13,7 +13,7 @@ node test-jpeg.js                              # self-check for jpeg.js
 ```
 
 - The tests are plain `node:assert` scripts with no runner, so there is no way to run a single test. A script stops at its first failing assert.
-- Some checks in `test-jpeg.js` need the jpeg-js decoder and sample photos at hard-coded scratch paths (`DECODER`, `REAL`). When those files are missing, the checks print "skipped" instead of failing.
+- `test-jpeg.js` decodes its output with `test/jpeg-decoder.js` (jpeg-js 0.4.4's decoder, as published; tests only, not in `FILES`). Its real-photo checks read every file in `samples/`, which git ignores (put your own camera JPEGs and DNGs there), and print "skipped" when it is empty or missing.
 - The service worker registers only over https, so a local server has no offline cache and Settings shows no Version row.
 - **Production** is GitHub Pages (https://mrouhi13.github.io/frame/), which serves the root of `main` (legacy build). A push to `main` deploys. There is no other deployment.
 
@@ -39,7 +39,7 @@ Each of our files is an IIFE that assigns to the global object, so `test.js` and
   - crop maths
   - `layout()`, which computes frame geometry
   - `draw()`, which draws on a canvas
-  - colour and metadata handling (`jpegICC`, `cleanJPEG`, `rawPreview` for a RAW file's embedded JPEG)
+  - colour and metadata handling (`jpegICC`, `pngICC`, `iccName`, `cleanJPEG`, `rawPreview` for a RAW file's embedded JPEG)
   - the PNG encoder
   - `exportImage`
 

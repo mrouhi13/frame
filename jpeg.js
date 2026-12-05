@@ -173,7 +173,7 @@
   // Baseline JPEG, YCbCr 4:2:0, from RGBA strips (whole rows each, top to bottom). Only one 16-row band is held
   // at a time. It writes SOI, EXIF (APP1) and the ICC profile (APP2) when given, the tables, the scan and EOI:
   // no JFIF, no comments, nothing else. icc: raw profile bytes or null. exif: 'Exif\0\0' + TIFF, or null.
-  async function encode(width, height, strips, { quality = 92, icc = null, exif = null, onProgress } = {}) {
+  async function encode(width, height, strips, { quality = 92, icc = null, exif = null } = {}) {
     if (!(width >= 1 && width <= 65535 && height >= 1 && height <= 65535)) throw new Error('JPEG: bad size ' + width + 'x' + height);
     if (!(quality >= 1 && quality <= 100)) throw new Error('JPEG: bad quality ' + quality);
     if (exif && ascii(exif, 0, 6) !== 'Exif\0\0') throw new Error('JPEG: EXIF must start with Exif\\0\\0');
@@ -254,7 +254,6 @@
       }
       done += filled;
       filled = 0;
-      if (onProgress) onProgress(done, height);
     }
 
     for await (const rgba of strips) {
@@ -275,6 +274,23 @@
     return new Blob(parts, { type: 'image/jpeg' });
   }
 
+  // ---- Reading --------------------------------------------------------------------
+
+  // A JPEG's segments before its image data, in order, as [marker, start, end]: start at its FF, end just past it. The last
+  // is SOS, the scan's header, unless the file is cut short or malformed. Fill bytes are skipped; nothing if not a JPEG.
+  function* segments(buf) {
+    if (buf[0] !== 0xff || buf[1] !== 0xd8) return;
+    for (let i = 2; i + 4 <= buf.length && buf[i] === 0xff;) {
+      const m = buf[i + 1];
+      if (m === 0xff) { i++; continue; } // fill byte
+      if (m === 0xd9) return; // the end, before any image data
+      const end = i + 2 + ((buf[i + 2] << 8) | buf[i + 3]);
+      yield [m, i, end];
+      if (m === 0xda) return;
+      i = end;
+    }
+  }
+
   // ---- EXIF ---------------------------------------------------------------------
 
   const SIZE = [0, 1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8]; // bytes per value, by TIFF type
@@ -290,13 +306,7 @@
     let t = buf;
     if (buf[0] === 0xff && buf[1] === 0xd8) {
       t = null;
-      for (let i = 2; i + 4 <= buf.length && buf[i] === 0xff;) {
-        const m = buf[i + 1], len = (buf[i + 2] << 8) | buf[i + 3];
-        if (m === 0xff) { i++; continue; } // fill byte
-        if (m === 0xda || m === 0xd9) break;
-        if (m === 0xe1 && ascii(buf, i + 4, i + 10) === 'Exif\0\0') { t = buf.subarray(i + 10, i + 2 + len); break; }
-        i += 2 + len;
-      }
+      for (const [m, i, end] of segments(buf)) if (m === 0xe1 && ascii(buf, i + 4, i + 10) === 'Exif\0\0') { t = buf.subarray(i + 10, end); break; }
       if (!t) return null;
     }
     const le = t[0] === 0x49 && t[1] === 0x49 && t[2] === 42 && t[3] === 0;
@@ -353,5 +363,5 @@
     return out;
   }
 
-  root.JPEG = { encode, exifFrom };
+  root.JPEG = { encode, exifFrom, segments };
 })(typeof window !== 'undefined' ? window : globalThis);

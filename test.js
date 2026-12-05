@@ -2,12 +2,14 @@
 const assert = require('node:assert/strict');
 const zlib = require('node:zlib');
 require('./frame.js');
+require('./jpeg.js'); // frame.js reads JPEG segments with JPEG.segments
 const F = globalThis.Frame;
 
 // Formatting
 assert.equal(F.fmtSettings({ FocalLength: 18.3, FocalLengthIn35mmFormat: 28, FNumber: 2.8, ExposureTime: 1 / 60, ISO: 160 }), '28mm   ƒ/2.8   1/60s   ISO 160');
 assert.equal(F.fmtSettings({ FNumber: 8, ExposureTime: 2, ISO: [1600] }), 'ƒ/8   2s   ISO 1600');
 assert.equal(F.fmtSettings({ ExposureTime: 0.0003125 }), '1/3200s');
+assert.deepEqual([0.8, 0.6, 0.4, 1 / 3, 0.5, 10 / 13, 826 / 1e5, 1].map((t) => F.fmtSettings({ ExposureTime: t })), ['0.8s', '0.6s', '0.4s', '1/3s', '1/2s', '0.8s', '1/121s', '1s']);
 assert.equal(F.fmtSettings({}), '');
 assert.equal(F.fmtCamera({ Make: 'RICOH IMAGING COMPANY, LTD.', Model: 'RICOH GR III' }), 'RICOH GR III');
 assert.equal(F.fmtCamera({ Make: 'FUJIFILM', Model: 'X100V' }), 'FUJIFILM X100V');
@@ -63,6 +65,16 @@ const seg = (seq, bytes) => { const body = [...Buffer.from('ICC_PROFILE\0'), seq
 const jpeg = Uint8Array.from([0xff, 0xd8, ...seg(2, [3, 4]), ...seg(1, [1, 2]), 0xff, 0xda, 0, 2]);
 assert.deepEqual([...F.jpegICC(jpeg)], [1, 2, 3, 4]);
 assert.equal(F.jpegICC(Uint8Array.from([0xff, 0xd8, 0xff, 0xda, 0, 2])), null);
+assert.deepEqual([...F.jpegICC(Uint8Array.from([0xff, 0xd8, 0xff, ...seg(1, [5]), 0xff, 0xda, 0, 2]))], [5]); // a fill byte before the marker
+
+// ICC descriptions: a v2 'desc' (ASCII) and a v4 'mluc' (UTF-16, as Apple's Display P3 profile)
+{
+  const profile = (tag) => { const b = Buffer.alloc(144 + tag.length); b.writeUInt32BE(1, 128); b.write('desc', 132, 'latin1'); b.writeUInt32BE(144, 136); b.writeUInt32BE(tag.length, 140); tag.copy(b, 144); return new Uint8Array(b); };
+  const v2 = Buffer.concat([Buffer.from('desc\0\0\0\0', 'latin1'), Buffer.from([0, 0, 0, 5]), Buffer.from('sRGB\0', 'latin1')]);
+  const text = Buffer.from('Display P3', 'utf16le').swap16();
+  const v4 = Buffer.concat([Buffer.from('mluc\0\0\0\0', 'latin1'), Buffer.from([0, 0, 0, 1, 0, 0, 0, 12]), Buffer.from('enUS', 'latin1'), Buffer.from([0, 0, 0, text.length, 0, 0, 0, 28]), text]);
+  assert.deepEqual([F.iccName(profile(v2)), F.iccName(profile(v4)), F.iccName(Uint8Array.of(1, 2))], ['sRGB', 'Display P3', '']);
+}
 
 // JPEG cleaning: drops EXIF, XMP, comments and what follows the image; keeps tables, ICC, Adobe and the data
 {
@@ -128,10 +140,13 @@ function readPNG(buf) {
   assert.deepEqual([...out.px], [...rgba].filter((_, i) => i % 4 !== 3));
 
   const icc = Uint8Array.from({ length: 300 }, (_, i) => i & 255);
-  const p3 = readPNG(Buffer.from(await (await F.encodePNG(w, h, strips(), icc)).arrayBuffer()));
+  const p3png = Buffer.from(await (await F.encodePNG(w, h, strips(), icc)).arrayBuffer()), p3 = readPNG(p3png);
   assert.deepEqual(p3.types, ['IHDR', 'iCCP', 'IDAT', 'IEND']);
   const iccp = p3.chunks[1].data, nul = iccp.indexOf(0);
   assert.deepEqual([...zlib.inflateSync(iccp.subarray(nul + 2))], [...icc]);
+  // Reading a PNG's profile back: the one embedded, null without one
+  assert.deepEqual([...await F.pngICC(new Uint8Array(p3png))], [...icc]);
+  assert.equal(await F.pngICC(new Uint8Array(png)), null);
 
   // Keeping metadata: an eXIf chunk with the TIFF, before the image data
   const kept = readPNG(Buffer.from(await (await F.encodePNG(w, h, strips(), null, Uint8Array.from([...Buffer.from('Exif\0\0', 'latin1'), 77, 77, 0, 42]))).arrayBuffer()));

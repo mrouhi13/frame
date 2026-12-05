@@ -13,7 +13,8 @@
   addEventListener('resize', pin);
 
   let fontsLoaded = false;
-  const fontsReady = Promise.all(['400', '500'].map((w) => document.fonts.load(w + ' 20px "JetBrains Mono"', 'Aƒß'))).then(() => { fontsLoaded = true; });
+  // A font that fails to load leaves MONO's fallbacks, rather than no preview and no export.
+  const fontsReady = Promise.all(['400', '500'].map((w) => document.fonts.load(w + ' 20px "JetBrains Mono"', 'Aƒß'))).catch(() => {}).then(() => { fontsLoaded = true; });
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'off';
   // A phone, upright or on its side (Porter's `phone`): sheets pull down to close, and Close is left to VoiceOver. As in app.css.
   const PHONE = '(pointer: coarse) and ((max-width: 739px) or (max-height: 500px))';
@@ -104,8 +105,8 @@
     }
     // Keep the photo's own colour space: Display P3 photos are drawn and exported in P3 with their own profile.
     // shortcut: other wide profiles (Adobe RGB) are converted to sRGB; embed a P3 profile to keep more of them.
-    const icc = F.jpegICC(bytes);
-    const p3 = !!icc && /P3/i.test(e.ProfileDescription || '');
+    const icc = F.jpegICC(bytes) || await F.pngICC(bytes);
+    const p3 = !!icc && /P3/i.test(e.ProfileDescription || F.iccName(icc));
     const colorSpace = p3 ? 'display-p3' : 'srgb';
     const url = URL.createObjectURL(image);
     const img = new Image();
@@ -127,8 +128,8 @@
     const mode = [EXPOSURE_PROGRAMS[e.ExposureProgram], ev && (ev > 0 ? '+' : '−') + Math.abs(ev) + ' EV', e.Flash & 1 && 'Flash fired'].filter(Boolean).join(' · ');
     return {
       id: url, url, img, preview, sf: preview.width / W, W, H, colorSpace, icc: p3 ? icc : null, src,
-      // An upright JPEG can be cleaned without decoding it; anything else is re-drawn.
-      jpeg: !raw && (e.Orientation || 1) === 1 && bytes[0] === 0xff && bytes[1] === 0xd8 ? bytes : null,
+      // An upright JPEG cleanJPEG can follow is cleaned without decoding it; anything else is re-drawn.
+      jpeg: !raw && (e.Orientation || 1) === 1 && F.cleanJPEG(bytes) ? bytes : null,
       name: file.name.replace(/\.[^.]+$/, '') || 'photo',
       camera: F.fmtCamera(e), settings: F.fmtSettings(e), date, gps,
       // What the file tells about you and how it was taken, for the Metadata tool: all of it goes with Remove metadata.
@@ -239,6 +240,7 @@
     useEffect(() => { if (window.caches) caches.keys().then((k) => setVersion((k.filter((n) => n.startsWith('frame-')).pop() || '').slice(6))).catch(() => {}); }, []);
     const input = useRef(null), canvas = useRef(null), stage = useRef(null), sheet = useRef(null);
     const pointers = useRef(new Map()), grab = useRef(null);
+    const shown = useRef(null); // the latest file picked: an earlier pick, or its place lookup, that answers later is dropped
     const busy = progress >= 0;
 
     useEffect(() => { localStorage.setItem('frame:settings', JSON.stringify(opts)); applyLook(opts); }, [opts]);
@@ -317,26 +319,28 @@
 
     async function open(file) {
       if (!file) return;
+      shown.current = file;
       setLoading(file.name);
       try {
         const p = await readPhoto(file);
-        if (photo) URL.revokeObjectURL(photo.url);
+        if (shown.current !== file) return URL.revokeObjectURL(p.url);
+        if (photo) { URL.revokeObjectURL(photo.url); photo.preview.width = 0; } // iOS frees a canvas's memory late
         setPhoto(p);
         setCrop((c) => ({ ratio: c.ratio, portrait: p.H > p.W, zoom: 1, cx: p.W / 2, cy: p.H / 2 }));
         setSlice({ cols: 1, rows: 1 });
         setPlace('');
-        if (p.gps) placeName(p.gps).then((name) => setPlace((cur) => cur || name)).catch(() => {});
+        if (p.gps) placeName(p.gps).then((name) => { if (shown.current === file) setPlace((cur) => cur || name); }).catch(() => {});
       } catch (err) {
-        fail('Couldn’t open this photo.', 'Frame opens JPEG, PNG and DNG.');
+        if (shown.current === file) fail('Couldn’t open this photo.', 'Frame opens JPEG, PNG and DNG.');
       } finally {
-        setLoading('');
+        if (shown.current === file) setLoading('');
       }
     }
     const choose = (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; open(f); };
 
     // Crop ratio: Original, a preset in the chosen orientation, or the custom W:H.
     const presets = F.ratios(crop.portrait);
-    const [cw, ch] = opts.custom.map(Number);
+    const [cw, ch] = opts.custom.map((v) => Number(String(v).replace(',', '.'))); // 1,85 as 1.85: iOS's decimal pad in Germany
     const customBad = crop.ratio === 'custom' && !(cw > 0 && ch > 0);
     const ratio = crop.ratio === 'custom' ? (customBad ? 0 : cw / ch) : (presets.find((r) => r.id === crop.ratio) || { value: 0 }).value;
     const rect = photo && F.cropRect(photo.W, photo.H, ratio, crop.zoom, crop.cx, crop.cy);
@@ -357,9 +361,11 @@
     // Frame off, whole photo, upright JPEG: the original file (minus its metadata), not a re-drawn copy.
     const lossless = !!(photo && !opts.frame && !sliced && photo.jpeg && rect.w === photo.W && rect.h === photo.H && (opts.format === 'png' || opts.quality === 'high'));
     const cropView = tab === 'crop';
-    const key = L ? JSON.stringify([L.W, L.H, L.crop, L.lines, L.r, opts.theme, opts.frame, opts.clean, opts.format, slice, photo.id]) : '';
+    const key = L ? JSON.stringify([L.W, L.H, L.crop, L.lines, L.r, opts.theme, opts.frame, opts.clean, opts.format, opts.quality, slice, photo.id]) : '';
 
     useEffect(() => { setReady(null); }, [key]);
+    const live = useRef(''); // the key now: an export that finishes after a change isn't left waiting
+    live.current = key;
 
     // Live preview, drawn before the screen paints so a rotation never shows an empty canvas. The framed view uses the
     // same drawing as the export, from the small copy; the crop view shows the whole photo under the crop box.
@@ -444,7 +450,7 @@
     const onWheel = (e) => setCrop((c) => zoomTo(c, F.clamp(c.zoom * Math.exp(-e.deltaY / 400), 1, 8), c.cx, c.cy));
 
     // Shares the files (iOS: the share sheet, to Photos and anywhere else), or downloads them elsewhere.
-    async function share(files) {
+    async function share(files, made) {
       const size = MB(files.reduce((n, f) => n + f.size, 0));
       const what = files.length > 1 ? files.length + ' parts · ' + size : size;
       if (navigator.canShare && navigator.canShare({ files })) {
@@ -453,9 +459,13 @@
           setReady(null);
           say({ icon: 'check', title: 'Shared.', note: what });
         } catch (err) {
-          // iOS only shares right after a tap; a long export loses that, so the next tap shares.
-          if (err.name === 'NotAllowedError') { setReady(files); say({ icon: 'share', title: 'Ready to share.', note: what + '. Tap Export again.' }); }
-          else if (err.name !== 'AbortError') throw err;
+          if (err.name === 'AbortError') return;
+          if (err.name !== 'NotAllowedError') throw err;
+          // iOS only shares right after a tap; a long export loses that, so the next tap shares, unless the photo or
+          // its settings changed meanwhile.
+          if (made !== live.current) return say({ icon: 'alert', title: 'The photo changed while exporting.', note: 'Tap Export to make it again.' });
+          setReady(files);
+          say({ icon: 'share', title: 'Ready to share.', note: what + '. Tap Export again.' });
         }
       } else {
         for (const f of files) {
@@ -470,7 +480,7 @@
     }
 
     async function exportFrame() {
-      if (ready) return share(ready).catch(() => fail('Sharing didn’t work.', 'Try again.'));
+      if (ready) return share(ready, key).catch(() => fail('Sharing didn’t work.', 'Try again.'));
       setProgress(0);
       try {
         const exif = opts.clean ? null : window.JPEG.exifFrom(photo.src);
@@ -492,7 +502,7 @@
           }
         }
         setProgress(1);
-        await share(files);
+        await share(files, key);
       } catch (err) {
         fail('Export didn’t work.', err && err.message ? err.message : 'Try again.');
       } finally {

@@ -17,7 +17,10 @@
     const iso = [].concat(e.ISO || [])[0];
     if (focal) parts.push(Math.round(focal) + 'mm');
     if (e.FNumber) parts.push('ƒ/' + +e.FNumber.toFixed(1));
-    if (e.ExposureTime) parts.push(e.ExposureTime >= 1 ? +e.ExposureTime.toFixed(1) + 's' : '1/' + Math.round(1 / e.ExposureTime) + 's');
+    if (e.ExposureTime) {
+      const t = e.ExposureTime, n = Math.round(1 / t);
+      parts.push(t < 1 && Math.abs(1 / t - n) <= 0.05 * n ? '1/' + n + 's' : +t.toFixed(1) + 's'); // 1/60s, but 0.8s, not 1/1s
+    }
     if (iso) parts.push('ISO ' + iso);
     return parts.join('   ');
   }
@@ -63,8 +66,7 @@
   // ---- Layout and drawing ---------------------------------------------------
 
   // Every size is a % of the photo's width, so a frame looks the same at any resolution.
-  // radius: measured on the reference frames, a circular corner of 5.4% of the photo's width.
-  // Measured on the owner's reference frames, in % of the photo's width.
+  // Measured on the owner's reference frames; radius is a circular corner.
   const K = {
     name: 3.0, meta: 2.37, cap: 0.73, // type sizes; capitals are 0.73 of the size in JetBrains Mono
     inset: 1.33, // text starts this far in from the photo's edges
@@ -141,23 +143,49 @@
 
   // ---- Colour ---------------------------------------------------------------
 
+  const join = (parts) => { const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); parts.reduce((o, p) => (out.set(p, o), o + p.length), 0); return out; };
+
   // The ICC profile embedded in a JPEG (APP2 "ICC_PROFILE" segments, joined in sequence order), or null.
   function jpegICC(buf) {
-    if (buf[0] !== 0xff || buf[1] !== 0xd8) return null;
-    const parts = [];
-    let i = 2;
-    while (i + 4 <= buf.length && buf[i] === 0xff) {
-      const m = buf[i + 1];
-      if (m === 0xda || m === 0xd9) break; // image data starts: no more headers
-      const len = (buf[i + 2] << 8) | buf[i + 3];
-      if (m === 0xe2 && String.fromCharCode.apply(null, buf.subarray(i + 4, i + 16)) === 'ICC_PROFILE\0') parts[buf[i + 16]] = buf.subarray(i + 18, i + 2 + len);
-      i += 2 + len;
+    const seq = [];
+    for (const [m, i, end] of root.JPEG.segments(buf)) {
+      if (m === 0xe2 && String.fromCharCode.apply(null, buf.subarray(i + 4, i + 16)) === 'ICC_PROFILE\0') seq[buf[i + 16]] = buf.subarray(i + 18, end);
     }
-    const seq = parts.filter(Boolean);
-    if (!seq.length) return null;
-    const out = new Uint8Array(seq.reduce((n, p) => n + p.length, 0));
-    seq.reduce((o, p) => (out.set(p, o), o + p.length), 0);
-    return out;
+    const parts = seq.filter(Boolean);
+    return parts.length ? join(parts) : null;
+  }
+
+  // Bytes through a CompressionStream or DecompressionStream.
+  const pipe = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+
+  // The ICC profile embedded in a PNG (its iCCP chunk, inflated), or null.
+  async function pngICC(buf) {
+    if (buf[0] !== 0x89 || buf[1] !== 0x50 || buf[2] !== 0x4e || buf[3] !== 0x47) return null;
+    const v = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+    for (let i = 8; i + 8 <= buf.length; i += 12 + v.getUint32(i)) {
+      const type = String.fromCharCode.apply(null, buf.subarray(i + 4, i + 8));
+      if (type === 'IDAT') return null; // iCCP comes before the image data
+      if (type === 'iCCP') { // the profile's name, NUL, the method byte, then the zlib data
+        const data = buf.subarray(i + 8, i + 8 + v.getUint32(i));
+        return pipe(data.subarray(data.indexOf(0) + 2), new DecompressionStream('deflate')).catch(() => null);
+      }
+    }
+    return null;
+  }
+
+  // An ICC profile's description ('desc' tag: v2 ASCII, or v4 'mluc' and its first record's UTF-16), e.g. 'Display P3';
+  // '' when it can't be read. exifr gives it for a JPEG, but for a PNG only in Node.
+  function iccName(icc) {
+    try {
+      const v = new DataView(icc.buffer, icc.byteOffset, icc.byteLength), DESC = 0x64657363, MLUC = 0x6d6c7563;
+      for (let i = 0, n = v.getUint32(128); i < n; i++) {
+        if (v.getUint32(132 + 12 * i) !== DESC) continue;
+        const o = v.getUint32(136 + 12 * i), type = v.getUint32(o);
+        if (type === DESC) return String.fromCharCode.apply(null, icc.subarray(o + 12, o + 11 + v.getUint32(o + 8))); // the count includes the NUL
+        if (type === MLUC) return String.fromCharCode(...Array.from({ length: v.getUint32(o + 20) >> 1 }, (_, k) => v.getUint16(o + v.getUint32(o + 24) + 2 * k)));
+      }
+    } catch (e) { /* a short or damaged profile */ }
+    return '';
   }
 
   // Lossless metadata removal for a JPEG: the image data is kept byte for byte, with what decoding needs (tables,
@@ -165,30 +193,19 @@
   // after the image's end (cameras append preview images there, with their own EXIF) are dropped. Null if not a JPEG.
   // shortcut: APP/COM blocks between the scans of a progressive JPEG are kept; cameras don't write them.
   function cleanJPEG(buf) {
-    if (buf[0] !== 0xff || buf[1] !== 0xd8) return null;
     const ascii = (a, b) => String.fromCharCode.apply(null, buf.subarray(a, b));
     const parts = [buf.subarray(0, 2)];
-    let i = 2;
-    for (;;) {
-      if (i + 4 > buf.length || buf[i] !== 0xff) return null;
-      const m = buf[i + 1];
-      if (m === 0xff) { i++; continue; } // fill byte
+    for (const [m, i, end] of root.JPEG.segments(buf)) {
       if (m === 0xda) { // the scans: up to the first EOI (inside the data an FF is always followed by 00 or RSTn)
-        let end = i + 2;
-        while (end + 1 < buf.length && !(buf[end] === 0xff && buf[end + 1] === 0xd9)) end++;
-        if (end + 1 >= buf.length) return null;
-        parts.push(buf.subarray(i, end + 2));
-        break;
+        let e = end;
+        while (e + 1 < buf.length && !(buf[e] === 0xff && buf[e + 1] === 0xd9)) e++;
+        return e + 1 < buf.length ? join([...parts, buf.subarray(i, e + 2)]) : null;
       }
-      const len = (buf[i + 2] << 8) | buf[i + 3];
       const meta = (m >= 0xe0 && m <= 0xef) || m === 0xfe;
       const needed = (m === 0xe2 && ascii(i + 4, i + 16) === 'ICC_PROFILE\0') || (m === 0xee && ascii(i + 4, i + 9) === 'Adobe');
-      if (!meta || needed) parts.push(buf.subarray(i, i + 2 + len));
-      i += 2 + len;
+      if (!meta || needed) parts.push(buf.subarray(i, end));
     }
-    const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
-    parts.reduce((o, p) => (out.set(p, o), o + p.length), 0);
-    return out;
+    return null; // no image data: malformed or cut short
   }
 
   // ---- RAW (DNG) --------------------------------------------------------------
@@ -227,11 +244,7 @@
     if (!(o > 1 && o <= 8)) return jpeg;
     const app1 = Uint8Array.of(0xff, 0xe1, 0, 34, 0x45, 0x78, 0x69, 0x66, 0, 0, 0x4d, 0x4d, 0, 42, 0, 0, 0, 8,
       0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, o, 0, 0, 0, 0, 0, 0);
-    const out = new Uint8Array(jpeg.length + app1.length);
-    out.set(jpeg.subarray(0, 2));
-    out.set(app1, 2);
-    out.set(jpeg.subarray(2), 2 + app1.length);
-    return out;
+    return join([jpeg.subarray(0, 2), app1, jpeg.subarray(2)]);
   }
 
   // ---- PNG ------------------------------------------------------------------
@@ -250,9 +263,6 @@
     v.setUint32(8 + data.length, crc32(out.subarray(4, 8 + data.length)));
     return out;
   }
-  async function deflate(bytes) {
-    return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
-  }
 
   // Lossless 8-bit RGB PNG from RGBA strips (whole rows each). It writes only IHDR, the colour tag, IDAT and IEND:
   // no EXIF, GPS, XMP, text or time. The colour tag stays on purpose, without it the colours shift.
@@ -264,7 +274,7 @@
     hdr[8] = 8; hdr[9] = 2; // 8-bit truecolour; compression, filter and interlace stay 0
     const name = new TextEncoder().encode('ICC profile');
     const colour = icc
-      ? chunk('iCCP', Uint8Array.from([...name, 0, 0, ...(await deflate(icc))]))
+      ? chunk('iCCP', Uint8Array.from([...name, 0, 0, ...(await pipe(icc, new CompressionStream('deflate')))]))
       : chunk('sRGB', Uint8Array.of(0));
     const parts = [Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10), chunk('IHDR', hdr), colour];
     if (exif) parts.push(chunk('eXIf', exif.subarray(6)));
@@ -294,8 +304,7 @@
     return new Blob(parts, { type: 'image/png' });
   }
 
-  // Full-resolution export, drawn in strips so no canvas exceeds iOS Safari's size limit.
-  // Renders L in strips (iOS caps a canvas near 16.7 MP; exports reach 35) and encodes them as they come.
+  // Full-resolution export of L, drawn in strips (iOS caps a canvas near 16.7 MP; exports reach 35) and encoded as they come.
   // o: { format: 'png' | 'jpeg', quality, exif, onProgress(done 0..1) }
   async function exportImage(img, L, theme, colorSpace, icc, o = {}) {
     const STRIP = 512; // a multiple of 16, a JPEG's band
@@ -334,5 +343,5 @@
     return out;
   }
 
-  root.Frame = { fmtCamera, fmtSettings, fmtDate, fmtTime, DATE_FORMATS, ratios, cropRect, clamp, layout, draw, jpegICC, cleanJPEG, rawPreview, withOrientation, crc32, encodePNG, exportImage, sliceRects, THEMES, K };
+  root.Frame = { fmtCamera, fmtSettings, fmtDate, fmtTime, ratios, cropRect, clamp, layout, draw, jpegICC, pngICC, iccName, cleanJPEG, rawPreview, withOrientation, crc32, encodePNG, exportImage, sliceRects, K };
 })(typeof window !== 'undefined' ? window : globalThis);
