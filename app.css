@@ -1,54 +1,253 @@
-/* Frame's own layout and motion. Everything else comes from the GR III tokens and components. */
+/* Frame's own layout and motion, after Porter's shell (Porter's docs/design-system.md). Everything else comes from the
+   GR III tokens and components. */
 :root {
-  /* Motion, as Porter: ease-out for most, a small overshoot (spring) for selection markers. */
+  /* Motion, as Porter: ease-out for most, iOS's curve for sheets, a small overshoot (spring) for selection markers. */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
   --ease-spring: cubic-bezier(0.32, 1.25, 0.5, 1);
   --dur-press: 140ms;
   --dur-base: 220ms;
   --dur-panel: 320ms;
+  --dur-push: 350ms;
   /* Pressed: a brief darkening of whatever fill is there. */
   --press: #0000001f;
+  /* Safe areas are physical edges (as Porter and Pharos). */
+  --sa-t: env(safe-area-inset-top, 0px);
+  --sa-r: env(safe-area-inset-right, 0px);
+  --sa-b: env(safe-area-inset-bottom, 0px);
+  --sa-l: env(safe-area-inset-left, 0px);
+  /* The tab bar sits in the home indicator's band as Porter's does, never closer to the edge than 12px. */
+  --dock-y: max(12px, calc(var(--sa-b) - 13px));
+  --gutter: 16px;
+  /* Porter's and Pharos's floating side panels: one gap above and below, clear of the status bar and home indicator. */
+  --float-y: calc(16px + max(var(--sa-t), var(--sa-b)));
+  /* The phone's tool panel holds still as tabs change, so the photo above never jumps. */
+  --tool-h: clamp(198px, 30dvh, 300px);
 }
 
-html, body { height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: manipulation; -webkit-text-size-adjust: 100%; }
-/* The page scrolls in an inner scroller, so the document never moves (a GR III rule for Home Screen apps). */
-#root {
-  position: fixed; inset: 0; overflow-y: auto; overscroll-behavior: contain;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + var(--space-28)) env(safe-area-inset-left);
+/* The shell, as Pharos and Porter. No zoom: iOS ignores user-scalable=no, so pan-x pan-y is what stops pinch and
+   double-tap zoom. iOS colours the status bar from the root fixed element, so #root carries a plain canvas. */
+html { background: var(--canvas); touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
+body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
+#root { position: fixed; inset: 0; overflow: hidden; background-color: var(--canvas); }
+/* Installed, nothing selects and a long press brings no callout, as in a native app; what you type still selects. */
+@media (display-mode: standalone) {
+  body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  :is(input, textarea) { -webkit-user-select: text; user-select: text; }
 }
-.app { max-width: 520px; margin: 0 auto; }
-/* The frame stays pinned while the options scroll under it, so every change shows at once. */
-.main { position: sticky; top: 0; z-index: 2; padding: var(--space-8) var(--space-16) var(--space-12); background: var(--canvas); }
-.preview { display: grid; place-items: center; -webkit-user-select: none; user-select: none; }
-.preview canvas { display: block; touch-action: none; cursor: grab; box-shadow: 0 0 0 1px var(--line); animation: stage-in var(--dur-base) var(--ease-out); }
-.empty {
-  display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 3; padding: var(--space-24); box-sizing: border-box;
-  border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface);
-  color: var(--ink-muted); font: 400 10.5px/15px var(--font-sans); letter-spacing: .01em; text-align: center; cursor: pointer;
+
+/* An editor: the top band (the tool's name, New and Settings), the readout, the photo as large as the room allows,
+   the current tool, then the tab bar. Nothing scrolls but the tool. */
+.app {
+  display: grid; height: 100%; max-width: 760px; margin: 0 auto; box-sizing: border-box;
+  padding: var(--sa-t) var(--sa-r) 0 var(--sa-l);
+  /* minmax(0, …): the tab bar's and the chips' natural widths must not widen the screen past a small phone's. */
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "top" "meta" "stage" "panel" "dock";
 }
-.controls { display: flex; flex-direction: column; gap: var(--space-24); padding: var(--space-12) var(--space-16) 0; }
-/* Flex, not grid: a grid track can't go below 0, so a closed fold's negative margin couldn't cancel its gap. */
-.section { display: flex; flex-direction: column; gap: var(--space-12); }
-.slider-row { padding: var(--space-14); }
-.export { display: grid; gap: var(--space-12); }
+
+/* The top band, as Porter's top-level page: the display title 4px inside the gutter (20px from the edge on a phone, 36px wide), centred on the 52px band,
+   and the icon buttons on the trailing edge (Porter's Settings button, with New beside it). */
+.top { grid-area: top; display: flex; align-items: center; gap: var(--space-12); height: 52px; padding: 0 var(--gutter) 0 calc(var(--gutter) + var(--space-4)); }
+.top h1 { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 28px/34px var(--font-sans); letter-spacing: -.02em; }
+.top__actions { display: flex; gap: var(--space-8); }
+/* The meta line under the title: the export's readout in mono. */
+.meta { grid-area: meta; min-height: 14px; margin: var(--space-4) 0 0; padding: 0 calc(var(--gutter) + var(--space-4)); overflow: hidden; font: 400 10px/14px var(--font-mono); color: var(--ink-muted); text-overflow: ellipsis; white-space: nowrap; }
+/* Icon buttons are 36px; their taps are 44px. */
+.gr-icon-btn { position: relative; }
+.gr-icon-btn::after { content: ""; position: absolute; inset: -5px; }
+
+.stage { grid-area: stage; position: relative; display: grid; place-items: center; min-height: 0; margin: var(--space-16) var(--gutter); -webkit-user-select: none; user-select: none; }
+.shot { position: relative; display: grid; }
+.stage canvas { display: block; touch-action: none; cursor: grab; box-shadow: 0 0 0 1px var(--line); animation: stage-in var(--dur-panel) var(--ease-out); }
+.stage canvas:active { cursor: grabbing; }
+.stage canvas.is-crop { box-shadow: none; cursor: move; }
+
+/* No photo yet: Porter's empty state, a strong line over a muted one, and the one way in. */
+.empty { display: grid; justify-items: center; gap: var(--space-4); max-width: 44ch; padding: 0 var(--space-20); text-align: center; animation: fade-in var(--dur-base) var(--ease-out); }
+.empty__title { margin: 0; font: 600 13px/18px var(--font-sans); }
+.empty__sub { margin: 0 0 var(--space-12); font: 400 10.5px/15px var(--font-sans); letter-spacing: .01em; color: var(--ink-muted); text-wrap: balance; }
+.loading { display: grid; justify-items: center; gap: var(--space-12); font: 400 10.5px/15px var(--font-sans); letter-spacing: .01em; color: var(--ink-muted); animation: fade-in var(--dur-base) var(--ease-out) 120ms backwards; }
+.loading span { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Until the first drag, a pill in the middle of the photo (clear of the corner handles) shows that the box moves,
+   its arrows nudging the way a finger would. Over a photo: the media set. */
+.hint-pill {
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%; display: inline-flex; align-items: center; gap: var(--space-8);
+  padding: var(--space-8) var(--space-14) var(--space-8) var(--space-12); border-radius: var(--radius-full);
+  background: var(--media-scrim); color: var(--on-media); font: 500 12px/16px var(--font-sans); letter-spacing: .01em; white-space: nowrap; pointer-events: none;
+  animation: pill-in var(--dur-push) var(--ease-spring) 300ms backwards;
+}
+.hint-pill .gr-icon { animation: nudge 1.6s var(--ease-out) 700ms infinite; }
+
+/* Dropping a file anywhere opens it. */
+.drop {
+  position: fixed; inset: calc(var(--sa-t) + 8px) calc(var(--sa-r) + 8px) calc(var(--sa-b) + 8px) calc(var(--sa-l) + 8px); z-index: 20;
+  display: grid; place-content: center; justify-items: center; gap: var(--space-12); pointer-events: none;
+  border: 1.5px dashed var(--ink-muted); border-radius: var(--radius-sheet); background: color-mix(in srgb, var(--canvas) 82%, transparent);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); font: 600 13px/18px var(--font-sans); color: var(--ink);
+  animation: fade-in var(--dur-base) var(--ease-out);
+}
+
+/* The tool, under the photo: at most a phone's column (Porter's 560px), so an upright iPad's photo grows but its
+   controls don't stretch. Built as Porter's Settings are: groups of 56px rows, each its title and its control. */
+.panel { grid-area: panel; display: grid; width: 100%; max-width: calc(528px + 2 * var(--gutter)); justify-self: center; box-sizing: border-box; padding: 0 var(--gutter); }
+.tool {
+  display: flex; flex-direction: column; gap: var(--space-12); min-width: 0;
+  height: var(--tool-h); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+  margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter) var(--space-12);
+}
+.tool::-webkit-scrollbar { display: none; }
+.tool:not(.is-current) { display: none; }
+.tool.is-current { animation: tool-in var(--dur-base) var(--ease-out); }
+.tool > * { flex: none; }
+/* A section label sits 24px under the group above it and 12px over its own. */
+.tool > .gr-section-label { margin-top: var(--space-12); }
+/* A footnote under a group, 8px under it. */
+.tool > .gr-fineprint { margin-top: calc(-1 * var(--space-4)); }
+.note { align-self: center; max-width: 44ch; margin: var(--space-8) 0 0; padding: 0 var(--space-20); font: 400 10.5px/15px var(--font-sans); letter-spacing: .01em; color: var(--ink-muted); text-align: center; text-wrap: balance; }
+.note-action { display: flex; justify-content: center; }
 .error { color: var(--danger); animation: fade-in var(--dur-base) var(--ease-out); }
-/* Ratio chips run to the screen's edges and scroll sideways. */
-.section .gr-chips { margin: 0 calc(-1 * var(--space-16)); padding: 0 var(--space-16); }
-.custom-ratio { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--space-8); }
-.custom-ratio__colon { font: 400 16px/1 var(--font-mono); color: var(--ink-muted); }
-.custom-ratio .gr-field__input { font-family: var(--font-mono); text-align: center; }
 
-/* Pressed: a control presses in to 0.97 and its fill darkens a step; a row only darkens. */
-.gr-btn, .gr-icon-btn, .gr-chip, .gr-picker__cell, .empty, .gr-seg__opt {
+/* Rows, as Porter's: 10px, a 36px control, 10px. The title keeps at least 6 characters. */
+.gr-row { padding: 10px var(--space-14); }
+.gr-row__title { flex: none; min-width: 6ch; }
+.gr-row__text .gr-row__title { min-width: 0; }
+.gr-row > .gr-toggle:last-child { margin-left: auto; }
+.gr-row .gr-seg { height: var(--size-control); }
+.mono { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0; }
+/* A row whose choices don't fit beside its title: the title line, then the chips under it, running to the group's edges. */
+.gr-row--stack { flex-direction: column; align-items: stretch; gap: var(--space-8); padding: 10px 0 var(--space-12); }
+.gr-row__line { display: flex; align-items: center; gap: var(--space-14); min-height: var(--size-chip); padding: 0 var(--space-14); }
+.gr-row--stack .gr-chips { padding: 0 var(--space-14); }
+/* A row holding a field: the field is the row's 36px control and takes the room left. */
+.gr-row > .row-field { flex: 1; min-width: 0; }
+.gr-row .gr-field { min-height: var(--size-control); padding: 0; }
+.gr-row .gr-field__input { min-height: 34px; padding: 8px var(--space-12); }
+.ratio { flex: 1; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--space-8); }
+.ratio__colon { font: 400 13px/1 var(--font-mono); color: var(--ink-muted); }
+.ratio .gr-field__input { font-family: var(--font-mono); text-align: center; }
+.is-bad .gr-field { border-color: var(--danger); }
+/* A slider in a row: its title, the track, then its value in mono. */
+.slide .gr-slider { flex: 1; min-width: 0; }
+.slide__value { min-width: 40px; font: 400 10px/14px var(--font-mono); color: var(--ink-muted); text-align: right; }
+/* The GR III knob is white: on a light surface it needs an edge to be seen. */
+.gr-slider input::-webkit-slider-thumb { box-shadow: 0 0 0 1px var(--control), 0 1px 4px #00000029; }
+.gr-slider input::-moz-range-thumb { box-shadow: 0 0 0 1px var(--control), 0 1px 4px #00000029; }
+.found .gr-row__sub { overflow-wrap: anywhere; }
+.gr-chip:disabled { opacity: .4; cursor: default; }
+
+/* The tab bar, as Porter's: a floating 56px pill that hugs the tools, each its icon alone, the current one opened into
+   an inverse pill with its name; then Export, a circle as tall as the bar, at the trailing edge. It never moves. */
+.dock {
+  grid-area: dock; display: flex; justify-content: space-between; align-items: center; gap: var(--space-8);
+  width: 100%; max-width: calc(560px + 2 * var(--gutter)); justify-self: center; box-sizing: border-box;
+  padding: var(--space-12) var(--gutter) var(--dock-y);
+}
+/* Floating chrome: opaque surface-float edged with the firmer control line; no blur and no shadow. */
+.float { background-color: var(--surface-float); border: 1px solid var(--control); }
+.tabbar { display: flex; gap: var(--space-4); flex: none; min-width: 0; height: var(--size-row); box-sizing: border-box; padding: 7px; border-radius: var(--radius-full); touch-action: none; }
+/* "Metadata" is wider than Porter's widest name: on a 375px phone the tabs sit 2px apart so Export keeps its 16px. */
+@media (max-width: 380px) { .tabbar { gap: 2px; } }
+/* Each tab is 40px tall, 46px wide as an icon; its tap reaches the bar's 56px. */
+.tabbar > button {
+  appearance: none; position: relative; display: flex; flex: none; align-items: center; margin: 0; padding: 0 12px;
+  border: 0; border-radius: var(--radius-full); background: none; color: var(--ink-muted); font: 600 12px/16px var(--font-sans); cursor: pointer;
+  transition: background-color var(--dur-panel) var(--ease-out), color var(--dur-panel) var(--ease-out), padding var(--dur-panel) var(--ease-out);
+}
+.tabbar > button::after { content: ""; position: absolute; inset: -8px -2px; }
+.tabbar > [data-on] { padding: 0 16px 0 14px; background-color: var(--inverse); color: var(--on-inverse); }
+/* Pressed: a light ink wash under the icon (black on black can't darken). */
+.tabbar > :not([data-on]):active:not(:disabled) { background-color: color-mix(in srgb, var(--ink) 10%, transparent); }
+.tabbar > button:disabled { opacity: .4; cursor: default; }
+/* The tab's name: folded to nothing beside the icon, opening to its own width on the current tab. */
+.tab-name { display: grid; grid-template-columns: 0fr; overflow: hidden; opacity: 0;
+  transition: grid-template-columns var(--dur-panel) var(--ease-out), margin var(--dur-panel) var(--ease-out), opacity 120ms var(--ease-out); }
+.tab-name > span { min-width: 0; overflow: hidden; white-space: nowrap; }
+[data-on] > .tab-name { grid-template-columns: 1fr; margin-left: var(--space-8); opacity: 1; transition-duration: var(--dur-panel), var(--dur-panel), var(--dur-base); }
+.round {
+  appearance: none; position: relative; display: grid; place-items: center; flex: none; width: var(--size-row); height: var(--size-row);
+  box-sizing: border-box; padding: 0; border-radius: var(--radius-full); color: var(--ink); cursor: pointer;
+}
+.round:disabled:not(.is-busy) { opacity: .4; cursor: default; }
+.round__pct { font: 500 11px/1 var(--font-mono); font-variant-numeric: tabular-nums; }
+.ring { position: absolute; inset: 0; rotate: -90deg; fill: none; stroke-width: 2.5; pointer-events: none; }
+.ring circle { stroke: color-mix(in srgb, currentColor 22%, transparent); }
+.ring .ring__done { stroke: currentColor; stroke-linecap: round; transition: stroke-dashoffset var(--dur-base) linear; }
+/* Ready to share again (iOS needs a fresh tap): Porter's lamp, pulsing until it is tapped. */
+.lamp { position: absolute; top: 10px; right: 10px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: pulse 1.6s ease-in-out infinite; }
+
+/* A notice, as Porter's: one floating banner under the status bar, its icon, a title and a note. Absolute, not fixed
+   (the document never scrolls), so iOS never colours the status bar from it. */
+.notice {
+  position: absolute; top: calc(var(--sa-t) + 8px); left: calc(16px + var(--sa-l)); right: calc(16px + var(--sa-r)); z-index: 45;
+  display: flex; align-items: center; gap: var(--space-12); max-width: 536px; margin: 0 auto; box-sizing: border-box;
+  padding: var(--space-12) var(--space-14); border-radius: var(--radius-lg); color: var(--ink);
+  animation: notice-in var(--dur-panel) var(--ease-spring), notice-out 240ms var(--ease-out) 2960ms forwards;
+}
+.notice__text { display: grid; gap: 2px; min-width: 0; }
+.notice__title { font: 600 13px/18px var(--font-sans); }
+.notice__note { overflow-wrap: anywhere; font: 400 10.5px/15px var(--font-sans); letter-spacing: .01em; color: var(--ink-muted); }
+/* A failure: its words and its glyph in danger. */
+.notice.is-danger > .gr-icon, .notice.is-danger .notice__title { color: var(--danger); }
+
+/* Settings: Pharos's sheet (Porter's, in plain CSS). On a phone it floats 8px from the sides and the bottom, all four
+   corners concentric with the screen's, over a screen frosted toward the canvas. Its grabber and head row hold still and
+   only the body under them scrolls. */
+.sheet {
+  position: fixed; inset: auto calc(8px + var(--sa-r)) 8px calc(8px + var(--sa-l)); box-sizing: border-box; width: auto; height: auto; max-width: 560px;
+  max-height: calc(100dvh - var(--sa-t) - 18px); margin: 0 auto; padding: 0; overflow: hidden;
+  border: 1px solid var(--control); border-radius: var(--radius-sheet); background: var(--surface); color: var(--ink);
+  /* Follows a finger pulling it down (--drag) or up from the medium detent (--lift), and springs back when let go short. */
+  translate: 0 var(--drag, 0px); transition: translate var(--dur-push) var(--ease-ios), top var(--dur-push) var(--ease-ios);
+}
+/* Porter's detents, upright: it opens at medium (from 48% down) and drags up to large (10px under the status bar). */
+@media (max-width: 739px) {
+  .sheet[data-detent="medium"] { top: calc(48% + var(--lift, 0px)); }
+  .sheet[data-detent="large"] { top: calc(var(--sa-t) + 10px); }
+}
+.sheet[data-dragging] { transition: none; }
+.sheet[open] { display: flex; flex-direction: column; animation: sheet-in var(--dur-push) var(--ease-ios); }
+.sheet::backdrop { background: color-mix(in srgb, var(--canvas) 70%, transparent); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: fade-in var(--dur-base) var(--ease-out); }
+.sheet.closing { animation: sheet-out 220ms var(--ease-out) forwards; }
+.sheet.closing::backdrop { animation: fade-out 200ms var(--ease-out) forwards; }
+/* The grabber: a 56 × 5 bar at the foot of an 11px row. Only a phone shows it. */
+.grab { display: none; flex: none; align-items: flex-end; justify-content: center; height: 11px; }
+.grab::before { content: ""; width: 56px; height: 5px; border-radius: var(--radius-full); background: var(--control); }
+/* The head row, 52px: the title 20px in, Close 12px from the sheet's edge. */
+.s-head { display: flex; flex: none; align-items: center; gap: var(--space-12); height: 52px; padding: 0 var(--space-12) 0 var(--space-20); }
+.s-head h2 { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 16px/20px var(--font-sans); }
+/* The body: a plain block (its groups never shrink), 16px in from the sheet's sides, clear of the home indicator. */
+.s-body { flex: 1 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 0 var(--space-16) max(16px, var(--sa-b)); }
+/* A section: its label 6px in from its group's edge, in a 32px row 12px above the group; 24px between sections. */
+.s-body .gr-section-label { display: flex; align-items: center; min-height: 32px; box-sizing: border-box; margin: var(--space-24) 0 0; padding: 0 var(--space-6) var(--space-12); }
+.s-body .gr-section-label:first-child { margin-top: 0; }
+.s-body .gr-row .seg { flex: 1; }
+/* A row's title before a choice keeps one width, so the controls in a group start in line (Pharos's 4.5em). */
+.s-body .gr-row > .gr-row__title { width: 4.5em; }
+.s-body .gr-row__value { flex: none; margin-left: auto; font: 400 10px/14px var(--font-mono); letter-spacing: 0; color: var(--ink-muted); }
+.s-body a.gr-row { text-decoration: none; cursor: pointer; }
+.s-body a.gr-row:active { background: var(--press); }
+.s-body a.gr-row > .gr-icon:last-child { flex: none; margin-left: auto; color: var(--ink-muted); }
+/* A note under a group, in line with the section labels; the last line, 24px under the last group. */
+.s-note { padding: var(--space-8) var(--space-6) 0; }
+.s-note + .s-note { padding-top: var(--space-6); }
+.s-foot { padding: var(--space-24) var(--space-6) 0; }
+.s-note a, .s-foot a { color: inherit; }
+
+/* Pressed: a control presses in to 0.97 and its fill darkens a step. */
+.gr-btn, .gr-icon-btn, .gr-chip, .gr-seg__opt, .round {
   transition: scale 150ms var(--ease-out), background-color 150ms var(--ease-out), border-color 150ms var(--ease-out),
     color 150ms var(--ease-out), opacity 150ms var(--ease-out);
 }
-.gr-btn:active:not(:disabled), .gr-icon-btn:active, .gr-chip:active, .empty:active { scale: .97; background-image: linear-gradient(var(--press), var(--press)); }
-.gr-picker__cell:active:not(:disabled) { background-image: linear-gradient(var(--press), var(--press)); }
+.gr-btn:active:not(:disabled), .gr-icon-btn:active, .gr-chip:active:not(:disabled), .round:active:not(:disabled) { scale: .97; background-image: linear-gradient(var(--press), var(--press)); }
 
-/* Segmented control: the selected segment is one marker that springs to the new choice. */
+/* Segmented control: equal segments, the selected one a marker that springs to the new choice. */
+.gr-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
 .seg { position: relative; isolation: isolate; }
+.seg[inert] { opacity: .4; }
 .seg-thumb {
   position: absolute; top: 0; left: 0; z-index: 1; pointer-events: none;
   border-radius: calc(var(--radius-md) - var(--space-4)); background: var(--control);
@@ -57,25 +256,67 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; touch-ac
 .seg .gr-seg__opt { position: relative; z-index: 2; }
 .seg .gr-seg__opt.is-active { background: none; }
 
-/* Options that depend on another fold open and closed; folded, they take no space and can't be reached. */
-.reveal { display: grid; grid-template-rows: 0fr; margin-top: calc(-1 * var(--gap)); opacity: 0;
-  transition: grid-template-rows var(--dur-panel) var(--ease-out), opacity var(--dur-base) var(--ease-out); }
-.reveal.is-open { grid-template-rows: 1fr; opacity: 1; }
-.reveal__inner { display: grid; gap: var(--gap); min-height: 0; overflow: hidden; }
-.reveal__inner > :first-child { margin-top: var(--gap); }
-
-@keyframes stage-in { from { opacity: .4; } }
+@keyframes stage-in { from { opacity: 0; scale: .985; } }
+@keyframes tool-in { from { opacity: 0; translate: 0 6px; } }
 @keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes pill-in { from { opacity: 0; translate: -50% calc(-50% + 8px); scale: .9; } }
+@keyframes notice-in { from { transform: translateY(calc(-100% - var(--sa-t) - 16px)); } }
+@keyframes notice-out { to { transform: translateY(calc(-100% - var(--sa-t) - 16px)); } }
+@keyframes sheet-in { from { transform: translateY(calc(100% + 16px)); } }
+@keyframes sheet-out { to { transform: translateY(calc(100% + 16px)); } }
+@keyframes panel-in { from { opacity: 0; translate: 40px 0; } }
+@keyframes panel-out { to { opacity: 0; translate: 40px 0; } }
+@keyframes nudge { 0%, 55%, 100% { translate: 0 0; } 20% { translate: -3px 0; } 38% { translate: 3px 0; } }
+@keyframes pulse { 50% { opacity: .35; } }
 
-/* iPad landscape and wider: the frame on the left, the controls beside it. */
-@media (min-width: 900px) {
-  .app { max-width: 1280px; display: grid; grid-template-columns: minmax(0, 1fr) 380px; grid-template-rows: auto 1fr; column-gap: var(--space-8); }
-  .gr-header { grid-column: 1 / -1; }
-  .main { align-self: start; padding-top: 0; }
-  .controls { padding-top: 0; }
+/* Wide screens: Settings is Porter's right-hand panel, 400px, the full height less --float-y at each end, over a dimmed screen. */
+@media (min-width: 740px) {
+  /* Porter's wide gutter: cards and controls 32px from the edge (plus the side inset), titles 36px. */
+  :root { --gutter: 32px; }
+  .sheet { inset: var(--float-y) calc(16px + var(--sa-r)) var(--float-y) auto; width: 400px; height: calc(100dvh - 2 * var(--float-y));
+    max-width: none; max-height: none; margin: 0; border-radius: var(--radius-lg); }
+  .sheet[open] { animation: panel-in 380ms var(--ease-out); }
+  .sheet.closing { animation: panel-out 220ms var(--ease-out) forwards; }
+  .sheet::backdrop { background: var(--scrim); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .s-body { padding-bottom: var(--space-12); }
+}
+/* A desk (a mouse and room to spare): Frame has no sidebar to push its content in as Porter's and Pharos's do,
+   so the gutter doubles and the top band sits 16px lower. An iPad keeps the 32px gutter. */
+@media (min-width: 1180px) and (not (pointer: coarse)) {
+  :root { --gutter: 64px; }
+  .top { margin-top: var(--space-16); }
+}
+/* A wide screen on its side (iPad, a phone in landscape, a desk): the photo on the left; the current tool on the right,
+   the tab bar under it. An upright iPad keeps the phone's editor, with a larger photo. */
+@media (min-width: 740px) and (orientation: landscape) {
+  .app {
+    max-width: 1440px; column-gap: var(--space-24);
+    grid-template-columns: minmax(0, 1fr) calc(360px + var(--gutter)); grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-areas: "top top" "meta meta" "stage panel" "stage dock";
+  }
+  .app.is-empty { grid-template-areas: "top top" "meta meta" "stage stage" ". dock"; }
+  .stage { margin-right: 0; }
+  .is-empty .stage { margin-right: var(--gutter); }
+  .panel { max-width: none; min-height: 0; padding: var(--space-16) var(--gutter) 0 0; }
+  .tool { height: auto; max-height: 100%; margin: 0; padding: 0 0 var(--space-12); }
+  /* In the side column every chip shows at once, instead of a row that scrolls off the screen. */
+  .gr-row--stack .gr-chips { flex-wrap: wrap; overflow: visible; }
+  .dock { max-width: none; padding-left: 0; }
+}
+/* A phone, upright or on its side (Porter's `phone`): the sheet shows its grabber and pulls down to close; Close is
+   left to VoiceOver. Matches PHONE in app.js. */
+@media (pointer: coarse) and ((max-width: 739px) or (max-height: 500px)) {
+  .grab { display: flex; }
+  .s-head .gr-icon-btn { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
+/* Motion off (Settings, or the system's Reduce Motion): everything lands at once; the spinner still turns. */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
-  .gr-spinner { animation-duration: 2.4s !important; }
+  *, *::before, *::after, ::backdrop { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  .gr-spinner { animation-duration: 2.4s !important; animation-iteration-count: infinite !important; }
 }
+:root[data-motion="off"] *, :root[data-motion="off"] *::before, :root[data-motion="off"] *::after, :root[data-motion="off"] ::backdrop {
+  animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important;
+}
+:root[data-motion="off"] .gr-spinner { animation-duration: 2.4s !important; animation-iteration-count: infinite !important; }

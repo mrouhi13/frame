@@ -1,0 +1,80 @@
+# AGENTS.md
+
+This file provides guidance to AI coding agents (Claude Code and others) when working with code in this repository.
+
+Frame is an iPhone/iPad PWA. It puts a photo in a frame with its camera details below, matching the frames a Ricoh GR III makes. It can also slice a photo, or only strip its metadata. There is no build step, no package.json and no npm dependencies: the files in the repo are the files that get served.
+
+## Commands
+
+```bash
+python3 -m http.server 8765 --bind 127.0.0.1   # serve locally, open http://127.0.0.1:8765
+node test.js                                   # self-check for frame.js
+node test-jpeg.js                              # self-check for jpeg.js
+```
+
+- The tests are plain `node:assert` scripts with no runner, so there is no way to run a single test. A script stops at its first failing assert.
+- Some checks in `test-jpeg.js` need the jpeg-js decoder and sample photos at hard-coded scratch paths (`DECODER`, `REAL`). When those files are missing, the checks print "skipped" instead of failing.
+- **Production** is GitHub Pages, which serves the root of `main` (legacy build). A push to `main` deploys. There is no other deployment.
+
+## Deploy checklist
+
+- Bump `VERSION` in `sw.js` on every deploy. Without it, installed copies keep serving the old files. Settings → About shows it: `app.js` reads it from the service worker's cache name, so there is no second place to bump.
+- A new file the app needs at runtime goes in `FILES` in `sw.js`: `cache.addAll` fails the whole service-worker install if any listed file is missing.
+
+## Architecture
+
+`index.html` loads plain scripts in this order:
+1. React 18 UMD
+2. `vendor/bundle.js` (the GR III design system's components, on `window.GR3`)
+3. exifr
+4. `frame.js` (sets `window.Frame`)
+5. `jpeg.js` (sets `window.JPEG`)
+6. `app.js`
+
+Each of our files is an IIFE that assigns to the global object, so `test.js` and `test-jpeg.js` can `require` them in Node. There is no JSX: `h = React.createElement`.
+
+- **`frame.js`** has no UI. It holds:
+  - EXIF formatting (`fmtCamera`, `fmtSettings`, `fmtDate`, `fmtTime`)
+  - crop maths
+  - `layout()`, which computes frame geometry
+  - `draw()`, which draws on a canvas
+  - colour and metadata handling (`jpegICC`, `cleanJPEG`, `rawPreview` for a RAW file's embedded JPEG)
+  - the PNG encoder
+  - `exportImage`
+
+  Every frame size is a percentage of the photo's width, set in `K`. Those values were measured from the user's reference GR III frames: change them only to match the references better.
+- **`jpeg.js`** is a baseline JPEG encoder (4:2:0) that takes RGBA strips, plus `exifFrom()`, which rebuilds an EXIF block. The APP1 (EXIF) segment is written before the APP2 (ICC) segments, and `test-jpeg.js` checks that order.
+- **`app.js`** is the single screen.
+  - **Photo loading** (`readPhoto`): the file is decoded once. The preview draws a copy at most 2048 px on its long side, and `sf` scales `L` (the `layout()` result) to that copy.
+  - **Preview redraws** happen in `useLayoutEffect` keyed on a JSON `key` of everything that affects the drawing. Keep progress and other UI state out of that key: redrawing on every export-progress render made exports several times slower.
+  - **Rotation**: a ResizeObserver calls `ReactDOM.flushSync` so the canvas repaints in the same frame (this avoids a blink).
+  - **Shell**: the layout follows Porter (a sibling app on the same design system; its contract is `~/Projects/teras/porter/docs/design-system.md`): a top band with the tool's name as the display title, the readout as its mono meta line, and New (open a photo) and Settings as icon buttons on the trailing edge; Porter's tab bar at the bottom (at most four tools, the current one an inverse pill with its name) with Export as the round button beside it; a Settings sheet (opening at Porter's medium detent and dragging up to large; a right-hand panel from 740px); and Porter's notice under the status bar.
+  - **Tools** are built as Porter's Settings are: groups of 56px rows, each its title and a 36px control (segmented, toggle, slider, field). Choices too many for a row sit as chips under its title (`gr-row--stack`). The frame's details live in the Frame tool.
+
+## Export rules (the user's hard requirements)
+
+- **Metadata:**
+  - "Remove metadata" (`opts.clean`) is on by default, and then the export carries no EXIF, XMP or GPS.
+  - When it is off, `JPEG.exifFrom(photo.src)` carries the original EXIF over.
+- **Colours are never changed:**
+  - Pixels are copied 1:1, never upscaled.
+  - The canvas `colorSpace` matches the source (display-p3 or srgb).
+  - The source's ICC profile is always embedded.
+- **Large exports:** iOS caps a canvas near 16.7 MP, and exports reach about 35 MP. `exportImage` therefore renders 512-row strips and encodes them as they arrive.
+  - The pause between strips uses `MessageChannel`, not `setTimeout`, which Chrome throttles to one call a second in an unfocused page.
+- **Lossless path:** when nothing drawn changes (frame off, no slices, the full JPEG uncropped) and Quality is High, the export reuses the original JPEG bytes, put through `cleanJPEG` when Remove metadata is on. Medium and Low re-encode, since they are asked for to make the file smaller.
+- **Format:** JPEG at q92 by default (Quality in Settings: High q92, Medium q80, Low q60, `QUALITY` in `app.js`); PNG is an option in Settings.
+
+## UI rules
+
+- **No page zoom:** the viewport meta, the `gesturestart` handler and `touch-action` all stay in place. Only the panels scroll.
+- **Design system:**
+  - The UI uses GR III components and tokens from `vendor/`; don't restyle components that already exist there.
+  - `vendor/tokens.css` has a local addition: the `:root[data-theme=…]` overrides. Keep it if you re-vendor the file.
+- **Settings and theme:**
+  - Settings live in `localStorage['frame:settings']`.
+  - The inline script in `index.html` applies the theme and motion settings before the first paint. Keep it in step with `applyLook()` in `app.js`.
+- **Sibling apps:** Pharos and Porter use the same design system and have already solved iOS problems: safe areas, status bar, rotation, zoom, selection, motion. Reuse their fixes before inventing new ones.
+- **Layout checks:**
+  - Check at phone sizes (393×852, 375×667, 852×393) and at iPad sizes in both orientations, in light and dark.
+  - The 375 px width has broken the layout before (sideways overflow).

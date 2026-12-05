@@ -1,0 +1,692 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-05T08:41:21.421Z",
+  "title": "Design System: Frame",
+  "extensions": {
+    "colorMeta": {
+      "canvas": {
+        "role": "neutral",
+        "displayName": "Darkroom Black",
+        "canonical": "oklch(14.5% 0.000 89.9)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "canvas-light": {
+        "role": "neutral",
+        "displayName": "Print Paper White",
+        "canonical": "oklch(100.0% 0.000 89.9)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Darkroom Surface",
+        "canonical": "oklch(18.5% 0.006 301.0)",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252427",
+          "#424145",
+          "#626064",
+          "#838185",
+          "#a5a4a8",
+          "#c9c8cb",
+          "#eeeeef"
+        ]
+      },
+      "surface-light": {
+        "role": "neutral",
+        "displayName": "Darkroom Surface (Light)",
+        "canonical": "oklch(100.0% 0.000 89.9)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "surface-2": {
+        "role": "neutral",
+        "displayName": "Darkroom Surface Raised",
+        "canonical": "oklch(22.0% 0.006 301.1)",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252427",
+          "#424145",
+          "#626064",
+          "#838185",
+          "#a5a4a8",
+          "#c9c8cb",
+          "#eeeeef"
+        ]
+      },
+      "surface-2-light": {
+        "role": "neutral",
+        "displayName": "Darkroom Surface Raised (Light)",
+        "canonical": "oklch(96.5% 0.003 286.3)",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252526",
+          "#424243",
+          "#616163",
+          "#828284",
+          "#a5a5a7",
+          "#c9c9ca",
+          "#eeeeef"
+        ]
+      },
+      "surface-3": {
+        "role": "neutral",
+        "displayName": "Darkroom Surface High",
+        "canonical": "oklch(25.9% 0.009 294.9)",
+        "tonalRamp": [
+          "#0b0b0d",
+          "#252429",
+          "#424147",
+          "#616066",
+          "#828187",
+          "#a5a4aa",
+          "#c9c8cd",
+          "#eeeeef"
+        ]
+      },
+      "surface-3-light": {
+        "role": "neutral",
+        "displayName": "Darkroom Surface High (Light)",
+        "canonical": "oklch(93.8% 0.003 286.3)",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252526",
+          "#424243",
+          "#616163",
+          "#828284",
+          "#a5a5a7",
+          "#c9c9ca",
+          "#eeeeef"
+        ]
+      },
+      "surface-float": {
+        "role": "neutral",
+        "displayName": "Floating Chrome",
+        "canonical": "oklch(25.0% 0.006 301.1)",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252427",
+          "#424145",
+          "#626064",
+          "#838185",
+          "#a5a4a8",
+          "#c9c8cb",
+          "#eeeeef"
+        ]
+      },
+      "surface-float-light": {
+        "role": "neutral",
+        "displayName": "Floating Chrome (Light)",
+        "canonical": "oklch(100.0% 0.000 89.9)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "oklch(25.4% 0.006 301.1)",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252427",
+          "#424145",
+          "#626064",
+          "#838185",
+          "#a5a4a8",
+          "#c9c8cb",
+          "#eeeeef"
+        ]
+      },
+      "line-light": {
+        "role": "neutral",
+        "displayName": "Hairline (Light)",
+        "canonical": "oklch(92.6% 0.004 286.3)",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252527",
+          "#424244",
+          "#616163",
+          "#828285",
+          "#a5a5a7",
+          "#c9c9cb",
+          "#eeeeef"
+        ]
+      },
+      "control": {
+        "role": "neutral",
+        "displayName": "Control Grey",
+        "canonical": "oklch(30.4% 0.009 295.0)",
+        "tonalRamp": [
+          "#0b0b0d",
+          "#252428",
+          "#424146",
+          "#616066",
+          "#828187",
+          "#a5a4aa",
+          "#c9c8cd",
+          "#eeeeef"
+        ]
+      },
+      "control-light": {
+        "role": "neutral",
+        "displayName": "Control Grey (Light)",
+        "canonical": "oklch(87.5% 0.007 295.4)",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252428",
+          "#424145",
+          "#616065",
+          "#828186",
+          "#a5a4a9",
+          "#c9c8cc",
+          "#eeeeef"
+        ]
+      },
+      "ink": {
+        "role": "primary",
+        "displayName": "Print Paper",
+        "canonical": "oklch(95.9% 0.006 84.6)",
+        "tonalRamp": [
+          "#0c0b0a",
+          "#262522",
+          "#43423f",
+          "#63615e",
+          "#84827e",
+          "#a7a5a1",
+          "#cac9c6",
+          "#efeeed"
+        ]
+      },
+      "ink-light": {
+        "role": "primary",
+        "displayName": "Darkroom Ink",
+        "canonical": "oklch(18.5% 0.006 301.0)",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252427",
+          "#424145",
+          "#626064",
+          "#838185",
+          "#a5a4a8",
+          "#c9c8cb",
+          "#eeeeef"
+        ]
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "canonical": "oklch(68.9% 0.003 106.5)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252524",
+          "#424240",
+          "#61615f",
+          "#828280",
+          "#a5a5a3",
+          "#c9c9c8",
+          "#eeeeee"
+        ]
+      },
+      "ink-muted-light": {
+        "role": "neutral",
+        "displayName": "Muted Ink (Light)",
+        "canonical": "oklch(49.6% 0.006 95.2)",
+        "tonalRamp": [
+          "#0b0b0a",
+          "#262522",
+          "#43423e",
+          "#62615d",
+          "#83827e",
+          "#a6a5a1",
+          "#cac9c6",
+          "#efeeed"
+        ]
+      },
+      "ink-faint": {
+        "role": "neutral",
+        "displayName": "Faint Ink",
+        "canonical": "oklch(54.5% 0.000 89.9)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "ink-faint-light": {
+        "role": "neutral",
+        "displayName": "Faint Ink (Light)",
+        "canonical": "oklch(59.6% 0.008 97.4)",
+        "tonalRamp": [
+          "#0b0b0a",
+          "#262522",
+          "#43423e",
+          "#62615c",
+          "#83827d",
+          "#a6a5a0",
+          "#cac9c6",
+          "#efeeed"
+        ]
+      },
+      "danger": {
+        "role": "error",
+        "displayName": "Signal Red",
+        "canonical": "oklch(66.6% 0.173 26.9)",
+        "tonalRamp": [
+          "#1f0001",
+          "#4d0104",
+          "#80020a",
+          "#ae2624",
+          "#d64e46",
+          "#ff7368",
+          "#feb3aa",
+          "#ffe9e6"
+        ]
+      },
+      "danger-light": {
+        "role": "error",
+        "displayName": "Signal Red (Light)",
+        "canonical": "oklch(55.5% 0.184 28.5)",
+        "tonalRamp": [
+          "#1f0000",
+          "#4d0101",
+          "#800204",
+          "#b21e18",
+          "#da493d",
+          "#fe7465",
+          "#ffb3a8",
+          "#ffe9e5"
+        ]
+      },
+      "knob": {
+        "role": "neutral",
+        "displayName": "Knob White",
+        "canonical": "oklch(100.0% 0.000 89.9)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "press": {
+        "role": "neutral",
+        "displayName": "Press Shade",
+        "canonical": "#0000001f"
+      },
+      "print-paper-light": {
+        "role": "print",
+        "displayName": "Light Print Paper",
+        "canonical": "oklch(100.0% 0.000 89.9)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "print-ink-light": {
+        "role": "print",
+        "displayName": "Light Print Ink",
+        "canonical": "oklch(15.5% 0.002 286.2)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252526",
+          "#424243",
+          "#616162",
+          "#828283",
+          "#a5a5a6",
+          "#c9c9ca",
+          "#eeeeef"
+        ]
+      },
+      "print-muted-light": {
+        "role": "print",
+        "displayName": "Light Print Detail",
+        "canonical": "oklch(47.8% 0.003 106.5)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252524",
+          "#424240",
+          "#61615f",
+          "#828280",
+          "#a5a5a3",
+          "#c9c9c8",
+          "#eeeeee"
+        ]
+      },
+      "print-paper-dark": {
+        "role": "print",
+        "displayName": "Dark Print Paper",
+        "canonical": "oklch(16.4% 0.000 89.9)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "print-ink-dark": {
+        "role": "print",
+        "displayName": "Dark Print Ink",
+        "canonical": "oklch(94.6% 0.000 89.9)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "print-muted-dark": {
+        "role": "print",
+        "displayName": "Dark Print Detail",
+        "canonical": "oklch(68.6% 0.003 106.5)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252524",
+          "#424240",
+          "#61615f",
+          "#828280",
+          "#a5a5a3",
+          "#c9c9c8",
+          "#eeeeee"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The screen header: the current tool's name."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "The sheet's title."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Row titles, field text, the empty state."
+      },
+      "control": {
+        "displayName": "Control",
+        "purpose": "Buttons, chips, segments, the notice."
+      },
+      "sub": {
+        "displayName": "Sub",
+        "purpose": "Row subtitles, values, hints, the loading line."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Uppercase section labels, set by CSS."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "The readout under the photo and metadata values."
+      },
+      "mono-count": {
+        "displayName": "Mono count",
+        "purpose": "The percentage inside the Export button."
+      },
+      "print-camera": {
+        "displayName": "Print: camera name",
+        "purpose": "JetBrains Mono 500 at 3.0% of the photo width, on the frame."
+      },
+      "print-details": {
+        "displayName": "Print: details",
+        "purpose": "JetBrains Mono 400 at 2.37% of the photo width, on the frame."
+      }
+    },
+    "shadows": [
+      {
+        "name": "photo-ring",
+        "value": "0 0 0 1px var(--line)",
+        "purpose": "The photo's edge in the preview; off in the crop view."
+      },
+      {
+        "name": "chrome-highlight",
+        "value": "inset 0 1px 0 color-mix(in srgb, #fff 6%, transparent)",
+        "purpose": "Floating chrome: the dock pill, Open, the notice."
+      },
+      {
+        "name": "knob-edge",
+        "value": "0 0 0 1px var(--control), 0 1px 4px #00000029",
+        "purpose": "The slider knob, visible on Light surfaces."
+      },
+      {
+        "name": "media-ring",
+        "value": "0 0 0 1px #ffffff2e",
+        "purpose": "The hint pill over the photo."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Default: fades, presses, tool changes."
+      },
+      {
+        "name": "ease-ios",
+        "value": "cubic-bezier(0.32, 0.72, 0, 1)",
+        "purpose": "The sheet rising and dropping."
+      },
+      {
+        "name": "ease-spring",
+        "value": "cubic-bezier(0.32, 1.25, 0.5, 1)",
+        "purpose": "Selection markers, the notice, the hint pill: a small overshoot."
+      },
+      {
+        "name": "dur-press",
+        "value": "140ms",
+        "purpose": "Row darkening."
+      },
+      {
+        "name": "dur-base",
+        "value": "220ms",
+        "purpose": "Colour changes, fades, a tool coming in."
+      },
+      {
+        "name": "dur-panel",
+        "value": "320ms",
+        "purpose": "Folds opening, the photo coming in."
+      },
+      {
+        "name": "dur-push",
+        "value": "420ms",
+        "purpose": "The sheet, the notice, selection markers."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "wide-landscape",
+        "value": "(min-width: 740px) and (orientation: landscape)"
+      },
+      {
+        "name": "short-landscape",
+        "value": "(orientation: landscape) and (max-height: 500px)"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Dock",
+      "kind": "nav",
+      "refersTo": "dock-tabs",
+      "description": "The five tools in a floating pill; the current one is an inverse circle. Open and Export sit beside it.",
+      "html": "<nav class=\"ds-dock\"><div class=\"ds-tabs\"><button class=\"ds-tab\" aria-label=\"crop\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8 5v10a1 1 0 0 0 1 1h10\"/><path d=\"M5 8h10a1 1 0 0 1 1 1v10\"/></svg></button><button class=\"ds-tab\" aria-current=\"page\" aria-label=\"frame\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z\"/><path d=\"M8.5 7h7A1.5 1.5 0 0 1 17 8.5v5a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 13.5v-5A1.5 1.5 0 0 1 8.5 7z\"/><path d=\"M7 18h4\"/></svg></button><button class=\"ds-tab\" aria-label=\"details\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 3h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z\"/><path d=\"M4 19h7\"/><path d=\"M15 19h5\"/></svg></button><button class=\"ds-tab\" aria-label=\"slice\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 5h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z\"/><path d=\"M9.5 5v14\"/><path d=\"M14.5 5v14\"/></svg></button></div><button class=\"ds-round\" aria-label=\"Open\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M15 8h.01\"/><path d=\"M12.5 21H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v6.5\"/><path d=\"M3 16l5-5c.928-.893 2.072-.893 3 0l4 4\"/><path d=\"M14 14l1-1c.67-.644 1.45-.824 2.182-.54\"/><path d=\"M16 19h6\"/><path d=\"M19 16v6\"/></svg></button><button class=\"ds-round ds-round--primary\" aria-label=\"Export\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 3v12\"/><path d=\"M8 7l4-4 4 4\"/><path d=\"M8 11H6a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-2\"/></svg></button></nav>",
+      "css": ".ds-dock { display: flex; align-items: center; gap: 8px; } .ds-tabs { display: flex; align-items: center; gap: 2px; height: 56px; box-sizing: border-box; padding: 7px; border-radius: 9999px; border: 1px solid var(--control); background: var(--surface-float); box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 6%, transparent); } .ds-tab { appearance: none; display: grid; place-items: center; width: 44px; height: 40px; padding: 0; border: 0; border-radius: 9999px; background: none; color: var(--ink-muted); cursor: pointer; transition: color 320ms cubic-bezier(0.22, 1, 0.36, 1), scale 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 420ms cubic-bezier(0.32, 1.25, 0.5, 1); } .ds-tab:hover { color: var(--ink); } .ds-tab:active { scale: .92; } .ds-tab[aria-current] { background: var(--inverse, var(--ink)); color: var(--on-inverse, var(--canvas)); } .ds-round { appearance: none; display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border-radius: 9999px; border: 1px solid var(--control); background: var(--surface-float); color: var(--ink); cursor: pointer; transition: scale 150ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-round:active { scale: .94; } .ds-round--primary { border: 0; background: var(--inverse, var(--ink)); color: var(--on-inverse, var(--canvas)); }"
+    },
+    {
+      "name": "Export button, exporting",
+      "kind": "button",
+      "refersTo": "round-button-primary",
+      "description": "The primary round button while it works: the percentage in mono and a ring filling round its edge.",
+      "html": "<button class=\"ds-export\" aria-label=\"Exporting\"><svg class=\"ds-ring\" viewBox=\"0 0 56 56\"><circle cx=\"28\" cy=\"28\" r=\"26\"/><circle class=\"ds-ring__done\" cx=\"28\" cy=\"28\" r=\"26\" stroke-dasharray=\"163.4\" stroke-dashoffset=\"62\"/></svg><span>62%</span></button>",
+      "css": ".ds-export { appearance: none; position: relative; display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 9999px; background: var(--inverse, var(--ink)); color: var(--on-inverse, var(--canvas)); font: 500 11px/1 var(--font-mono); font-variant-numeric: tabular-nums; cursor: progress; } .ds-ring { position: absolute; inset: 0; rotate: -90deg; fill: none; stroke-width: 2.5; } .ds-ring circle { stroke: color-mix(in srgb, var(--on-inverse, var(--canvas)) 22%, transparent); } .ds-ring .ds-ring__done { stroke: var(--on-inverse, var(--canvas)); stroke-linecap: round; transition: stroke-dashoffset 220ms linear; }"
+    },
+    {
+      "name": "Chip row",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Crop ratios, detail toggles and date formats; the selected chip takes the inverse fill.",
+      "html": "<div class=\"ds-chips\"><button class=\"ds-chip\">Free</button><button class=\"ds-chip is-active\">1:1</button><button class=\"ds-chip\">4:5</button><button class=\"ds-chip\">2:3</button></div>",
+      "css": ".ds-chips { display: flex; gap: 8px; } .ds-chip { appearance: none; height: 32px; padding: 0 14px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 9999px; background: var(--surface-2); color: var(--ink); font: 500 12px/16px var(--font-sans); letter-spacing: .01em; cursor: pointer; transition: scale 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms; } .ds-chip:hover { border-color: var(--control); } .ds-chip:active { scale: .97; background-image: linear-gradient(#0000001f, #0000001f); } .ds-chip.is-active { background: var(--inverse, var(--ink)); border-color: var(--inverse, var(--ink)); color: var(--on-inverse, var(--canvas)); }"
+    },
+    {
+      "name": "Segmented control",
+      "kind": "custom",
+      "refersTo": "segmented",
+      "description": "The frame: None, Light, Dark. One control-grey marker springs to the choice.",
+      "html": "<div class=\"ds-seg\" role=\"radiogroup\"><button class=\"ds-seg__opt\" role=\"radio\" aria-checked=\"false\">None</button><button class=\"ds-seg__opt is-active\" role=\"radio\" aria-checked=\"true\">Light</button><button class=\"ds-seg__opt\" role=\"radio\" aria-checked=\"false\">Dark</button></div>",
+      "css": ".ds-seg { display: flex; gap: 4px; width: 280px; height: 40px; box-sizing: border-box; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); } .ds-seg__opt { appearance: none; flex: 1; border: 0; border-radius: 8px; background: none; color: var(--ink-muted); font: 500 12px/16px var(--font-sans); letter-spacing: .01em; cursor: pointer; transition: background-color 420ms cubic-bezier(0.32, 1.25, 0.5, 1), color 220ms; } .ds-seg__opt:hover { color: var(--ink); } .ds-seg__opt.is-active { background: var(--control); color: var(--ink); font-weight: 600; }"
+    },
+    {
+      "name": "Toggle row",
+      "kind": "custom",
+      "refersTo": "row",
+      "description": "A Settings or Metadata row in its group, holding a toggle.",
+      "html": "<div class=\"ds-group\"><div class=\"ds-row\"><span class=\"ds-row__text\"><span class=\"ds-row__title\">Remove metadata</span><span class=\"ds-row__sub\">Location, camera and date stay out of the file</span></span><button class=\"ds-toggle\" role=\"switch\" aria-checked=\"true\" aria-label=\"Remove metadata\"></button></div></div>",
+      "css": ".ds-group { width: 320px; overflow: hidden; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); } .ds-row { display: flex; align-items: center; gap: 14px; min-height: 56px; box-sizing: border-box; padding: 12px 14px; color: var(--ink); } .ds-row__text { display: grid; flex: 1; min-width: 0; } .ds-row__title { font: 400 13px/18px var(--font-sans); letter-spacing: .01em; } .ds-row__sub { font: 400 10.5px/15px var(--font-sans); letter-spacing: .01em; color: var(--ink-muted); } .ds-toggle { appearance: none; position: relative; flex: none; width: 52px; height: 32px; padding: 0; border: 0; border-radius: 9999px; background: var(--control); cursor: pointer; transition: background-color .2s; } .ds-toggle::after { content: \"\"; position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 9999px; background: #fff; transition: transform .2s; } .ds-toggle[aria-checked=\"true\"] { background: var(--accent, var(--ink)); } .ds-toggle[aria-checked=\"true\"]::after { transform: translateX(20px); background: var(--canvas); }"
+    },
+    {
+      "name": "Field",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "The place field and the custom ratio fields: one 12px-radius box at any height.",
+      "html": "<label class=\"ds-field\"><input class=\"ds-field__input\" value=\"Inselstraße, Leipzig\" aria-label=\"Place\"></label>",
+      "css": ".ds-field { display: flex; width: 280px; min-height: 44px; padding: 3px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); } .ds-field:focus-within { border-color: var(--control); } .ds-field__input { flex: 1; min-width: 0; padding: 9px 12px; border: 0; background: transparent; color: var(--ink); font: 400 13px/18px var(--font-sans); letter-spacing: .01em; outline: none; }"
+    },
+    {
+      "name": "Primary button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "A tool's one action, e.g. Take the frame off.",
+      "html": "<button class=\"ds-btn\">Take the frame off</button>",
+      "css": ".ds-btn { appearance: none; display: inline-flex; align-items: center; height: 34px; padding: 0 14px; border: 1px solid transparent; border-radius: 9999px; background: var(--inverse, var(--ink)); color: var(--on-inverse, var(--canvas)); font: 500 12px/16px var(--font-sans); letter-spacing: .01em; cursor: pointer; transition: scale 150ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-btn:hover { opacity: .92; } .ds-btn:active { scale: .97; background-image: linear-gradient(#0000001f, #0000001f); }"
+    },
+    {
+      "name": "Notice",
+      "kind": "custom",
+      "refersTo": "notice",
+      "description": "Springs in under the status bar after an export, then leaves on its own.",
+      "html": "<div class=\"ds-notice\" role=\"status\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12l5 5L20 7\"/></svg>Shared · 3.4 MB</div>",
+      "css": ".ds-notice { display: inline-flex; align-items: center; gap: 8px; padding: 12px 16px 12px 14px; border: 1px solid var(--control); border-radius: 9999px; background: var(--surface-float); color: var(--ink); font: 500 12px/16px var(--font-sans); letter-spacing: .01em; box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 6%, transparent); animation: ds-notice-in 420ms cubic-bezier(0.32, 1.25, 0.5, 1); } .ds-notice svg { width: 18px; height: 18px; } @keyframes ds-notice-in { from { opacity: 0; translate: 0 -24px; scale: .9; } }"
+    },
+    {
+      "name": "Hint pill",
+      "kind": "custom",
+      "refersTo": null,
+      "description": "Over the photo until the first drag: shows that the crop box moves.",
+      "html": "<div class=\"ds-hint\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M18 9l3 3l-3 3\"/><path d=\"M15 12h6\"/><path d=\"M6 9l-3 3l3 3\"/><path d=\"M3 12h6\"/><path d=\"M9 18l3 3l3-3\"/><path d=\"M12 15v6\"/><path d=\"M15 6l-3-3l-3 3\"/><path d=\"M12 3v6\"/></svg>Drag a corner to resize · inside to move</div>",
+      "css": ".ds-hint { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px 8px 12px; border-radius: 9999px; background: #000000a6; color: #fff; box-shadow: 0 0 0 1px #ffffff2e; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); font: 500 11px/16px var(--font-sans); letter-spacing: .01em; white-space: nowrap; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Quiet Viewfinder",
+    "overview": "Frame is a dark, monochrome instrument that steps back so the photo leads. The photo is the biggest thing on every screen, and everything else sits low and quiet around it: one row of tools, a short readout in mono, and a floating dock that never moves. The controls are there when the thumb goes looking for them, and they disappear into the near-black the rest of the time.\n\nThe interface wears the owner's GR III design system, the same one Porter and Pharos use. Colour comes in tonal layers, each a step lighter than the one beneath it and edged with a hairline. Ink is the only accent: selected and primary use the inverse fill, so hue only ever signals an error. Everything is set at phone scale and feels installed, not browsed: no page zoom, no selectable text, no white launch flash, sheets that rise, a notice that springs in. The Settings sheet offers Auto, Dark and Light; Auto follows the system, and Dark is the fallback.\n\nMinimal is the first rule, in the owner's words: no extra control, text or feature. Each tool shows only what it needs. An option that depends on another folds away until it applies, and a hint disappears once its gesture has been learned.",
+    "keyCharacteristics": [
+      "Minimal: no extra control, text or feature",
+      "Quiet: monochrome chrome; the photo is the only colour on screen",
+      "Precise: measured print proportions, and readouts set in mono",
+      "Tactile: controls press in, selection markers spring, and the crop box follows the finger",
+      "Native: it behaves like an installed iOS app, with safe areas, sheets and no zoom"
+    ],
+    "rules": [
+      {
+        "name": "The Hue Means Trouble Rule",
+        "body": "The interface carries no hue except Signal Red on a failure. Selected and primary are the inverse fill, never a colour.",
+        "section": "colors"
+      },
+      {
+        "name": "The Photo Owns Colour Rule",
+        "body": "The only colour on screen comes from the photo. Over the photo, overlays use a dark translucent scrim with white, never theme tokens.",
+        "section": "colors"
+      },
+      {
+        "name": "The Mono Is Never Bold Rule",
+        "body": "JetBrains Mono goes up to 500 and no further. The camera name stands out through size, not weight.",
+        "section": "typography"
+      },
+      {
+        "name": "The Sentence Case Rule",
+        "body": "Every button, tab, label and notice is in sentence case. Uppercase is reserved for section labels, and comes from CSS so VoiceOver reads the words.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Chrome Rule",
+        "body": "Chrome has no drop shadow and no glass. Floating pieces read over the content through an opaque `surface-float` fill and a firmer `control` edge.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** build from the GR III components (`window.GR3`) and tokens. Frame's own CSS is for layout, the dock, the sheet, the notice, the overlays and motion.",
+      "**Do** keep the photo the largest thing on screen. The phone's tool panel holds 204px so the photo never jumps as tabs change.",
+      "**Do** set every readout in JetBrains Mono, with spaced middle dots between values: \"JPEG · 6720 × 5598 · no metadata\".",
+      "**Do** make what a finger presses a pill or circle that presses in: 0.97 for buttons and chips, 0.94 for the round buttons, 0.92 for dock tabs.",
+      "**Do** spring selection markers (420ms, `cubic-bezier(0.32, 1.25, 0.5, 1)`), and run sheets on the iOS curve (`cubic-bezier(0.32, 0.72, 0, 1)`).",
+      "**Do** fold dependent options away (grid rows 0fr → 1fr) until they apply, so a tool shows only what it needs.",
+      "**Do** show progress on the control that started the work, and confirm the result with the notice.",
+      "**Do** let Motion off and Reduce Motion land everything at once; only the spinner keeps turning, slowed to 2.4s."
+    ],
+    "donts": [
+      "**Don't** add a control, a line of text or a feature that isn't needed. Minimal is the owner's first rule.",
+      "**Don't** add hue to the chrome. Signal Red, with words, is the only colour the interface carries.",
+      "**Don't** put drop shadows or glass on chrome. Blur belongs only behind overlays and over the photo.",
+      "**Don't** use theme tokens over the photo. Use the dark translucent media pill with white.",
+      "**Don't** let print colours or measurements follow the interface. They live in `THEMES` and `K` in `frame.js`.",
+      "**Don't** make the mono face bold, or set uppercase outside section labels.",
+      "**Don't** let the document scroll or zoom, or let controls stretch past 560px on an iPad.",
+      "**Don't** draw focus rings. GR III leaves them off by the owner's choice."
+    ]
+  }
+}

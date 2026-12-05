@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Frame's icon: two corner marks framing an empty space, on GR III's canvas in its ink, in Porter's rounded square (3.5/16 corners).
+       Everything sits inside the maskable safe zone (a 410px circle), so one drawing serves every size. -->
+  <rect width="512" height="512" rx="112" fill="#0a0a0a"/>
+  <path d="M136 216V136h80M376 296v80h-80" fill="none" stroke="#f3f1ed" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

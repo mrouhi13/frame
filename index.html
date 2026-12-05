@@ -12,11 +12,14 @@
   <title>Frame</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
-  <link rel="icon" href="icons/icon-192.png">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="stylesheet" href="vendor/fonts.css">
   <link rel="stylesheet" href="vendor/tokens.css">
   <link rel="stylesheet" href="vendor/bundle.css">
   <link rel="stylesheet" href="app.css">
+  <!-- The theme and motion from Settings, before the first paint, so an opening app never flashes the other theme. -->
+  <script>try { const o = JSON.parse(localStorage.getItem('frame:settings')) || {}; const d = document.documentElement.dataset; if (o.appTheme === 'dark' || o.appTheme === 'light') d.theme = o.appTheme; if (o.motion === false) d.motion = 'off'; } catch (e) {}</script>
 </head>
 <body>
   <div id="root"></div>
@@ -25,6 +28,7 @@
   <script src="vendor/bundle.js"></script>
   <script src="vendor/exifr.umd.js"></script>
   <script src="frame.js"></script>
+  <script src="jpeg.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

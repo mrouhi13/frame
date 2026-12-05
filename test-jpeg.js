@@ -1,0 +1,178 @@
+// Self-check for jpeg.js: node test-jpeg.js
+// Decoding needs jpeg-js (tests only, never shipped) and the real-photo checks need sample files: each is skipped when missing.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+require('./jpeg.js');
+const J = globalThis.JPEG;
+const exifr = require('./vendor/exifr.umd.js');
+const DECODER = '/tmp/claude-1000/s/421111884076/scratchpad/npm/x/jpeg-js/package/lib/decoder.js';
+const REAL = ['/tmp/claude-1000/s/421111884076/scratchpad/photos/gr3-landscape.jpg', '/home/maged/Downloads/R0002862.DNG'];
+const decode = fs.existsSync(DECODER) ? require(DECODER) : null;
+
+const bytesOf = async (blob) => Buffer.from(await (await blob).arrayBuffer());
+const stripsOf = (rgba, w, heights) => async function* () { let o = 0; for (const h of heights) { yield rgba.subarray(o, o + w * h * 4); o += w * h * 4; } };
+const grey = (w, h) => stripsOf(new Uint8ClampedArray(w * h * 4).fill(128), w, [h])();
+
+// Segments up to and including SOS as [marker, body]; also checks the scan's byte stuffing and the final EOI.
+function segments(buf) {
+  const out = [];
+  assert.deepEqual([...buf.subarray(0, 2)], [0xff, 0xd8]);
+  let i = 2;
+  for (;;) {
+    assert.equal(buf[i], 0xff);
+    const m = buf[i + 1], len = buf.readUInt16BE(i + 2);
+    out.push([m, buf.subarray(i + 4, i + 2 + len)]);
+    i += 2 + len;
+    if (m === 0xda) break;
+  }
+  for (; i < buf.length - 2; i++) if (buf[i] === 0xff) assert.equal(buf[i + 1], 0, 'unstuffed FF at ' + i);
+  assert.deepEqual([...buf.subarray(-2)], [0xff, 0xd9]);
+  return out;
+}
+
+// Tiny TIFF writer and reader for the EXIF checks. An entry is [tag, type, values]: a string for ASCII, numbers
+// (a rational as two), or { ifd: k } for IFD k's offset. ifds[1] is IFD0's next IFD (the thumbnail).
+const TYPES = { 1: ['Uint8', 1], 2: ['Uint8', 1], 3: ['Uint16', 2], 4: ['Uint32', 4], 5: ['Uint32', 4], 6: ['Int8', 1], 7: ['Uint8', 1], 8: ['Int16', 2], 9: ['Int32', 4], 10: ['Int32', 4], 11: ['Float32', 4], 12: ['Float64', 8] };
+const per = (type) => (type === 5 || type === 10 ? 2 : 1);
+function buildTIFF(le, ifds) {
+  const b = new Uint8Array(4096), v = new DataView(b.buffer), offs = [];
+  b.set(le ? [0x49, 0x49, 42, 0] : [0x4d, 0x4d, 0, 42]);
+  v.setUint32(4, 8, le);
+  let end = 8;
+  for (const e of ifds) { offs.push(end); end += 6 + 12 * e.length; }
+  ifds.forEach((entries, k) => {
+    v.setUint16(offs[k], entries.length, le);
+    entries.forEach(([tag, type, val], i) => {
+      const p = offs[k] + 2 + 12 * i, [name, n] = TYPES[type];
+      const vals = typeof val === 'string' ? [...Buffer.from(val + '\0', 'latin1')] : val.map((x) => (typeof x === 'object' ? offs[x.ifd] : x));
+      let at = p + 8;
+      v.setUint16(p, tag, le); v.setUint16(p + 2, type, le); v.setUint32(p + 4, vals.length / per(type), le);
+      if (vals.length * n > 4) { v.setUint32(p + 8, end, le); at = end; end += (vals.length * n + 1) & ~1; }
+      vals.forEach((x, j) => v['set' + name](at + j * n, x, le));
+    });
+    v.setUint32(offs[k] + 2 + 12 * entries.length, k === 0 && ifds.length > 1 ? offs[1] : 0, le);
+  });
+  return b.slice(0, end);
+}
+function readTIFF(t) { // { ifd0, exif, gps }, each { tag: [type, ...values], next }
+  const le = t[0] === 0x49, v = new DataView(t.buffer, t.byteOffset, t.byteLength);
+  const ifd = (o) => {
+    const out = {}, n = v.getUint16(o, le);
+    for (let i = 0; i < n; i++) {
+      const p = o + 2 + 12 * i, type = v.getUint16(p + 2, le);
+      if (!TYPES[type]) continue;
+      const [name, size] = TYPES[type], cnt = v.getUint32(p + 4, le) * per(type), at = cnt * size > 4 ? v.getUint32(p + 8, le) : p + 8;
+      out[v.getUint16(p, le)] = [type, ...Array.from({ length: cnt }, (_, j) => v['get' + name](at + j * size, le))];
+    }
+    out.next = v.getUint32(o + 2 + 12 * n, le);
+    return out;
+  };
+  const ifd0 = ifd(v.getUint32(4, le));
+  return { ifd0, exif: ifd0[0x8769] ? ifd(ifd0[0x8769][1]) : {}, gps: ifd0[0x8825] ? ifd(ifd0[0x8825][1]) : {} };
+}
+const tiffOf = (buf) => (buf[0] === 0xff ? segments(Buffer.from(buf.buffer, buf.byteOffset, buf.length)).find(([m, b]) => m === 0xe1 && b.toString('latin1', 0, 6) === 'Exif\0\0')[1].subarray(6) : buf);
+const pick = (o, keep = () => true) => Object.fromEntries(Object.entries(o).filter(([k, v]) => k !== 'next' && keep(+k, v)));
+// What exifFrom must keep: the named IFD0 tags plus Orientation 1, the Exif IFD bar MakerNote, Interop and big UNDEFINEDs, all of GPS.
+function expected(src) {
+  return {
+    ifd0: { ...pick(src.ifd0, (k) => [0x010f, 0x0110, 0x0131, 0x0132, 0x013b, 0x8298].includes(k)), 0x0112: [3, 1] },
+    exif: pick(src.exif, (k, [type, ...vals]) => k !== 0x927c && k !== 0xa005 && !(type === 7 && vals.length > 64)),
+    gps: pick(src.gps),
+  };
+}
+function checkRebuilt(src, ex) {
+  assert.equal(Buffer.from(ex.subarray(0, 8)).toString('latin1'), 'Exif\0\0MM');
+  const out = readTIFF(ex.subarray(6)), want = expected(readTIFF(tiffOf(src)));
+  assert.equal(out.ifd0.next, 0, 'no thumbnail IFD');
+  assert.deepEqual(pick(out.ifd0, (k) => k !== 0x8769 && k !== 0x8825), want.ifd0);
+  assert.deepEqual(pick(out.exif), want.exif);
+  assert.deepEqual(pick(out.gps), want.gps);
+}
+// exifr reads the same camera, settings, time and place from our export as from the original, and Orientation 1.
+async function checkExifr(src, icc) {
+  const jpg = await bytesOf(J.encode(16, 16, grey(16, 16), { exif: J.exifFrom(src), icc }));
+  const opts = { translateValues: false };
+  const a = await exifr.parse(Buffer.from(src), opts), b = await exifr.parse(jpg, opts);
+  for (const k of ['Make', 'Model', 'DateTimeOriginal', 'ExposureTime', 'FNumber', 'ISO', 'FocalLength', 'LensModel', 'latitude', 'longitude']) assert.deepEqual(b[k], a[k], k);
+  assert.equal(b.Orientation, 1);
+  return a;
+}
+
+(async () => {
+  // Encoding: odd size, uneven strips; decodes to the right size and close to the source
+  const w = 37, h = 23, rgba = new Uint8ClampedArray(w * h * 4);
+  let seed = 1;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      seed = (seed * 1103515245 + 12345) >>> 0;
+      const i = (y * w + x) * 4, noise = ((seed >>> 16) / 65536 - 0.5) * 6;
+      rgba.set([40 + x * 4 + noise, 60 + y * 6 + noise, 200 - x * 2 - y * 2 + noise, 255], i);
+    }
+  }
+  const progress = [];
+  const jpg = await bytesOf(J.encode(w, h, stripsOf(rgba, w, [10, 7, 6])(), { onProgress: (n, of) => progress.push([n, of]) }));
+  assert.deepEqual(progress, [[16, 23], [23, 23]]);
+  const sof = segments(jpg).find(([m]) => m === 0xc0)[1];
+  assert.deepEqual([sof.readUInt16BE(1), sof.readUInt16BE(3), sof[7], sof[10], sof[13]], [h, w, 0x22, 0x11, 0x11]);
+  if (decode) {
+    const img = decode(jpg, { useTArray: true });
+    assert.deepEqual([img.width, img.height], [w, h]);
+    let se = 0;
+    for (let i = 0; i < rgba.length; i++) if (i % 4 !== 3) se += (img.data[i] - rgba[i]) ** 2;
+    const psnr = 10 * Math.log10(255 * 255 / (se / (w * h * 3)));
+    assert.ok(psnr > 38, 'PSNR ' + psnr.toFixed(2));
+    console.log('jpeg.js: PSNR at q92, 37x23 in strips of 10, 7 and 6 rows: ' + psnr.toFixed(2) + ' dB');
+  } else console.log('jpeg.js: skipped decode checks, no jpeg-js at ' + DECODER);
+  await assert.rejects(J.encode(w, h + 1, stripsOf(rgba, w, [10, 7, 6])()), /rows/);
+  await assert.rejects(J.encode(w, h - 1, stripsOf(rgba, w, [10, 7, 6])()), /rows/);
+  await assert.rejects(J.encode(w, h, stripsOf(rgba, w, [10.5])()), /whole rows/);
+
+  // Segments: nothing but tables without metadata; APP1 as given, first; ICC split into APP2 chunks
+  const markers = (buf) => segments(buf).map(([m]) => m);
+  assert.deepEqual(markers(await bytesOf(J.encode(w, h, grey(w, h)))), [0xdb, 0xc0, 0xc4, 0xda]);
+  const icc = Uint8Array.from({ length: 70000 }, (_, i) => (i * 7) & 255);
+  const exif = Uint8Array.from(Buffer.from('Exif\0\0MM\0\x2a\0\0\0\x08\0\0\0\0\0\0', 'latin1'));
+  const both = segments(await bytesOf(J.encode(w, h, grey(w, h), { icc, exif })));
+  assert.deepEqual(both.map(([m]) => m), [0xe1, 0xe2, 0xe2, 0xdb, 0xc0, 0xc4, 0xda]);
+  const app2 = both.filter(([m]) => m === 0xe2).map(([, b]) => b);
+  assert.deepEqual(app2.map((b) => [b.toString('latin1', 0, 12), b[12], b[13]]), [['ICC_PROFILE\0', 1, 2], ['ICC_PROFILE\0', 2, 2]]);
+  assert.deepEqual(Buffer.concat(app2.map((b) => b.subarray(14))), Buffer.from(icc));
+  assert.deepEqual(both[0][1], Buffer.from(exif));
+  assert.deepEqual(markers(await bytesOf(J.encode(w, h, grey(w, h), { exif }))), [0xe1, 0xdb, 0xc0, 0xc4, 0xda]);
+  await assert.rejects(J.encode(w, h, grey(w, h), { exif: Uint8Array.of(1, 2, 3, 4, 5, 6, 7) }), /Exif/);
+
+  // EXIF: rebuilt big-endian, with each kept tag's type and values; the same from LE, BE and inside a JPEG
+  const ifds = [
+    [[0x0100, 3, [160]], [0x010f, 2, 'RICOH IMAGING COMPANY, LTD.'], [0x0110, 2, 'RICOH GR III'], [0x0112, 3, [6]], [0x0131, 2, 'GR III Ver. 2.10'],
+      [0x0132, 2, '2026:12:02 16:08:00'], [0x013b, 2, 'Someone'], [0x8298, 2, 'Someone 2026'], [0x8769, 4, [{ ifd: 2 }]], [0x8825, 4, [{ ifd: 3 }]], [0xc634, 1, new Array(300).fill(9)]],
+    [[0x0201, 4, [0]], [0x0202, 4, [0]]], // the thumbnail
+    [[0x829a, 5, [1, 60]], [0x829d, 5, [28, 10]], [0x8827, 3, [160]], [0x9000, 7, [0x30, 0x32, 0x33, 0x32]], [0x9003, 2, '2026:12:02 16:08:00'],
+      [0x9204, 10, [-1, 3]], [0x920a, 5, [183, 10]], [0x9214, 3, [1, 2, 3, 4]], [0x927c, 7, new Array(100).fill(1)], [0x9286, 7, new Array(65).fill(2)],
+      [0xa002, 4, [6000]], [0xa005, 4, [{ ifd: 4 }]], [0xa40b, 7, new Array(64).fill(3)], [0xa434, 2, 'GR LENS 18.3mm F2.8'],
+      [0xc000, 6, [-1, 2, -3]], [0xc001, 8, [-2, 3, -4]], [0xc002, 9, [-5, 70000]], [0xc003, 10, [-7, 2, 9, -4]], [0xc004, 1, [1, 2, 3, 4, 5]]],
+    [[0x0000, 1, [2, 3, 0, 0]], [0x0001, 2, 'N'], [0x0002, 5, [51, 1, 20, 1, 4776, 100]], [0x0003, 2, 'E'], [0x0004, 5, [12, 1, 23, 1, 1176, 100]]],
+    [[0x0001, 2, 'R98']], // Interop
+  ];
+  const le = buildTIFF(true, ifds), ex = J.exifFrom(le);
+  checkRebuilt(le, ex);
+  assert.deepEqual(J.exifFrom(buildTIFF(false, ifds)), ex);
+  const app1 = Buffer.concat([Buffer.from('Exif\0\0', 'latin1'), le]);
+  const inJPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xe1, (app1.length + 2) >> 8, (app1.length + 2) & 255]), app1, Buffer.from([0xff, 0xda, 0, 2, 0xff, 0xd9])]);
+  assert.deepEqual(J.exifFrom(new Uint8Array(inJPEG)), ex);
+  assert.deepEqual(le, buildTIFF(true, ifds), 'the source is left as it was');
+  assert.ok((await checkExifr(le, icc)).latitude);
+  assert.equal(J.exifFrom(Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xda, 0, 2])), null); // a JPEG without EXIF
+  assert.equal(J.exifFrom(Uint8Array.from([0x89, 0x50, 0x4e, 0x47])), null);
+  assert.equal(J.exifFrom(buildTIFF(true, [[[0x0100, 3, [160]]]])), null); // nothing worth keeping
+  for (let n = 0; n < le.length; n += 7) J.exifFrom(le.subarray(0, n)); // truncated: never throws
+
+  // Real files, when present
+  for (const f of REAL) {
+    if (!fs.existsSync(f)) { console.log('jpeg.js: skipped ' + f + ', missing'); continue; }
+    const src = new Uint8Array(fs.readFileSync(f));
+    checkRebuilt(src, J.exifFrom(src));
+    const a = await checkExifr(src, null);
+    assert.ok(a.Make && a.ExposureTime && a.DateTimeOriginal && (a.latitude || f.endsWith('.DNG')), f);
+  }
+  console.log('jpeg.js: all checks pass');
+})().catch((e) => { console.error(e); process.exit(1); });

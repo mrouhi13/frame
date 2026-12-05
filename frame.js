@@ -23,18 +23,21 @@
   }
 
   // Built from parts, so they never depend on the device's locale (and never get ICU's narrow space before AM/PM).
-  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const MONTHS = MONTH_NAMES.map((m) => m.slice(0, 3));
   const p2 = (n) => String(n).padStart(2, '0');
   const DATE_FORMATS = {
-    mdy: (d) => MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear(), // Dec 2, 2026
-    dmy: (d) => d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear(), // 2 Dec 2026
-    iso: (d) => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()), // 2026-12-02
-    dot: (d) => p2(d.getDate()) + '.' + p2(d.getMonth() + 1) + '.' + d.getFullYear(), // 02.12.2026
+    mdy: (d) => MONTHS[d.getMonth()] + ' ' + p2(d.getDate()) + ', ' + d.getFullYear(), // Dec 02, 2026
+    my: (d) => MONTHS[d.getMonth()] + ' ' + d.getFullYear(), // Dec 2026
+    md: (d) => MONTH_NAMES[d.getMonth()] + ' ' + p2(d.getDate()), // December 02
+    iso: (d) => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()), // 2026-12-02 (the Metadata tool's list)
   };
   const fmtDate = (d, f) => (DATE_FORMATS[f] || DATE_FORMATS.mdy)(d);
-  const fmtTime = (d, clock) => clock === '24'
-    ? p2(d.getHours()) + ':' + p2(d.getMinutes())
-    : ((d.getHours() + 11) % 12 + 1) + ':' + p2(d.getMinutes()) + (d.getHours() < 12 ? ' AM' : ' PM');
+  // clock: '24' (16:08), '12' (4:08 PM) or 'h', the hour alone (4 PM).
+  const fmtTime = (d, clock) => {
+    const h12 = (d.getHours() + 11) % 12 + 1, ap = d.getHours() < 12 ? ' AM' : ' PM';
+    return clock === '24' ? p2(d.getHours()) + ':' + p2(d.getMinutes()) : clock === 'h' ? h12 + ap : h12 + ':' + p2(d.getMinutes()) + ap;
+  };
 
   // ---- Crop ---------------------------------------------------------------
 
@@ -61,27 +64,40 @@
 
   // Every size is a % of the photo's width, so a frame looks the same at any resolution.
   // radius: measured on the reference frames, a circular corner of 5.4% of the photo's width.
-  const K = { name: 2.8, meta: 2.2, line: 4.4, radius: 5.4, minInset: 3, cap: 0.73 };
+  // Measured on the reference frames (a GR III's own), in % of the photo's width.
+  const K = {
+    name: 3.0, meta: 2.37, cap: 0.73, // type sizes; capitals are 0.73 of the size in JetBrains Mono
+    inset: 1.33, // text starts this far in from the photo's edges
+    gap: 4.3, // photo to the first line's capitals
+    line: 5.8, // camera name's baseline to the next line's
+    tight: 3.15, // between the lines stacked on the right (place over date)
+    foot: 5.2, // last baseline to the bottom edge
+    radius: 5.4,
+  };
   const THEMES = {
-    light: { bg: '#ffffff', ink: '#111111', muted: 'rgba(17,17,17,.55)' },
-    dark: { bg: '#0e0e0e', ink: '#ededed', muted: 'rgba(237,237,237,.55)' },
+    light: { bg: '#ffffff', ink: '#0c0c0d', muted: '#5d5d5b' },
+    dark: { bg: '#0e0e0e', ink: '#ededed', muted: '#9a9a98' },
   };
   const MONO = '"JetBrains Mono", "SF Mono", ui-monospace, Menlo, monospace';
 
   // d: { camera, location, settings, when }; empty strings are hidden and leave no gap.
-  function layout(crop, border, d) {
+  // As the reference: the camera name alone on top; settings and the date share the bottom row, with the place
+  // stacked just above the date on the right.
+  function layout(crop, border, d, radius = K.radius) {
     const u = crop.w / 100;
     const b = Math.round(border * u);
-    const inset = Math.max(b, Math.round(K.minInset * u)); // text lines up with the photo, but never touches the edge
-    const rows = [[d.camera, d.location, true], [d.settings, d.when, false]].filter((r) => r[0] || r[1]);
-    let y = b + crop.h;
-    const lines = rows.map(([left, right, top], i) => {
-      const big = top && !!left;
-      y += i === 0 ? inset + K.cap * (big ? K.name : K.meta) * u : K.line * u;
-      return { y: Math.round(y), left, right, big };
-    });
-    y += lines.length ? Math.round(inset * 1.5) : b;
-    return { W: crop.w + 2 * b, H: Math.round(y), b, u, inset, r: b ? K.radius * u : 0, crop, lines };
+    const right = [d.location, d.when].filter(Boolean);
+    const lines = [];
+    let y = b + crop.h + K.gap * u;
+    if (d.camera) lines.push({ y: (y += K.cap * K.name * u), left: d.camera, big: true });
+    if (d.settings || right.length) {
+      y = d.camera ? y + K.line * u : y + K.cap * K.meta * u;
+      for (const t of right.slice(0, -1)) { lines.push({ y, right: t }); y += K.tight * u; }
+      lines.push({ y, left: d.settings, right: right[right.length - 1] });
+    }
+    lines.forEach((ln) => { ln.y = Math.round(ln.y); });
+    const H = lines.length ? Math.round(y + K.foot * u) : crop.h + 2 * b;
+    return { W: crop.w + 2 * b, H, b, u, inset: b + Math.round(K.inset * u), r: b ? radius * u : 0, crop, lines };
   }
 
   function fit(ctx, text, maxW) {
@@ -241,7 +257,8 @@
   // Lossless 8-bit RGB PNG from RGBA strips (whole rows each). It writes only IHDR, the colour tag, IDAT and IEND:
   // no EXIF, GPS, XMP, text or time. The colour tag stays on purpose, without it the colours shift.
   // icc: raw profile bytes to embed (iCCP), or null for sRGB.
-  async function encodePNG(width, height, strips, icc) {
+  // exif: an 'Exif\0\0' + TIFF payload to keep the photo's metadata (eXIf chunk), or null for none.
+  async function encodePNG(width, height, strips, icc, exif = null) {
     const hdr = new Uint8Array(13), hv = new DataView(hdr.buffer);
     hv.setUint32(0, width); hv.setUint32(4, height);
     hdr[8] = 8; hdr[9] = 2; // 8-bit truecolour; compression, filter and interlace stay 0
@@ -250,6 +267,7 @@
       ? chunk('iCCP', Uint8Array.from([...name, 0, 0, ...(await deflate(icc))]))
       : chunk('sRGB', Uint8Array.of(0));
     const parts = [Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10), chunk('IHDR', hdr), colour];
+    if (exif) parts.push(chunk('eXIf', exif.subarray(6)));
     const z = new CompressionStream('deflate'), writer = z.writable.getWriter();
     const reading = (async () => {
       const r = z.readable.getReader();
@@ -277,8 +295,10 @@
   }
 
   // Full-resolution export, drawn in strips so no canvas exceeds iOS Safari's size limit.
-  async function exportPNG(img, L, theme, colorSpace, icc) {
-    const STRIP = 512;
+  // Renders L in strips (iOS caps a canvas near 16.7 MP; exports reach 35) and encodes them as they come.
+  // o: { format: 'png' | 'jpeg', quality, exif, onProgress(done 0..1) }
+  async function exportImage(img, L, theme, colorSpace, icc, o = {}) {
+    const STRIP = 512; // a multiple of 16, a JPEG's band
     const cv = document.createElement('canvas');
     cv.width = L.W;
     cv.height = Math.min(STRIP, L.H);
@@ -288,12 +308,31 @@
         ctx.setTransform(1, 0, 0, 1, 0, -y);
         draw(ctx, img, 1, L, theme);
         yield ctx.getImageData(0, 0, L.W, Math.min(STRIP, L.H - y), { colorSpace }).data;
-        await new Promise((r) => setTimeout(r)); // let the UI breathe between strips
+        if (o.onProgress) o.onProgress(Math.min(1, (y + STRIP) / L.H));
+        // Let the UI paint the progress between strips. Not setTimeout: Chrome slows a page's timers to one a second
+        // when it isn't focused, which made an export of a second take seven.
+        await new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
       }
     }
-    try { return await encodePNG(L.W, L.H, strips(), icc); }
-    finally { cv.width = cv.height = 0; } // free the strip's memory on iOS
+    try {
+      return o.format === 'jpeg'
+        ? await root.JPEG.encode(L.W, L.H, strips(), { quality: o.quality || 92, icc, exif: o.exif || null })
+        : await encodePNG(L.W, L.H, strips(), icc, o.exif || null);
+    } finally { cv.width = cv.height = 0; } // free the strip's memory on iOS
   }
 
-  root.Frame = { fmtCamera, fmtSettings, fmtDate, fmtTime, DATE_FORMATS, ratios, cropRect, clamp, layout, draw, jpegICC, cleanJPEG, rawPreview, withOrientation, crc32, encodePNG, exportPNG, THEMES };
+  // Slices: the crop cut into cols x rows equal parts, in reading order, edges on whole pixels.
+  function sliceRects(rect, cols, rows) {
+    const out = [];
+    for (let j = 0; j < rows; j++) {
+      for (let i = 0; i < cols; i++) {
+        const x0 = Math.round(rect.w * i / cols), x1 = Math.round(rect.w * (i + 1) / cols);
+        const y0 = Math.round(rect.h * j / rows), y1 = Math.round(rect.h * (j + 1) / rows);
+        out.push({ x: rect.x + x0, y: rect.y + y0, w: x1 - x0, h: y1 - y0 });
+      }
+    }
+    return out;
+  }
+
+  root.Frame = { fmtCamera, fmtSettings, fmtDate, fmtTime, DATE_FORMATS, ratios, cropRect, clamp, layout, draw, jpegICC, cleanJPEG, rawPreview, withOrientation, crc32, encodePNG, exportImage, sliceRects, THEMES, K };
 })(typeof window !== 'undefined' ? window : globalThis);

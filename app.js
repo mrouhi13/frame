@@ -1,4 +1,4 @@
-// Frame: the app screen, built from the GR III components (window.GR3).
+// Frame: the app screen, built from the GR III components (window.GR3) and Porter's shell (dock, sheet, notice).
 (function () {
   'use strict';
   const { useState, useEffect, useLayoutEffect, useRef } = React;
@@ -6,22 +6,87 @@
 
   // No page zoom: iOS ignores user-scalable=no, so cancel its pinch gesture too.
   document.addEventListener('gesturestart', (e) => e.preventDefault());
+  // Only the panels scroll. After a rotation iOS can leave the document panned, and taps then land off what's drawn
+  // (as Pharos found); a focused field keeps iOS's own scroll so the keyboard doesn't cover it.
+  const pin = () => { if ((scrollX || scrollY) && !document.activeElement.matches('input, textarea')) scrollTo(0, 0); };
+  addEventListener('scroll', pin, { passive: true });
+  addEventListener('resize', pin);
 
-  const fontsReady = Promise.all(['400', '500'].map((w) => document.fonts.load(w + ' 20px "JetBrains Mono"', 'Aƒß')));
-  const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let fontsLoaded = false;
+  const fontsReady = Promise.all(['400', '500'].map((w) => document.fonts.load(w + ' 20px "JetBrains Mono"', 'Aƒß'))).then(() => { fontsLoaded = true; });
+  const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'off';
+  // A phone, upright or on its side (Porter's `phone`): sheets pull down to close, and Close is left to VoiceOver. As in app.css.
+  const PHONE = '(pointer: coarse) and ((max-width: 739px) or (max-height: 500px))';
 
   const DEFAULTS = {
-    frame: true, theme: 'light', border: 4, dateFormat: 'mdy', clock: '12', custom: ['4', '3'],
+    frame: true, theme: 'light', border: 6, radius: F.K.radius, dateFormat: 'mdy', clock: '12', custom: ['4', '3'],
     show: { camera: true, settings: true, location: true, date: true, time: true },
+    clean: true, format: 'jpeg', quality: 'high', appTheme: 'auto', motion: true, hinted: false,
   };
+  // The date and time formats offered, in order: the date in full, its month, or its month and day; the hour alone, 24-hour or 12-hour.
+  const FORMATS = ['mdy', 'my', 'md'], CLOCKS = ['h', '24', '12'];
+  // JPEG quality for each choice in Settings. High is the GR III's own; the lossless path only runs at High.
+  const QUALITY = { high: 92, medium: 80, low: 60 };
+  const REPO = 'https://github.com/mrouhi13/frame';
+  const EXPOSURE_PROGRAMS = { 1: 'Manual', 2: 'Program', 3: 'Aperture priority', 4: 'Shutter priority', 5: 'Creative', 6: 'Action', 7: 'Portrait', 8: 'Landscape' };
   function loadSettings() {
     try {
       const s = JSON.parse(localStorage.getItem('frame:settings')) || {};
+      // A format no longer offered (2 Dec 2026, 02.12.2026, 2026-12-02) falls back to the first.
+      if (!FORMATS.includes(s.dateFormat)) delete s.dateFormat;
       return Object.assign({}, DEFAULTS, s, { show: Object.assign({}, DEFAULTS.show, s.show) });
     } catch (e) { return DEFAULTS; }
   }
-  const SAMPLE_DATE = new Date(2026, 11, 2, 16, 8);
-  const FORMATS = Object.keys(F.DATE_FORMATS);
+  // Theme and Motion apply to the whole page; index.html sets them before the first paint too.
+  function applyLook(o) {
+    const d = document.documentElement.dataset;
+    if (o.appTheme === 'auto') delete d.theme; else d.theme = o.appTheme;
+    if (o.motion) delete d.motion; else d.motion = 'off';
+  }
+  const MB = (n) => (n / 1e6).toFixed(1) + ' MB';
+
+  // Icons the GR III set lacks, as Tabler-style outline paths (Porter copies Tabler's too).
+  const PATHS = {
+    crop: 'M8 5v10a1 1 0 0 0 1 1h10|M5 8h10a1 1 0 0 1 1 1v10',
+    frame: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z|M8.5 7h7A1.5 1.5 0 0 1 17 8.5v5a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 13.5v-5A1.5 1.5 0 0 1 8.5 7z|M7 18h4',
+    slice: 'M5 5h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z|M9.5 5v14|M14.5 5v14',
+    open: 'M15 8h.01|M12.5 21H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v6.5|M3 16l5-5c.928-.893 2.072-.893 3 0l4 4|M14 14l1-1c.67-.644 1.45-.824 2.182-.54|M16 19h6|M19 16v6',
+    close: 'M18 6 6 18|M6 6l12 12',
+    move: 'M18 9l3 3l-3 3|M15 12h6|M6 9l-3 3l3 3|M3 12h6|M9 18l3 3l3-3|M12 15v6|M15 6l-3-3l-3 3|M12 3v6',
+    external: 'M17 7 7 17|M8 7h9v9',
+    code: 'M7 8l-4 4l4 4|M17 8l4 4l-4 4|M14 4l-4 16',
+    license: 'M15 21H6a3 3 0 0 1-3-3v-1h10v2a2 2 0 0 0 4 0V5a2 2 0 1 1 2 2h-2m2-4H8a3 3 0 0 0-3 3v11|M9 7h4|M9 11h4',
+    tag: 'M7.5 7.5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0-2 0|M3 6v5.172a2 2 0 0 0 .586 1.414l7.71 7.71a2.41 2.41 0 0 0 3.408 0l5.592-5.592a2.41 2.41 0 0 0 0-3.408l-7.71-7.71A2 2 0 0 0 11.172 3H6a3 3 0 0 0-3 3z',
+    gauge: 'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0|M12 13m-1 0a1 1 0 1 0 2 0a1 1 0 1 0-2 0|M13.41 11.59 16 9|M7 12a5 5 0 0 1 5-5',
+    mountain: 'M3 20h18l-6.921-14.612a2.3 2.3 0 0 0-4.158 0L3 20z|M7.5 11l2 2.5l2.5-2.5l2 3l2.5-2',
+    hash: 'M5 9h14|M5 15h14|M11 4 7 20|M17 4l-4 16',
+    exposure: 'M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5z|M4.6 19.4 19.4 4.6|M7 9h4m-2-2v4|M13 16h4',
+    user: 'M8 7a4 4 0 1 0 8 0a4 4 0 0 0-8 0|M6 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2',
+    copyright: 'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0|M14 9.75a3.016 3.016 0 0 0-4.163.173a2.993 2.993 0 0 0 0 4.154a3.016 3.016 0 0 0 4.163.173',
+    notes: 'M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z|M9 7h6|M9 11h6|M9 15h4',
+    file: 'M14 3v4a1 1 0 0 0 1 1h4|M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z',
+    pixels: 'M3 5h11|M12 7l2-2l-2-2|M5 3 3 5l2 2|M19 10v11|M17 19l2 2l2-2|M21 12l-2-2l-2 2|M5 10h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z',
+    alert: 'M12 9v4|M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636-2.87L13.637 3.59a1.914 1.914 0 0 0-3.274 0z|M12 16h.01',
+  };
+  const Ico = ({ name, size = 22 }) => PATHS[name]
+    ? h('svg', { className: 'gr-icon', width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' },
+      PATHS[name].split('|').map((d, i) => h('path', { key: i, d })))
+    : h(G.Icon, { name, size });
+  // A row as the GR III ListRow draws one, with any icon (ours or the set's): its title over a muted line, a mono value
+  // at the end, or with `href`, a link out.
+  const Row = ({ icon, title, sub, value, href }) => h(href ? 'a' : 'div', href ? { className: 'gr-row', href, target: '_blank', rel: 'noopener' } : { className: 'gr-row' },
+    h('span', { className: 'gr-row__tile' }, h(Ico, { name: icon, size: 20 })),
+    h('span', { className: 'gr-row__text' }, h('span', { className: 'gr-row__title' }, title), sub && h('span', { className: 'gr-row__sub' }, sub)),
+    value && h('span', { className: 'gr-row__value' }, value),
+    href && h(Ico, { name: 'external', size: 18 }));
+
+  // At most four, as Porter's tab bar: the frame's details live with the frame.
+  const TOOLS = [
+    { id: 'crop', label: 'Crop', icon: 'crop' },
+    { id: 'frame', label: 'Frame', icon: 'frame' },
+    { id: 'slice', label: 'Slice', icon: 'slice' },
+    { id: 'clean', label: 'Metadata', icon: 'shield' },
+  ];
 
   async function readPhoto(file) {
     const buf = await file.arrayBuffer();
@@ -30,7 +95,8 @@
     const exif = await exifr.parse(buf, { icc: true, translateValues: false }).catch(() => null);
     const e = exif || {};
     // A RAW (DNG) shows the camera's full-size JPEG inside it; its details still come from the DNG.
-    let bytes = new Uint8Array(buf), image = file;
+    const src = new Uint8Array(buf);
+    let bytes = src, image = file;
     const raw = F.rawPreview(bytes);
     if (raw) {
       bytes = F.withOrientation(raw.jpeg, raw.orientation);
@@ -53,13 +119,40 @@
     preview.height = Math.round(H * scale);
     preview.getContext('2d', { colorSpace }).drawImage(img, 0, 0, preview.width, preview.height);
     const date = e.DateTimeOriginal instanceof Date ? e.DateTimeOriginal : e.CreateDate instanceof Date ? e.CreateDate : null;
+    const gps = e.latitude != null && e.longitude != null ? [e.latitude, e.longitude] : null;
+    // Cameras pad empty text tags with spaces or NULs.
+    const str = (v) => (v == null ? '' : String(v).replace(/\0/g, '').trim());
+    const alt = typeof e.GPSAltitude === 'number' ? Math.round(e.GPSAltitude) * (e.GPSAltitudeRef === 1 ? -1 : 1) : null;
+    const ev = Math.round((+e.ExposureCompensation || 0) * 10) / 10;
+    const mode = [EXPOSURE_PROGRAMS[e.ExposureProgram], ev && (ev > 0 ? '+' : '−') + Math.abs(ev) + ' EV', e.Flash & 1 && 'Flash fired'].filter(Boolean).join(' · ');
     return {
-      id: url, url, img, preview, sf: preview.width / W, W, H, colorSpace, icc: p3 ? icc : null,
-      // An upright JPEG can be cleaned without decoding it; anything else is re-drawn as PNG.
+      id: url, url, img, preview, sf: preview.width / W, W, H, colorSpace, icc: p3 ? icc : null, src,
+      // An upright JPEG can be cleaned without decoding it; anything else is re-drawn.
       jpeg: !raw && (e.Orientation || 1) === 1 && bytes[0] === 0xff && bytes[1] === 0xd8 ? bytes : null,
       name: file.name.replace(/\.[^.]+$/, '') || 'photo',
-      camera: F.fmtCamera(e), settings: F.fmtSettings(e), date,
-      gps: e.latitude != null && e.longitude != null ? [e.latitude, e.longitude] : null,
+      camera: F.fmtCamera(e), settings: F.fmtSettings(e), date, gps,
+      // What the file tells about you and how it was taken, for the Metadata tool: all of it goes with Remove metadata.
+      found: [
+        gps && ['map-pin', 'Location', gps.map((n) => n.toFixed(5)).join(', ')],
+        alt != null && ['mountain', 'Altitude', alt + ' m'],
+        date && ['calendar', 'Taken', [F.fmtDate(date, 'iso'), F.fmtTime(date, '24'), str(e.OffsetTimeOriginal)].filter(Boolean).join(' ')],
+        F.fmtCamera(e) && ['camera', 'Camera', F.fmtCamera(e)],
+        str(e.BodySerialNumber || e.SerialNumber) && ['hash', 'Camera serial', str(e.BodySerialNumber || e.SerialNumber)],
+        str(e.LensModel) && ['aperture', 'Lens', str(e.LensModel)],
+        str(e.LensSerialNumber) && ['hash', 'Lens serial', str(e.LensSerialNumber)],
+        F.fmtSettings(e) && ['exposure', 'Exposure', F.fmtSettings(e)],
+        mode && ['stopwatch', 'Mode', mode],
+        str(e.Software) && ['settings', 'Software', str(e.Software)],
+        str(e.Artist) && ['user', 'Artist', str(e.Artist)],
+        str(e.Copyright) && ['copyright', 'Copyright', str(e.Copyright)],
+        str(e.ImageDescription) && ['notes', 'Description', str(e.ImageDescription)],
+      ].filter(Boolean),
+      // The file itself, which every export has.
+      file: [
+        ['file', 'File', (raw ? 'DNG' : (file.type.split('/')[1] || 'image').toUpperCase()) + ' · ' + MB(buf.byteLength)],
+        ['pixels', 'Pixels', W + ' × ' + H + ' · ' + (W * H / 1e6).toFixed(1) + ' MP'],
+        ['palette', 'Colour', str(e.ProfileDescription) || (p3 ? 'Display P3' : 'sRGB')],
+      ],
     };
   }
 
@@ -69,64 +162,177 @@
     return [a.road || a.pedestrian || a.neighbourhood || a.suburb, a.city || a.town || a.village || a.municipality].filter(Boolean).join(', ');
   }
 
-  // A GR III segmented control whose selected segment slides to the new choice (Porter's marker: 420ms spring).
-  function Seg(props) {
-    const ref = useRef(null), placed = useRef(false);
+  // Places a selection marker on the active item of `box`, springing to a new choice (Porter's 420ms spring) and
+  // only snapping on a resize or re-render.
+  function useMarker(box, value, selector) {
+    const last = useRef(null);
     useLayoutEffect(() => {
-      const on = ref.current.querySelector('.gr-seg__opt.is-active'), thumb = ref.current.firstChild;
-      if (!on) return;
-      thumb.style.transition = placed.current && !still() ? '' : 'none';
+      const on = box.current && box.current.querySelector(selector), thumb = box.current && box.current.querySelector('.marker');
+      if (!on || !thumb) return;
+      thumb.style.transition = last.current !== null && last.current !== value && !still() ? '' : 'none';
+      last.current = value;
       thumb.style.width = on.offsetWidth + 'px';
       thumb.style.height = on.offsetHeight + 'px';
       thumb.style.transform = 'translate3d(' + on.offsetLeft + 'px,' + on.offsetTop + 'px,0)';
-      placed.current = true;
     });
-    return h('div', { ref, className: 'seg' }, h('span', { className: 'seg-thumb', 'aria-hidden': true }), h(G.SegmentedControl, props));
+  }
+  // A GR III segmented control whose selected segment slides to the new choice; `off` dims it and takes no taps.
+  function Seg(props) {
+    const ref = useRef(null);
+    useMarker(ref, props.value, '.gr-seg__opt.is-active');
+    return h('div', { ref, className: 'seg', inert: props.off ? '' : undefined },
+      h('span', { className: 'marker seg-thumb', 'aria-hidden': true }), h(G.SegmentedControl, props));
   }
 
-  // Shows or folds away its children; they stay mounted so the fold can animate. gap: the space it takes when open.
-  const reveal = (open, gap, ...children) => h('div', {
-    className: 'reveal' + (open ? ' is-open' : ''), style: { '--gap': gap }, 'aria-hidden': !open, inert: open ? undefined : '',
-  }, h('div', { className: 'reveal__inner' }, ...children));
+  // The crop view: the whole photo with the crop box over it, the rest dimmed, thirds and corners to grab.
+  // ctx is scaled to photo pixels; u is one screen pixel in photo pixels.
+  function drawCropView(ctx, photo, r, u, cuts) {
+    ctx.drawImage(photo.preview, 0, 0, photo.W, photo.H);
+    ctx.fillStyle = 'rgba(0,0,0,.6)';
+    ctx.beginPath(); ctx.rect(0, 0, photo.W, photo.H); ctx.rect(r.x, r.y, r.w, r.h); ctx.fill('evenodd');
+    ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = u;
+    ctx.beginPath();
+    for (const t of [1 / 3, 2 / 3]) { ctx.moveTo(r.x + r.w * t, r.y); ctx.lineTo(r.x + r.w * t, r.y + r.h); ctx.moveTo(r.x, r.y + r.h * t); ctx.lineTo(r.x + r.w, r.y + r.h * t); }
+    ctx.stroke();
+    drawCuts(ctx, cuts, u);
+    // The outline and the corner handles sit inside the box, so they stay whole at the photo's edges.
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5 * u; ctx.strokeRect(r.x + .75 * u, r.y + .75 * u, r.w - 1.5 * u, r.h - 1.5 * u);
+    // Inset from the edge: at the photo's edge, white on a white page would read as a notch, not a handle.
+    const t = 7 * u, c = Math.min(18 * u, r.w / 3, r.h / 3);
+    ctx.save(); ctx.lineWidth = 4 * u; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 6; ctx.beginPath();
+    for (const [x, y, sx, sy] of [[r.x + t, r.y + t, 1, 1], [r.x + r.w - t, r.y + t, -1, 1], [r.x + t, r.y + r.h - t, 1, -1], [r.x + r.w - t, r.y + r.h - t, -1, -1]]) {
+      ctx.moveTo(x, y + sy * c); ctx.lineTo(x, y); ctx.lineTo(x + sx * c, y);
+    }
+    ctx.stroke(); ctx.restore();
+  }
+  // Slice edges as dashed lines, readable on any photo (white over a dark under-stroke).
+  function drawCuts(ctx, cuts, u) {
+    if (!cuts.length) return;
+    ctx.save();
+    ctx.lineWidth = 3 * u; ctx.strokeStyle = 'rgba(0,0,0,.45)';
+    ctx.beginPath(); for (const [x0, y0, x1, y1] of cuts) { ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); } ctx.stroke();
+    ctx.lineWidth = 1.5 * u; ctx.strokeStyle = '#fff'; ctx.setLineDash([6 * u, 5 * u]); ctx.stroke();
+    ctx.restore();
+  }
+  // The inner edges of the slices of rect, as [x0, y0, x1, y1], offset by (ox, oy).
+  const cutsOf = (r, cols, rows, ox = 0, oy = 0) => [
+    ...Array.from({ length: cols - 1 }, (_, i) => { const x = ox + Math.round(r.w * (i + 1) / cols); return [x, oy, x, oy + r.h]; }),
+    ...Array.from({ length: rows - 1 }, (_, j) => { const y = oy + Math.round(r.h * (j + 1) / rows); return [ox, y, ox + r.w, y]; }),
+  ];
 
   function App() {
     const [opts, setOpts] = useState(loadSettings);
     const [photo, setPhoto] = useState(null);
+    const [loading, setLoading] = useState('');
     const [place, setPlace] = useState('');
     const [crop, setCrop] = useState({ ratio: 'orig', portrait: false, zoom: 1, cx: 0, cy: 0 });
-    const [busy, setBusy] = useState(false);
-    const [ready, setReady] = useState(null); // an exported file waiting for a tap to share
-    const [error, setError] = useState('');
-    const [, setSize] = useState(0);
-    const input = useRef(null), canvas = useRef(null), pointers = useRef(new Map());
+    const [slice, setSlice] = useState({ cols: 1, rows: 1 });
+    const [progress, setProgress] = useState(-1); // 0..1 while exporting
+    const [ready, setReady] = useState(null); // exported files waiting for a tap to share
+    const [notice, setNotice] = useState(null);
+    const [dragging, setDragging] = useState(false);
+    const [size, setSize] = useState(0);
+    const [tab, setTab] = useState('crop');
+    const [, setSheetOpen] = useState(false); // a render once it shows, so its segment markers measure
+    // This copy's version: the service worker's cache is named after it (sw.js), so it needs no second place to bump.
+    const [version, setVersion] = useState('');
+    useEffect(() => { if (window.caches) caches.keys().then((k) => setVersion((k.filter((n) => n.startsWith('frame-')).pop() || '').slice(6))).catch(() => {}); }, []);
+    const input = useRef(null), canvas = useRef(null), stage = useRef(null), sheet = useRef(null);
+    const pointers = useRef(new Map()), grab = useRef(null);
+    const busy = progress >= 0;
 
-    useEffect(() => { localStorage.setItem('frame:settings', JSON.stringify(opts)); }, [opts]);
+    useEffect(() => { localStorage.setItem('frame:settings', JSON.stringify(opts)); applyLook(opts); }, [opts]);
+    // The photo fills the stage: redraw when it changes size (rotation, the window, the panel).
     useEffect(() => {
-      const onResize = () => setSize((n) => n + 1);
-      window.addEventListener('resize', onResize);
-      return () => window.removeEventListener('resize', onResize);
+      // Synchronously, so a rotation repaints in the same frame instead of blinking a stretched or empty canvas.
+      const ro = new ResizeObserver(() => ReactDOM.flushSync(() => setSize((n) => n + 1)));
+      ro.observe(stage.current);
+      return () => ro.disconnect();
     }, []);
-
+    // A notice stays 3.2s, as Porter's (its way out is in app.css).
+    // Settings drags as Porter's sheet (useSheetDrag): from the grabber or its head, or anywhere while its list is at the top.
+    // Upright, between the medium and large detents it follows the finger and settles on the nearer one; down past 120px
+    // (or 40px with a flick) from medium it closes, dropping from where the finger left it; less springs it back.
+    useEffect(() => {
+      const d = sheet.current, list = d.querySelector('.s-body');
+      let y0 = null, t0 = 0, dy = 0, tall = false;
+      // Down moves the face; up, from the medium detent, raises its top edge.
+      const drag = (y) => { d.style.setProperty('--drag', Math.max(0, y) + 'px'); d.style.setProperty('--lift', Math.min(0, y) + 'px'); };
+      const start = (e) => {
+        y0 = matchMedia(PHONE).matches && e.touches.length === 1 && (e.target.closest('[data-grab]') || list.scrollTop <= 0) ? e.touches[0].clientY : null;
+        tall = matchMedia('(max-width: 739px)').matches; // on its side a phone shows the panel: no detents
+        t0 = e.timeStamp; dy = 0;
+      };
+      const move = (e) => {
+        if (y0 === null) return;
+        dy = e.touches[0].clientY - y0;
+        if (dy < 0 && !(tall && d.dataset.detent === 'medium')) { y0 = null; d.removeAttribute('data-dragging'); drag(0); return; } // scrolling the list, not moving the sheet
+        if (e.cancelable) e.preventDefault();
+        d.setAttribute('data-dragging', '');
+        drag(dy);
+      };
+      const end = (e) => {
+        if (y0 === null) return;
+        y0 = null;
+        d.removeAttribute('data-dragging');
+        const flick = Math.abs(dy) / Math.max(1, e.timeStamp - t0) > 0.5, gap = innerHeight * 0.4; // gap: about medium to large
+        let close = false;
+        if (dy < 0) { if (-dy > gap / 2 || (flick && -dy > 40)) d.dataset.detent = 'large'; }
+        else if (tall && d.dataset.detent === 'large') {
+          if (dy > gap + 120 || (flick && dy > gap)) close = true;
+          else if (dy > gap / 2 || (flick && dy > 40)) d.dataset.detent = 'medium';
+        } else close = dy > 120 || (flick && dy > 40);
+        if (close) closeSettings(); else drag(0);
+      };
+      d.addEventListener('touchstart', start, { passive: true });
+      d.addEventListener('touchmove', move, { passive: false });
+      d.addEventListener('touchend', end);
+      d.addEventListener('touchcancel', end);
+      return () => { d.removeEventListener('touchstart', start); d.removeEventListener('touchmove', move); d.removeEventListener('touchend', end); d.removeEventListener('touchcancel', end); };
+    }, []);
+    useEffect(() => {
+      if (!notice) return;
+      const t = setTimeout(() => setNotice(null), 3200);
+      return () => clearTimeout(t);
+    }, [notice]);
+    // Drop a photo anywhere on the window to open it.
+    useEffect(() => {
+      const over = (e) => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); setDragging(true); } };
+      const leave = (e) => { if (!e.relatedTarget) setDragging(false); };
+      const drop = (e) => { e.preventDefault(); setDragging(false); if (e.dataTransfer.files[0]) open(e.dataTransfer.files[0]); };
+      addEventListener('dragover', over); addEventListener('dragleave', leave); addEventListener('drop', drop);
+      return () => { removeEventListener('dragover', over); removeEventListener('dragleave', leave); removeEventListener('drop', drop); };
+    });
     const set = (k, v) => setOpts((o) => Object.assign({}, o, { [k]: v }));
     const show = (k, v) => setOpts((o) => Object.assign({}, o, { show: Object.assign({}, o.show, { [k]: v }) }));
     const setCropTo = (patch) => setCrop((c) => Object.assign({}, c, patch));
+    // { icon, title, note, danger }: a new object each time, so the same words spring in again.
+    const say = (n) => setNotice(Object.assign({ id: Date.now() }, n));
+    const fail = (title, note) => say({ icon: 'alert', title, note, danger: true });
+    // The theme cross-fades where View Transitions exist, as Porter's.
+    const setTheme = (v) => {
+      const go = () => { applyLook(Object.assign({}, opts, { appTheme: v })); ReactDOM.flushSync(() => set('appTheme', v)); };
+      if (document.startViewTransition && !still()) document.startViewTransition(go); else go();
+    };
 
-    async function choose(e) {
-      const file = e.target.files && e.target.files[0];
-      e.target.value = '';
+    async function open(file) {
       if (!file) return;
-      setError('');
+      setLoading(file.name);
       try {
         const p = await readPhoto(file);
         if (photo) URL.revokeObjectURL(photo.url);
         setPhoto(p);
         setCrop((c) => ({ ratio: c.ratio, portrait: p.H > p.W, zoom: 1, cx: p.W / 2, cy: p.H / 2 }));
+        setSlice({ cols: 1, rows: 1 });
         setPlace('');
         if (p.gps) placeName(p.gps).then((name) => setPlace((cur) => cur || name)).catch(() => {});
       } catch (err) {
-        setError('This photo could not be opened.');
+        fail('Couldn’t open this photo.', 'Frame opens JPEG, PNG and DNG.');
+      } finally {
+        setLoading('');
       }
     }
+    const choose = (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; open(f); };
 
     // Crop ratio: Original, a preset in the chosen orientation, or the custom W:H.
     const presets = F.ratios(crop.portrait);
@@ -135,173 +341,384 @@
     const ratio = crop.ratio === 'custom' ? (customBad ? 0 : cw / ch) : (presets.find((r) => r.id === crop.ratio) || { value: 0 }).value;
     const rect = photo && F.cropRect(photo.W, photo.H, ratio, crop.zoom, crop.cx, crop.cy);
 
-    const date = photo ? photo.date : SAMPLE_DATE;
-    const dateText = date ? F.fmtDate(date, opts.dateFormat) : '';
-    const timeText = date ? F.fmtTime(date, opts.clock) : '';
-    const when = [opts.show.date && photo && dateText, opts.show.time && photo && timeText].filter(Boolean).join(' · ');
+    const date = photo && photo.date;
+    const when = date ? [opts.show.date && F.fmtDate(date, opts.dateFormat), opts.show.time && F.fmtTime(date, opts.clock)].filter(Boolean).join(' · ') : '';
     const L = photo && (opts.frame
       ? F.layout(rect, opts.border, {
         camera: opts.show.camera ? photo.camera : '',
         location: opts.show.location ? place.trim() : '',
         settings: opts.show.settings ? photo.settings : '',
         when,
-      })
+      }, opts.radius)
       : F.layout(rect, 0, {}));
-    // Frame off, whole photo, upright JPEG: the original file minus its metadata, not a re-drawn copy.
-    const lossless = !!(photo && !opts.frame && photo.jpeg && rect.w === photo.W && rect.h === photo.H);
-    const key = L ? JSON.stringify([L.W, L.H, L.crop, L.lines, opts.theme, opts.frame, photo.id]) : '';
+    // Slicing cuts the photo alone, so it works with the frame off.
+    const parts = photo && !opts.frame ? F.sliceRects(rect, slice.cols, slice.rows) : null;
+    const sliced = !!parts && parts.length > 1;
+    // Frame off, whole photo, upright JPEG: the original file (minus its metadata), not a re-drawn copy.
+    const lossless = !!(photo && !opts.frame && !sliced && photo.jpeg && rect.w === photo.W && rect.h === photo.H && (opts.format === 'png' || opts.quality === 'high'));
+    const cropView = tab === 'crop';
+    const key = L ? JSON.stringify([L.W, L.H, L.crop, L.lines, L.r, opts.theme, opts.frame, opts.clean, opts.format, slice, photo.id]) : '';
 
     useEffect(() => { setReady(null); }, [key]);
 
-    // Live preview: same drawing as the export, from the small copy.
-    useEffect(() => {
+    // Live preview, drawn before the screen paints so a rotation never shows an empty canvas. The framed view uses the
+    // same drawing as the export, from the small copy; the crop view shows the whole photo under the crop box.
+    useLayoutEffect(() => {
       const cv = canvas.current;
       if (!cv || !L) return;
-      fontsReady.then(() => {
-        const box = cv.parentElement;
-        // On a phone the frame stays pinned while the options scroll under it, so it takes less of the height.
-        const maxH = window.innerHeight * (window.innerWidth >= 900 ? 0.82 : 0.42);
-        const k = Math.min((box.clientWidth - 2) / L.W, maxH / L.H), dpr = window.devicePixelRatio || 1;
-        cv.style.width = L.W * k + 'px';
-        cv.style.height = L.H * k + 'px';
-        cv.width = Math.round(L.W * k * dpr);
-        cv.height = Math.round(L.H * k * dpr);
-        const ctx = cv.getContext('2d', { colorSpace: photo.colorSpace });
-        ctx.setTransform(k * dpr, 0, 0, k * dpr, 0, 0);
-        ctx.imageSmoothingQuality = 'high';
+      if (!fontsLoaded) { fontsReady.then(() => setSize((n) => n + 1)); return; }
+      const box = stage.current, W = cropView ? photo.W : L.W, H = cropView ? photo.H : L.H;
+      const k = Math.min((box.clientWidth - 2) / W, (box.clientHeight - 2) / H), dpr = window.devicePixelRatio || 1;
+      cv.style.width = W * k + 'px';
+      cv.style.height = H * k + 'px';
+      cv.width = Math.round(W * k * dpr);
+      cv.height = Math.round(H * k * dpr);
+      const ctx = cv.getContext('2d', { colorSpace: photo.colorSpace });
+      ctx.setTransform(k * dpr, 0, 0, k * dpr, 0, 0);
+      if (!cropView) cv.style.cursor = ''; // a resize cursor left by the crop view
+      ctx.imageSmoothingQuality = 'high';
+      if (cropView) drawCropView(ctx, photo, rect, 1 / k, sliced ? cutsOf(rect, slice.cols, slice.rows, rect.x, rect.y) : []);
+      else {
         F.draw(ctx, photo.preview, photo.sf, L, opts.theme);
-      });
-    });
+        if (sliced) drawCuts(ctx, cutsOf(rect, slice.cols, slice.rows), 1 / k);
+      }
+    }, [key, cropView, size]); // not on every render: an export's progress would redraw it a dozen times
 
-    // Crop: one finger moves the photo inside the frame, two fingers zoom.
+    // A pointer's place in photo pixels, and screen px per photo px (the crop view shows the whole photo).
+    function toPhoto(e) {
+      const r = canvas.current.getBoundingClientRect(), k = r.width / photo.W;
+      return [(e.clientX - r.left) / k, (e.clientY - r.top) / k, k];
+    }
+    // In the crop view, the box's corner under the pointer, given as the opposite corner to resize from; or null.
+    function cornerAt(e) {
+      const [px, py, k] = toPhoto(e), reach = 28 / k, x0 = rect.x, y0 = rect.y, x1 = rect.x + rect.w, y1 = rect.y + rect.h;
+      for (const [x, y, ox, oy] of [[x0, y0, x1, y1], [x1, y0, x0, y1], [x0, y1, x1, y0], [x1, y1, x0, y0]]) {
+        if (Math.abs(px - x) < reach && Math.abs(py - y) < reach) return [ox, oy];
+      }
+      return null;
+    }
+    const zoomTo = (c, zoom, cx, cy) => {
+      const r = F.cropRect(photo.W, photo.H, ratio, zoom, cx, cy);
+      return Object.assign({}, c, { zoom, cx: r.x + r.w / 2, cy: r.y + r.h / 2 });
+    };
+
+    // In the crop view, a corner resizes the box from the opposite one, inside it moves it, and two fingers resize
+    // it; in the framed view one finger moves the photo and two zoom it.
     function onPointer(e) {
       const m = pointers.current;
-      if (e.type === 'pointerdown') { e.currentTarget.setPointerCapture(e.pointerId); m.set(e.pointerId, { x: e.clientX, y: e.clientY }); return; }
-      if (e.type !== 'pointermove') { m.delete(e.pointerId); return; }
-      if (!m.has(e.pointerId) || !L) return;
+      if (e.type === 'pointerdown') {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        m.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        grab.current = cropView && m.size === 1 ? cornerAt(e) : null;
+        return;
+      }
+      if (e.type !== 'pointermove') { m.delete(e.pointerId); grab.current = null; return; }
+      if (!L) return;
+      if (!m.has(e.pointerId)) {
+        // A mouse over a corner shows that it resizes.
+        if (cropView && e.pointerType === 'mouse') {
+          const c = cornerAt(e), [px, py] = toPhoto(e);
+          e.currentTarget.style.cursor = c ? ((c[0] > px) === (c[1] > py) ? 'nwse-resize' : 'nesw-resize') : '';
+        }
+        return;
+      }
+      if (cropView && !opts.hinted) set('hinted', true);
+      if (grab.current && m.size === 1) {
+        const [px, py] = toPhoto(e), [ax, ay] = grab.current, base = F.cropRect(photo.W, photo.H, ratio, 1, 0, 0);
+        const zoom = F.clamp(Math.min(base.w / Math.max(1, Math.abs(px - ax)), base.h / Math.max(1, Math.abs(py - ay))), 1, 8);
+        const sx = px < ax ? -1 : 1, sy = py < ay ? -1 : 1;
+        setCrop((c) => zoomTo(c, zoom, ax + sx * base.w / zoom / 2, ay + sy * base.h / zoom / 2));
+        return;
+      }
       const before = [...m.values()];
       m.set(e.pointerId, { x: e.clientX, y: e.clientY });
       const after = [...m.values()];
       const mid = (a) => ({ x: a.reduce((s, p) => s + p.x, 0) / a.length, y: a.reduce((s, p) => s + p.y, 0) / a.length });
       const dist = (a) => Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1;
-      const k = canvas.current.clientWidth / L.W; // screen px per photo px
-      const m0 = mid(before), m1 = mid(after);
-      setCrop((c) => {
-        const zoom = after.length > 1 ? F.clamp(c.zoom * dist(after) / dist(before), 1, 8) : c.zoom;
-        const r = F.cropRect(photo.W, photo.H, ratio, zoom, c.cx - (m1.x - m0.x) / k, c.cy - (m1.y - m0.y) / k);
-        return Object.assign({}, c, { zoom, cx: r.x + r.w / 2, cy: r.y + r.h / 2 });
-      });
+      const k = canvas.current.clientWidth / (cropView ? photo.W : L.W); // screen px per photo px
+      const dir = cropView ? 1 : -1, m0 = mid(before), m1 = mid(after);
+      const pinch = after.length > 1 ? dist(after) / dist(before) : 1;
+      setCrop((c) => zoomTo(c, F.clamp(cropView ? c.zoom / pinch : c.zoom * pinch, 1, 8), c.cx + dir * (m1.x - m0.x) / k, c.cy + dir * (m1.y - m0.y) / k));
     }
+    // A mouse wheel or a trackpad zooms in and out, where there are no two fingers.
+    const onWheel = (e) => setCrop((c) => zoomTo(c, F.clamp(c.zoom * Math.exp(-e.deltaY / 400), 1, 8), c.cx, c.cy));
 
-    async function share(file) {
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    // Shares the files (iOS: the share sheet, to Photos and anywhere else), or downloads them elsewhere.
+    async function share(files) {
+      const size = MB(files.reduce((n, f) => n + f.size, 0));
+      const what = files.length > 1 ? files.length + ' parts · ' + size : size;
+      if (navigator.canShare && navigator.canShare({ files })) {
         try {
-          await navigator.share({ files: [file] });
+          await navigator.share({ files });
           setReady(null);
+          say({ icon: 'check', title: 'Shared.', note: what });
         } catch (err) {
           // iOS only shares right after a tap; a long export loses that, so the next tap shares.
-          if (err.name === 'NotAllowedError') setReady(file);
+          if (err.name === 'NotAllowedError') { setReady(files); say({ icon: 'share', title: 'Ready to share.', note: what + '. Tap Export again.' }); }
           else if (err.name !== 'AbortError') throw err;
         }
       } else {
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(file);
-        a.download = file.name;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        for (const f of files) {
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(f);
+          a.download = f.name;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        }
+        say({ icon: 'check', title: 'Saved.', note: what });
       }
     }
 
     async function exportFrame() {
-      setError('');
-      if (ready) return share(ready).catch(() => setError('Sharing did not work. Try again.'));
-      setBusy(true);
+      if (ready) return share(ready).catch(() => fail('Sharing didn’t work.', 'Try again.'));
+      setProgress(0);
       try {
-        const clean = lossless && F.cleanJPEG(photo.jpeg);
-        let file;
-        if (clean) file = new File([clean], photo.name + '-clean.jpg', { type: 'image/jpeg' });
-        else {
+        const exif = opts.clean ? null : window.JPEG.exifFrom(photo.src);
+        const ext = opts.format === 'png' ? 'png' : 'jpg', type = opts.format === 'png' ? 'image/png' : 'image/jpeg';
+        let files;
+        if (lossless) {
+          const bytes = opts.clean ? F.cleanJPEG(photo.jpeg) : photo.jpeg;
+          files = [new File([bytes], photo.name + (opts.clean ? '-clean' : '') + '.jpg', { type: 'image/jpeg' })];
+        } else {
           await fontsReady;
-          const blob = await F.exportPNG(photo.img, L, opts.theme, photo.colorSpace, photo.icc);
-          file = new File([blob], photo.name + (opts.frame ? '-frame' : '-clean') + '.png', { type: 'image/png' });
+          const jobs = sliced ? parts.map((r) => F.layout(r, 0, {})) : [L];
+          files = [];
+          for (let i = 0; i < jobs.length; i++) {
+            const blob = await F.exportImage(photo.img, jobs[i], opts.theme, photo.colorSpace, photo.icc, {
+              format: opts.format, quality: QUALITY[opts.quality], exif, onProgress: (p) => setProgress((i + p) / jobs.length),
+            });
+            const name = photo.name + (sliced ? '-' + (i + 1) + 'of' + jobs.length : opts.frame ? '-frame' : '-clean');
+            files.push(new File([blob], name + '.' + ext, { type }));
+          }
         }
-        await share(file);
+        setProgress(1);
+        await share(files);
       } catch (err) {
-        setError('Export did not work: ' + (err && err.message ? err.message : 'unknown error') + '.');
+        fail('Export didn’t work.', err && err.message ? err.message : 'Try again.');
       } finally {
-        setBusy(false);
+        setProgress(-1);
       }
     }
 
-    const none = 'Not in this photo';
-    const row = (k, icon, title, value) => h(G.ListRow, {
-      key: k, icon, title, subtitle: photo ? value || none : undefined,
-      trailing: h(G.Toggle, { label: title, checked: opts.show[k], onChange: (v) => show(k, v) }),
-    });
-    const section = (label, ...children) => h('section', { className: 'section' }, h(G.SectionLabel, null, label), ...children);
-    const fi = FORMATS.indexOf(opts.dateFormat), nextFormat = (d) => set('dateFormat', FORMATS[(fi + d + FORMATS.length) % FORMATS.length]);
+    const pick = () => input.current.click();
+    const openSettings = () => { sheet.current.dataset.detent = 'medium'; sheet.current.showModal(); setSheetOpen(true); };
+    const closeSettings = () => {
+      const d = sheet.current;
+      const shut = () => { d.classList.remove('closing'); d.close(); d.style.removeProperty('--drag'); d.style.removeProperty('--lift'); };
+      setSheetOpen(false);
+      if (still()) return shut();
+      d.classList.add('closing');
+      setTimeout(shut, 220);
+    };
+    const centre = () => ({ zoom: 1, cx: photo.W / 2, cy: photo.H / 2 });
+    const def = photo && F.cropRect(photo.W, photo.H, ratio, 1, photo.W / 2, photo.H / 2);
+    const moved = !!(rect && (rect.x !== def.x || rect.y !== def.y || rect.w !== def.w));
     const isPreset = crop.ratio !== 'orig' && crop.ratio !== 'custom' && crop.ratio !== '1:1';
-    const fineprint = opts.frame
-      ? 'Exports a full-size PNG. The file holds no metadata, and the photo keeps its own colours.'
-      : lossless
-        ? 'Saves the same JPEG without its metadata. The image data stays exactly as it was.'
-        : 'Exports a full-size PNG with no metadata. The photo keeps its own colours.';
+    const has = photo && { camera: !!photo.camera, settings: !!photo.settings, location: true, date: !!date, time: !!date };
+    const fmt = opts.format === 'png' ? 'PNG' : 'JPEG q' + QUALITY[opts.quality], meta = opts.clean ? 'no metadata' : 'metadata kept';
+    const readout = !photo ? ''
+      : lossless ? 'JPEG · original image data · ' + meta
+      : sliced ? parts.length + ' × ' + fmt + ' · ' + parts[0].w + ' × ' + parts[0].h + ' each · ' + meta
+      : fmt + ' · ' + L.W + ' × ' + L.H + ' · ' + meta;
+    const current = TOOLS.find((t) => t.id === tab);
+    const tool = (id, ...children) => h('section', { key: id, className: 'tool' + (tab === id ? ' is-current' : ''), 'aria-label': TOOLS.find((t) => t.id === id).label }, ...children);
+    const ring = 2 * Math.PI * 26;
+    // Rows, as Porter's Settings: the title, then the control at the end.
+    const toggle = (label, checked, onChange, disabled) => h(G.Toggle, { label, checked, onChange, disabled });
+    const slide = (label, value, min, max, step, format, k) => h('label', { key: k, className: 'gr-row slide' },
+      h('span', { className: 'gr-row__title' }, label),
+      h('span', { className: 'gr-slider' }, h('input', { type: 'range', min, max, step, value, 'aria-label': label, onChange: (e) => set(k, Number(e.target.value)) })),
+      h('span', { className: 'slide__value' }, format(value)));
+    const shows = (k) => !!(opts.show[k] && has[k]);
+    // A detail on the frame: its switch, with what it will print under its name.
+    const detail = (k, title, sub, mono) => h(G.ListRow, {
+      key: k, title, subtitle: has[k] ? h('span', { className: mono ? 'mono' : undefined }, sub) : 'Not in this photo',
+      trailing: toggle(title, shows(k), (v) => show(k, v), !has[k]),
+    });
+    // Date and time: the switch, and while it is on, each format written the way the frame will print it.
+    const whenRow = (k, title, fk, ids, fmt) => h('div', { key: k, className: 'gr-row gr-row--stack' },
+      h('div', { className: 'gr-row__line' },
+        h('span', { className: 'gr-row__text' }, h('span', { className: 'gr-row__title' }, title), !date && h('span', { className: 'gr-row__sub' }, 'Not in this photo')),
+        toggle(title, shows(k), (v) => show(k, v), !date)),
+      shows(k) && h(G.FilterChips, { label: title + ' format', value: opts[fk], onChange: (f) => set(fk, f), items: ids.map((id) => ({ id, label: fmt(date, id) })) }));
+    // Scrubbing across the tab bar switches as the finger goes, as Porter's does.
+    const scrub = (e) => {
+      if (!photo || (e.type === 'pointermove' && !e.buttons)) return;
+      const t = document.elementFromPoint(e.clientX, e.clientY), b = t && t.closest('[data-tab]');
+      if (b && b.dataset.tab !== tab) setTab(b.dataset.tab);
+    };
 
-    return h('div', { className: 'app' },
+    return h('div', { className: 'app' + (photo ? '' : ' is-empty') + (dragging ? ' is-dragging' : '') },
       h('input', { ref: input, type: 'file', accept: 'image/jpeg,image/png,image/x-adobe-dng,.dng', hidden: true, onChange: choose }),
-      h(G.ScreenHeader, {
-        title: 'Frame',
-        actions: h(G.IconButton, { icon: 'photo', label: 'Choose photo', onClick: () => input.current.click() }),
-      }),
-      h('div', { className: 'main' },
-        photo
-          ? h('div', { className: 'preview' },
-              h('canvas', { key: photo.id, ref: canvas, onPointerDown: onPointer, onPointerMove: onPointer, onPointerUp: onPointer, onPointerCancel: onPointer, 'aria-label': 'Framed photo. Drag to move, pinch to zoom.' }))
-          : h('button', { type: 'button', className: 'empty', onClick: () => input.current.click() },
-              'No photo yet. Choose one here or with the photo button.')),
-      h('div', { className: 'controls' },
-        section('Crop',
-          h(G.FilterChips, {
-            label: 'Crop ratio', value: crop.ratio, onChange: (id) => setCropTo({ ratio: id, zoom: 1 }),
-            items: [{ id: 'orig', label: 'Original' }].concat(presets.map((r) => ({ id: r.id, label: r.label })), [{ id: 'custom', label: 'Custom' }]),
+      // The top band: the tool's name; New and Settings on the trailing edge.
+      h('header', { className: 'top' },
+        h('h1', null, photo ? current.label : 'Frame'),
+        h('div', { className: 'top__actions' },
+          photo && h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': 'Open another photo', onClick: pick }, h(Ico, { name: 'open' })),
+          h(G.IconButton, { icon: 'settings', label: 'Settings', 'aria-haspopup': 'dialog', onClick: openSettings }))),
+      h('p', { className: 'meta' }, readout || ' '),
+
+      h('div', { className: 'stage', ref: stage },
+        // The hint rides on the photo itself, so it points at what moves.
+        photo && h('div', { className: 'shot' },
+          h('canvas', {
+            key: photo.id, ref: canvas, className: cropView ? 'is-crop' : '',
+            onPointerDown: onPointer, onPointerMove: onPointer, onPointerUp: onPointer, onPointerCancel: onPointer, onWheel,
+            'aria-label': cropView ? 'Crop box. Drag a corner to resize it, drag inside to move it.' : 'Framed photo. Drag to move the photo, pinch to zoom.',
           }),
-          reveal(isPreset, 'var(--space-12)',
-            h(Seg, { label: 'Crop orientation', options: [{ id: 'l', label: 'Landscape' }, { id: 'p', label: 'Portrait' }], value: crop.portrait ? 'p' : 'l', onChange: (id) => setCropTo({ portrait: id === 'p', zoom: 1 }) })),
-          reveal(crop.ratio === 'custom', 'var(--space-12)',
-            h('div', { className: 'custom-ratio' },
-              h(G.Field, { label: 'Ratio width', name: 'ratio-w', inputMode: 'decimal', placeholder: '4', value: opts.custom[0], onChange: (e) => set('custom', [e.target.value, opts.custom[1]]) }),
-              h('span', { className: 'custom-ratio__colon', 'aria-hidden': true }, ':'),
-              h(G.Field, { label: 'Ratio height', name: 'ratio-h', inputMode: 'decimal', placeholder: '3', value: opts.custom[1], onChange: (e) => set('custom', [opts.custom[0], e.target.value]) })),
-            customBad && h('p', { className: 'gr-fineprint error', role: 'alert' }, 'Use two numbers above 0, like 7 and 5.')),
-          h('p', { className: 'gr-fineprint' }, 'Drag the photo to move it, pinch to zoom.')),
-        section('Frame',
+          cropView && !opts.hinted && h('div', { className: 'hint-pill', 'aria-hidden': true }, h(Ico, { name: 'move', size: 18 }), 'Drag a corner to resize · inside to move')),
+        !photo && !loading && h('div', { className: 'empty' },
+          h('p', { className: 'empty__title' }, 'No photo yet'),
+          h('p', { className: 'empty__sub' }, 'Choose one, or drop it here. Frame it with its camera details, slice it, or remove its metadata. JPEG, PNG or DNG.'),
+          h(G.Button, { onClick: pick }, 'Choose a photo')),
+        loading && h('div', { className: 'loading', role: 'status' }, h(G.Spinner, { size: 28, label: 'Opening' }), h('span', null, 'Opening ' + loading + '…')),
+        dragging && h('div', { className: 'drop' }, h(Ico, { name: 'open', size: 28 }), 'Drop to open')),
+
+      photo && h('div', { className: 'panel' },
+        tool('crop',
+          h(G.ListGroup, null,
+            h('div', { className: 'gr-row gr-row--stack' },
+              h('div', { className: 'gr-row__line' }, h('span', { className: 'gr-row__title' }, 'Ratio')),
+              h(G.FilterChips, {
+                label: 'Crop ratio', value: crop.ratio, onChange: (id) => setCropTo(Object.assign({ ratio: id }, centre())),
+                items: [{ id: 'orig', label: 'Original' }].concat(presets.map((r) => ({ id: r.id, label: r.label })), [{ id: 'custom', label: 'Custom' }]),
+              })),
+            crop.ratio === 'custom'
+              ? h('div', { className: 'gr-row' },
+                h('span', { className: 'gr-row__title' }, 'Size'),
+                h('div', { className: 'ratio' },
+                  h(G.Field, { label: 'Ratio width', name: 'ratio-w', inputMode: 'decimal', enterKeyHint: 'done', placeholder: '4', value: opts.custom[0], className: customBad ? 'is-bad' : undefined, onChange: (e) => set('custom', [e.target.value, opts.custom[1]]) }),
+                  h('span', { className: 'ratio__colon', 'aria-hidden': true }, ':'),
+                  h(G.Field, { label: 'Ratio height', name: 'ratio-h', inputMode: 'decimal', enterKeyHint: 'done', placeholder: '3', value: opts.custom[1], className: customBad ? 'is-bad' : undefined, onChange: (e) => set('custom', [opts.custom[0], e.target.value]) })))
+              : h(G.ListRow, {
+                title: 'Orientation',
+                trailing: h(Seg, { label: 'Crop orientation', off: !isPreset, options: [{ id: 'l', label: 'Landscape' }, { id: 'p', label: 'Portrait' }], value: crop.portrait ? 'p' : 'l', onChange: (id) => setCropTo(Object.assign({ portrait: id === 'p' }, centre())) }),
+              }),
+            h(G.ListRow, {
+              title: 'Position', subtitle: moved ? 'Moved and resized' : 'Drag a corner to resize, inside to move',
+              trailing: h(G.Button, { disabled: !moved, onClick: () => setCropTo(centre()) }, 'Reset'),
+            })),
+          customBad && h('p', { className: 'gr-fineprint error', role: 'alert' }, 'Use two numbers above 0, like 7 and 5.')),
+
+        tool('frame',
+          h(Seg, {
+            label: 'Frame', value: opts.frame ? opts.theme : 'none',
+            onChange: (v) => setOpts((o) => Object.assign({}, o, v === 'none' ? { frame: false } : { frame: true, theme: v })),
+            options: [{ id: 'none', label: 'None' }, { id: 'light', label: 'Light' }, { id: 'dark', label: 'Dark' }],
+          }),
+          ...(opts.frame ? [
+            h(G.ListGroup, { key: 'look' },
+              slide('Border', opts.border, 0, 10, 0.5, (v) => v + '%', 'border'),
+              slide('Corners', opts.radius, 0, 12, 0.2, (v) => (+v).toFixed(1) + '%', 'radius')),
+            h(G.SectionLabel, { key: 'label' }, 'Details'),
+            h(G.ListGroup, { key: 'details' },
+              detail('camera', 'Camera', photo.camera),
+              detail('settings', 'Settings', photo.settings, true),
+              // The place: its switch, and while it is on, the field that names it (OpenStreetMap's name to start).
+              h('div', { key: 'place', className: 'gr-row' },
+                h('span', { className: 'gr-row__title' }, 'Place'),
+                opts.show.location && h(G.Field, { className: 'row-field', label: 'Place', name: 'place', placeholder: 'Add a place', enterKeyHint: 'done', value: place, onChange: (e) => setPlace(e.target.value), autoComplete: 'off' }),
+                toggle('Place', opts.show.location, (v) => show('location', v))),
+              whenRow('date', 'Date', 'dateFormat', FORMATS, F.fmtDate),
+              whenRow('time', 'Time', 'clock', CLOCKS, F.fmtTime)),
+          ] : [
+            h('p', { key: 'none', className: 'note' }, 'No frame: the photo alone. You can slice it now.'),
+          ])),
+
+        tool('slice',
+          ...(opts.frame ? [
+            h('p', { key: 'why', className: 'note' }, 'Slicing cuts the photo alone into equal parts, for a carousel or a grid. Take the frame off to slice.'),
+            h('div', { key: 'off', className: 'note-action' }, h(G.Button, { onClick: () => set('frame', false) }, 'Take the frame off')),
+          ] : [
+            h(G.ListGroup, { key: 'grid' },
+              h(G.ListRow, { title: 'Columns', trailing: h(Seg, { label: 'Columns', value: String(slice.cols), onChange: (v) => setSlice((s) => ({ cols: +v, rows: s.rows })), options: ['1', '2', '3', '4', '5'].map((n) => ({ id: n, label: n })) }) }),
+              h(G.ListRow, { title: 'Rows', trailing: h(Seg, { label: 'Rows', value: String(slice.rows), onChange: (v) => setSlice((s) => ({ cols: s.cols, rows: +v })), options: ['1', '2', '3'].map((n) => ({ id: n, label: n })) }) })),
+            h('p', { key: 'foot', className: 'gr-fineprint' }, sliced ? 'Exports ' + parts.length + ' files, in reading order, and shares them at once.' : 'Pick columns or rows to cut the photo into parts.'),
+          ])),
+
+        tool('clean',
           h(G.ListGroup, null, h(G.ListRow, {
-            icon: 'view-single', title: 'Frame', subtitle: opts.frame ? 'Border, corners and details' : 'Off: only removes the metadata',
-            trailing: h(G.Toggle, { label: 'Frame', checked: opts.frame, onChange: (v) => set('frame', v) }),
+            icon: 'shield', title: 'Remove metadata',
+            subtitle: opts.clean ? 'The export carries no place, camera or date' : 'The export keeps what is listed below',
+            trailing: toggle('Remove metadata', opts.clean, (v) => set('clean', v)),
           })),
-          reveal(opts.frame, 'var(--space-12)',
-            h(Seg, { label: 'Frame colour', options: [{ id: 'light', label: 'Light' }, { id: 'dark', label: 'Dark' }], value: opts.theme, onChange: (v) => set('theme', v) }),
-            h(G.ListGroup, null, h('div', { className: 'slider-row' },
-              h(G.Slider, { label: 'Border', value: opts.border, min: 0, max: 10, step: 0.5, format: (v) => v + '%', onChange: (v) => set('border', v) }))))),
-        reveal(opts.frame, 'var(--space-24)',
-          section('Details',
-            h(G.ListGroup, null,
-              row('camera', 'camera', 'Camera', photo && photo.camera),
-              row('settings', 'aperture', 'Settings', photo && photo.settings),
-              row('location', 'map-pin', 'Location', place.trim()),
-              row('date', 'calendar', 'Date', photo && dateText),
-              row('time', 'clock', 'Time', photo && timeText)),
-            reveal(opts.show.location, 'var(--space-12)',
-              h(G.Field, { label: 'Location', name: 'place', placeholder: 'Add a place', value: place, onChange: (e) => setPlace(e.target.value), autoComplete: 'off' })),
-            reveal(opts.show.date, 'var(--space-12)',
-              h(G.PresetPicker, { title: F.fmtDate(date || SAMPLE_DATE, opts.dateFormat), subtitle: 'Date format · ' + (fi + 1) + ' of ' + FORMATS.length, onPrev: () => nextFormat(-1), onNext: () => nextFormat(1), onOpen: () => nextFormat(1) })),
-            reveal(opts.show.time, 'var(--space-12)',
-              h(Seg, { label: 'Clock', options: [{ id: '12', label: '12-hour' }, { id: '24', label: '24-hour' }], value: opts.clock, onChange: (v) => set('clock', v) })))),
-        h('div', { className: 'export' },
-          h(G.Button, { variant: 'primary', block: true, icon: 'share', disabled: !photo || busy || customBad, onClick: exportFrame },
-            busy ? 'Exporting…' : ready ? 'Share' : 'Export'),
-          error && h('p', { className: 'gr-fineprint error', role: 'alert' }, error),
-          h('p', { className: 'gr-fineprint' }, fineprint))));
+          ...(photo.found.length ? [
+            h(G.SectionLabel, { key: 'label' }, 'In this photo'),
+            h(G.ListGroup, { key: 'found', className: 'found' }, photo.found.map(([icon, title, sub]) => h(Row, { key: title, icon, title, sub }))),
+          ] : [
+            h('p', { key: 'none', className: 'note' }, 'This photo carries no camera, date or place data.'),
+          ]),
+          h(G.SectionLabel, { key: 'file-label' }, 'File'),
+          h(G.ListGroup, { key: 'file', className: 'found' }, photo.file.map(([icon, title, sub]) => h(Row, { key: title, icon, title, sub }))),
+          h('p', { key: 'file-note', className: 'gr-fineprint' }, 'The colour profile always stays, so colours look the same everywhere.'))),
+
+      // The tab bar, as Porter's: the tools in a floating pill, the current one an inverse pill with its name; then
+      // Export, which rings with its progress.
+      // Only with a photo: until then the empty state's button is the one way in.
+      photo && h('div', { className: 'dock' },
+        h('nav', { className: 'tabbar float', 'aria-label': 'Tools', onPointerDown: scrub, onPointerMove: scrub },
+          TOOLS.map((t) => h('button', {
+            key: t.id, type: 'button', 'data-tab': t.id, 'data-on': tab === t.id ? '' : undefined,
+            'aria-label': t.label, 'aria-current': tab === t.id ? 'page' : undefined, onClick: () => setTab(t.id),
+          }, h(Ico, { name: t.icon }), h('span', { className: 'tab-name', 'aria-hidden': true }, h('span', null, t.label))))),
+        h('button', {
+          type: 'button', className: 'round float' + (busy ? ' is-busy' : ''), 'aria-label': ready ? 'Share' : busy ? 'Exporting' : 'Export',
+          disabled: busy || customBad, onClick: exportFrame,
+        },
+          busy ? h('span', { className: 'round__pct' }, Math.round(progress * 100) + '%') : h(G.Icon, { name: 'share', size: 22 }),
+          busy && h('svg', { className: 'ring', viewBox: '0 0 56 56', 'aria-hidden': true },
+            h('circle', { cx: 28, cy: 28, r: 26 }),
+            h('circle', { cx: 28, cy: 28, r: 26, className: 'ring__done', strokeDasharray: ring, strokeDashoffset: ring * (1 - progress) })),
+          ready && h('i', { className: 'lamp', 'aria-hidden': true }))),
+
+      notice && h('div', { key: notice.id, className: 'notice float' + (notice.danger ? ' is-danger' : ''), role: notice.danger ? 'alert' : 'status' },
+        h(Ico, { name: notice.icon, size: 20 }),
+        h('div', { className: 'notice__text' },
+          h('span', { className: 'notice__title' }, notice.title),
+          notice.note && h('span', { className: 'notice__note' }, notice.note))),
+
+      h('dialog', {
+        ref: sheet, className: 'sheet', 'aria-labelledby': 'settings-title',
+        onCancel: (e) => { e.preventDefault(); closeSettings(); },
+        // A tap on the backdrop closes it; a key's click (at 0, 0) on a control inside never does.
+        onClick: (e) => { const r = sheet.current.getBoundingClientRect(); if (e.target === sheet.current && (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right)) closeSettings(); },
+      },
+        h('div', { className: 'grab', 'data-grab': '', 'aria-hidden': true }),
+        h('div', { className: 's-head', 'data-grab': '' },
+          h('h2', { id: 'settings-title' }, 'Settings'),
+          h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': 'Close Settings', onClick: closeSettings }, h(Ico, { name: 'close' }))),
+        h('div', { className: 's-body' },
+          h(G.SectionLabel, null, 'Export'),
+          h(G.ListGroup, null,
+            h('div', { className: 'gr-row' },
+              h('span', { className: 'gr-row__tile' }, h(G.Icon, { name: 'photo', size: 20 })),
+              h('span', { className: 'gr-row__title' }, 'Format'),
+              h(Seg, { label: 'Format', value: opts.format, onChange: (v) => set('format', v), options: [{ id: 'jpeg', label: 'JPEG' }, { id: 'png', label: 'PNG' }] })),
+            h('div', { className: 'gr-row' },
+              h('span', { className: 'gr-row__tile' }, h(Ico, { name: 'gauge', size: 20 })),
+              h('span', { className: 'gr-row__title' }, 'Quality'),
+              h(Seg, { label: 'JPEG quality', off: opts.format === 'png', value: opts.quality, onChange: (v) => set('quality', v), options: [{ id: 'high', label: 'High' }, { id: 'medium', label: 'Medium' }, { id: 'low', label: 'Low' }] }))),
+          h('p', { className: 'gr-fineprint s-note' }, opts.format === 'png'
+            ? 'PNG keeps every pixel as drawn, at several times the size of a JPEG.'
+            : 'High keeps the most detail. Medium is about half its size, and Low smaller still, for sharing.'),
+          h(G.SectionLabel, null, 'Appearance'),
+          h(G.ListGroup, null,
+            // Theme: the segmented control fills the row, as Porter's.
+            h('div', { className: 'gr-row' },
+              h('span', { className: 'gr-row__tile' }, h(G.Icon, { name: 'palette', size: 20 })),
+              h('span', { className: 'gr-row__title' }, 'Theme'),
+              h(Seg, { label: 'Theme', value: opts.appTheme, onChange: setTheme, options: [{ id: 'auto', label: 'Auto' }, { id: 'dark', label: 'Dark' }, { id: 'light', label: 'Light' }] })),
+            h(G.ListRow, { icon: 'stopwatch', title: 'Motion', subtitle: 'Springs, folds and fades', trailing: toggle('Motion', opts.motion, (v) => set('motion', v)) })),
+          h(G.SectionLabel, null, 'About'),
+          h(G.ListGroup, null,
+            version && h(Row, { icon: 'tag', title: 'Version', value: version }),
+            h(Row, { icon: 'code', title: 'Source code', sub: 'github.com/mrouhi13/frame', href: REPO }),
+            h(Row, { icon: 'license', title: 'License', sub: 'MIT', href: REPO + '/blob/main/LICENSE' }),
+            h(Row, { icon: 'bug', title: 'Report a problem', sub: 'GitHub issues', href: REPO + '/issues' })),
+          h('p', { className: 'gr-fineprint s-note' }, 'Free and open source, provided as is, without warranty of any kind. Keep your originals.'),
+          h('p', { className: 'gr-fineprint s-note' }, 'Place names ', h('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener' }, '© OpenStreetMap contributors'),
+            '. Built with React and exifr (MIT), set in Inter and JetBrains Mono (SIL OFL 1.1). Camera names are trademarks of their owners.'),
+          h('p', { className: 'gr-fineprint s-foot' }, 'Frame keeps your photos on this device. Only a photo’s GPS position is sent, to OpenStreetMap, to name its place.'))));
   }
 
   ReactDOM.createRoot(document.getElementById('root')).render(h(App));

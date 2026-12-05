@@ -12,7 +12,9 @@ assert.equal(F.fmtSettings({}), '');
 assert.equal(F.fmtCamera({ Make: 'RICOH IMAGING COMPANY, LTD.', Model: 'RICOH GR III' }), 'RICOH GR III');
 assert.equal(F.fmtCamera({ Make: 'FUJIFILM', Model: 'X100V' }), 'FUJIFILM X100V');
 const d = new Date(2026, 11, 2, 16, 8);
-assert.deepEqual(['mdy', 'dmy', 'iso', 'dot', 'nope'].map((f) => F.fmtDate(d, f)), ['Dec 2, 2026', '2 Dec 2026', '2026-12-02', '02.12.2026', 'Dec 2, 2026']);
+assert.deepEqual(['mdy', 'my', 'md', 'iso', 'nope'].map((f) => F.fmtDate(d, f)), ['Dec 02, 2026', 'Dec 2026', 'December 02', '2026-12-02', 'Dec 02, 2026']);
+assert.equal(F.fmtTime(d, 'h'), '4 PM');
+assert.equal(F.fmtTime(new Date(2026, 0, 1, 0, 5), 'h'), '12 AM');
 assert.equal(F.fmtTime(d, '12'), '4:08 PM');
 assert.equal(F.fmtTime(d, '24'), '16:08');
 assert.equal(F.fmtTime(new Date(2026, 0, 1, 0, 5), '12'), '12:05 AM');
@@ -36,6 +38,25 @@ assert.equal(one.lines.length, 1);
 assert.equal(two.lines.length, 2);
 assert.ok(two.H > one.H && one.H > none.H);
 assert.equal(F.layout(crop, 0, {}).H, 800);
+// As the reference: the camera name alone on top, the place stacked over the date on the bottom row's right
+const ref = F.layout(crop, 6, { camera: 'RICOH GR III', location: 'Inselstraße, Leipzig', settings: '28mm', when: 'Dec 2, 2026 · 4:08 PM' });
+assert.deepEqual(ref.lines.map((l) => [l.left || '', l.right || '', l.y]),
+  [['RICOH GR III', '', 925], ['', 'Inselstraße, Leipzig', 983], ['28mm', 'Dec 2, 2026 · 4:08 PM', 1014]]);
+assert.deepEqual([ref.inset, ref.H], [73, 1066]);
+// Corners: the reference's 5.4% by default, adjustable, square when there's no border
+assert.deepEqual([ref.r, F.layout(crop, 6, {}, 2).r, F.layout(crop, 0, {}, 8).r], [54, 20, 0]);
+// No place: settings and date share the row under the camera name
+assert.deepEqual(F.layout(crop, 6, { camera: 'GR', settings: '28mm', when: 'Dec 2' }).lines.map((l) => l.y), [925, 983]);
+
+// Slices: equal parts in reading order, covering the crop exactly on whole pixels
+{
+  const parts = F.sliceRects({ x: 10, y: 20, w: 1000, h: 400 }, 3, 2);
+  assert.equal(parts.length, 6);
+  assert.deepEqual(parts.slice(0, 3).map((r) => [r.x, r.w]), [[10, 333], [343, 334], [677, 333]]);
+  assert.deepEqual([parts[3].y, parts[3].h, parts[0].h], [220, 200, 200]);
+  assert.equal(parts.slice(0, 3).reduce((n, r) => n + r.w, 0), 1000);
+  assert.deepEqual(F.sliceRects({ x: 0, y: 0, w: 5, h: 5 }, 1, 1), [{ x: 0, y: 0, w: 5, h: 5 }]);
+}
 
 // JPEG ICC: APP2 segments are joined in sequence order, even when stored out of order
 const seg = (seq, bytes) => { const body = [...Buffer.from('ICC_PROFILE\0'), seq, 2, ...bytes]; return [0xff, 0xe2, (body.length + 2) >> 8, (body.length + 2) & 255, ...body]; };
@@ -111,6 +132,11 @@ function readPNG(buf) {
   assert.deepEqual(p3.types, ['IHDR', 'iCCP', 'IDAT', 'IEND']);
   const iccp = p3.chunks[1].data, nul = iccp.indexOf(0);
   assert.deepEqual([...zlib.inflateSync(iccp.subarray(nul + 2))], [...icc]);
+
+  // Keeping metadata: an eXIf chunk with the TIFF, before the image data
+  const kept = readPNG(Buffer.from(await (await F.encodePNG(w, h, strips(), null, Uint8Array.from([...Buffer.from('Exif\0\0', 'latin1'), 77, 77, 0, 42]))).arrayBuffer()));
+  assert.deepEqual(kept.types, ['IHDR', 'sRGB', 'eXIf', 'IDAT', 'IEND']);
+  assert.deepEqual([...kept.chunks[2].data], [77, 77, 0, 42]);
 
   await assert.rejects(F.encodePNG(w, h + 1, strips(), null), /rows/);
   console.log('frame.js: all checks pass');

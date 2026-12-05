@@ -83,3 +83,46 @@
     --scrim: #00000052;
   }
 }
+/* A theme chosen in Settings overrides the system's (Porter's Auto, Dark and Light). */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #0a0a0a;
+  --surface: #131215;
+  --surface-2: #1b1a1d;
+  --surface-3: #242328;
+  --surface-float: #222124;
+  --line: #232225;
+  --control: #2f2e33;
+  --ink: #f3f1ed;
+  --ink-muted: #9b9b99;
+  --ink-faint: #707070;
+  --accent: #f3f1ed;
+  --on-accent: #0a0a0a;
+  --positive: #62cc8e;
+  --positive-soft: #1f3a2b;
+  --danger: #eb6157;
+  --danger-soft: #331c1d;
+  --knob-on: #0a0a0a;
+  --scrim: #00000094;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --canvas: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #f3f3f5;
+  --surface-3: #eaeaec;
+  --surface-float: #ffffff;
+  --line: #e6e6e9;
+  --control: #d6d5da;
+  --ink: #131215;
+  --ink-muted: #63625e;
+  --ink-faint: #807f7a;
+  --accent: #131215;
+  --on-accent: #ffffff;
+  --positive: #187a43;
+  --positive-soft: #dcefe3;
+  --danger: #c8372d;
+  --danger-soft: #fbe7e5;
+  --knob-on: #ffffff;
+  --scrim: #00000052;
+}

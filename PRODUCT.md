@@ -1,0 +1,80 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+## Users
+
+Photographers who share their photos from an iPhone or iPad. That means anyone, with any camera: Ricoh, Fuji, Sony, an iPhone's own shots, or the preview inside a RAW file. A typical moment: they've just brought a photo onto the phone and want it ready to post, or to keep in Photos, in under a minute, without a desktop editor.
+
+## Product Purpose
+
+Frame puts a photo in a frame with its camera details below it. The frame copies the one the Ricoh GR III makes on the camera. Frame can also cut a photo into equal slices for a carousel, or only strip its metadata.
+
+Success means three things:
+- the exported file looks as if the camera made the frame
+- it is full resolution, with colours exactly as shot
+- it carries no metadata unless the person chose to keep it
+
+## Positioning
+
+Three things together set Frame apart:
+- **A measured frame.** The frame's proportions were measured from the GR III's own frames; they are not a lookalike template.
+- **An untouched photo.** The photo's pixels and colours pass through unchanged, and only the frame is added.
+- **Private by default.** Removing metadata is on by default, and the work happens in the browser, with no account and no upload.
+
+## Operating Context
+
+- Most people install it to the Home Screen and open it standalone, on an iPhone or iPad, in either orientation. A desktop browser is a secondary use, with drag and drop.
+- Photos come in from the Photos library or Files. For a RAW file, Frame uses the full-size JPEG preview stored inside it.
+- Exports leave through the iOS share sheet, mostly to Instagram (posts, carousels, Stories) or to the Photos library.
+- After the first load it works offline.
+
+## Capabilities and Constraints
+
+**Tools:**
+- **Crop:** free, or to a fixed ratio.
+- **Frame:** none, light or dark, with adjustable border and corner radius.
+- **Details:** camera, settings, place, and date and time, each of which can be turned off. The place can be edited, and the date can use several formats, month and year among them.
+- **Slice:** a grid of up to 5 × 3. It is available only with the frame off.
+- **Metadata:** remove it (on by default), with a list of what the photo carries.
+
+**Export:** JPEG by default, with PNG as an option. When nothing drawn changes, the original JPEG data is kept byte for byte.
+
+**Hard constraints from the owner:**
+- No page pinch zoom.
+- Exports have zero metadata by default.
+- Colours are never changed.
+- The frame must match the reference GR III frames.
+
+**Technical limits:**
+- iOS caps a canvas near 16.7 MP, while exports reach about 35 MP, so exports are rendered and encoded in strips.
+- Frame is a static site with no backend. It is served from GitHub Pages.
+
+**Network:** when a photo has GPS, its coordinates are sent to OpenStreetMap Nominatim to look up a place name. This is the only data that leaves the device.
+
+**Undecided:**
+- Fitting the frame to Instagram's 4:5 or 9:16 shapes.
+- Batch framing of several photos at once.
+
+## Brand Commitments
+
+- The product's name is Frame.
+- The app's interface uses the owner's GR III design system, a copy of which lives in `vendor/`.
+- The frame itself follows the owner's reference GR III frames, whose measurements are recorded as `K` in `frame.js`.
+
+## Evidence on Hand
+
+- **Reference frames:** `~/Downloads/IMG_1570.jpg` and `~/Downloads/2026-12-04 20.18.22.png`, on the owner's machine and not in the repo.
+- **Not available:** there are no user numbers, testimonials, reviews or press. Don't invent any.
+
+## Product Principles
+
+1. **The photo is untouchable.** Frame adds a frame around the photo and never alters the photo itself.
+2. **Private by default.** Anything that leaves the device or stays in the file is visible to the person and under their control.
+3. **Faithful over flexible.** Matching the camera's frame precisely matters more than adding styling options.
+4. **Phone in hand first.** Every flow works one-handed on an iPhone, and adapts to landscape and iPad. Desktop is a bonus.
+5. **Any camera reads right.** Every camera maker's EXIF produces a correct, tidy caption, not just Ricoh's.
