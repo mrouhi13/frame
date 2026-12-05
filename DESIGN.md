@@ -268,7 +268,7 @@ The frame Frame exports has its own fixed colours, set in `THEMES` in `frame.js`
 - **Mono count** (500, 11px): the percentage inside the Export button while it works.
 
 ### The print's type
-On the frame, every size is a percentage of the photo's width (`K` in `frame.js`), measured from the reference GR III frames:
+On the frame, every size is a percentage of the photo's width (`K` in `frame.js`), measured from the owner's reference frames:
 - **Camera name:** JetBrains Mono 500 at 3.0%, alone on the top line.
 - **Settings, place and date:** JetBrains Mono 400 at 2.37%.
 - **Spacing:** capitals are 0.73 of the type size. The text starts 1.33% in from the photo's edges and 4.3% below it, consecutive lines sit 5.8% apart, and stacked lines on the right 3.15%.
@@ -403,7 +403,7 @@ The primary round button shows the progress of the work it started.
 ### The print (signature)
 The product's output, drawn on canvas by `frame.js`.
 - **Layout:** an even paper border around the photo, set as a % of the photo's width from 0 to 10. The photo's corners are rounded as described in Shapes.
-- **Caption:** below the photo, in the GR III's own layout. The camera name sits alone on top; the settings sit bottom left, with the place stacked over the date on the right. A hidden detail leaves no gap.
+- **Caption:** below the photo. The camera name sits alone on top; the settings sit bottom left, with the place stacked over the date on the right. A hidden detail leaves no gap.
 - **Edges:** text edges line up with the photo's edges, inset 1.33%.
 - **Colours:** the Light and Dark print colours above, never interface tokens.
 

@@ -1,6 +1,6 @@
 # Frame
 
-Frame puts a photo in a frame with its camera details below it, the way a Ricoh GR III frames a photo on the camera. It can also cut a photo into equal slices for a carousel, or only strip its metadata.
+Frame puts a photo in a clean frame with its camera details below it. It can also cut a photo into equal slices for a carousel, or only strip its metadata.
 
 <p align="center"><img src="docs/app-crop.jpg" width="203" alt="Frame on an iPhone, in the Crop tool: the photo with a 16:9 crop box over it, the ratio chips under it, and the tab bar at the bottom."> <img src="docs/export.jpg" width="560" alt="A photo of a steel stair tower against a blue sky, in a white frame. Under it: RICOH GR III, then 28mm, f/2.8, 1/60s, ISO 160 on the left and Berlin, Germany, Dec 2026 on the right."></p>
 
@@ -11,7 +11,7 @@ It is made for an iPhone or iPad. In Safari, use Share → Add to Home Screen to
 ## What it does
 
 - **Crop:** free, or to a fixed ratio (1:1, 5:4, 3:2, 16:9 or your own).
-- **Frame:** none, light or dark, with an adjustable border and corner radius. The proportions were measured from real GR III frames.
+- **Frame:** none, light or dark, with an adjustable border and corner radius.
 - **Details:** camera, exposure settings, place, date and time under the photo. Each can be turned off, the place can be edited, and the date and time have a few formats.
 - **Slice:** up to 5 × 3 equal parts, with the frame off.
 - **Metadata:** see what the photo carries, and remove it.

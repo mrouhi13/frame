@@ -13,7 +13,7 @@
 
   function fmtSettings(e) {
     const parts = [];
-    const focal = e.FocalLengthIn35mmFormat || e.FocalLength; // 35mm equivalent first: the GR III's 18.3mm reads as 28mm
+    const focal = e.FocalLengthIn35mmFormat || e.FocalLength; // 35mm equivalent first: an 18.3mm lens on APS-C reads as 28mm
     const iso = [].concat(e.ISO || [])[0];
     if (focal) parts.push(Math.round(focal) + 'mm');
     if (e.FNumber) parts.push('ƒ/' + +e.FNumber.toFixed(1));
@@ -64,7 +64,7 @@
 
   // Every size is a % of the photo's width, so a frame looks the same at any resolution.
   // radius: measured on the reference frames, a circular corner of 5.4% of the photo's width.
-  // Measured on the reference frames (a GR III's own), in % of the photo's width.
+  // Measured on the owner's reference frames, in % of the photo's width.
   const K = {
     name: 3.0, meta: 2.37, cap: 0.73, // type sizes; capitals are 0.73 of the size in JetBrains Mono
     inset: 1.33, // text starts this far in from the photo's edges

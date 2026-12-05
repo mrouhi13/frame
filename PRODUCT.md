@@ -8,21 +8,21 @@ web
 
 ## Users
 
-Photographers who share their photos from an iPhone or iPad. That means anyone, with any camera: Ricoh, Fuji, Sony, an iPhone's own shots, or the preview inside a RAW file. A typical moment: they've just brought a photo onto the phone and want it ready to post, or to keep in Photos, in under a minute, without a desktop editor.
+Photographers who share their photos from an iPhone or iPad. That means anyone, with any camera: a camera's JPEGs, an iPhone's own shots, or the preview inside a RAW file. A typical moment: they've just brought a photo onto the phone and want it ready to post, or to keep in Photos, in under a minute, without a desktop editor.
 
 ## Product Purpose
 
-Frame puts a photo in a frame with its camera details below it. The frame copies the one the Ricoh GR III makes on the camera. Frame can also cut a photo into equal slices for a carousel, or only strip its metadata.
+Frame puts a photo in a frame with its camera details below it. Frame can also cut a photo into equal slices for a carousel, or only strip its metadata.
 
 Success means three things:
-- the exported file looks as if the camera made the frame
+- the frame looks finished and exact, as if it came with the photo
 - it is full resolution, with colours exactly as shot
 - it carries no metadata unless the person chose to keep it
 
 ## Positioning
 
 Three things together set Frame apart:
-- **A measured frame.** The frame's proportions were measured from the GR III's own frames; they are not a lookalike template.
+- **A measured frame.** The frame's proportions were measured from the owner's reference frames; they are not a loose template.
 - **An untouched photo.** The photo's pixels and colours pass through unchanged, and only the frame is added.
 - **Private by default.** Removing metadata is on by default, and the work happens in the browser, with no account and no upload.
 
@@ -48,7 +48,7 @@ Three things together set Frame apart:
 - No page pinch zoom.
 - Exports have zero metadata by default.
 - Colours are never changed.
-- The frame must match the reference GR III frames.
+- The frame must match the owner's reference frames.
 
 **Technical limits:**
 - iOS caps a canvas near 16.7 MP, while exports reach about 35 MP, so exports are rendered and encoded in strips.
@@ -64,7 +64,7 @@ Three things together set Frame apart:
 
 - The product's name is Frame.
 - The app's interface uses the owner's GR III design system, a copy of which lives in `vendor/`.
-- The frame itself follows the owner's reference GR III frames, whose measurements are recorded as `K` in `frame.js`.
+- The frame itself follows the owner's reference frames, whose measurements are recorded as `K` in `frame.js`.
 
 ## Evidence on Hand
 
@@ -77,4 +77,4 @@ Three things together set Frame apart:
 2. **Private by default.** Anything that leaves the device or stays in the file is visible to the person and under their control.
 3. **Faithful over flexible.** Matching the camera's frame precisely matters more than adding styling options.
 4. **Phone in hand first.** Every flow works one-handed on an iPhone, and adapts to landscape and iPad. Desktop is a bonus.
-5. **Any camera reads right.** Every camera maker's EXIF produces a correct, tidy caption, not just Ricoh's.
+5. **Any camera reads right.** Every camera maker's EXIF produces a correct, tidy caption.

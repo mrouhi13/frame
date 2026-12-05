@@ -25,7 +25,7 @@
   };
   // The date and time formats offered, in order: the date in full, its month, or its month and day; the hour alone, 24-hour or 12-hour.
   const FORMATS = ['mdy', 'my', 'md'], CLOCKS = ['h', '24', '12'];
-  // JPEG quality for each choice in Settings. High is the GR III's own; the lossless path only runs at High.
+  // JPEG quality for each choice in Settings. The lossless path only runs at High.
   const QUALITY = { high: 92, medium: 80, low: 60 };
   const REPO = 'https://github.com/mrouhi13/frame';
   const EXPOSURE_PROGRAMS = { 1: 'Manual', 2: 'Program', 3: 'Aperture priority', 4: 'Shutter priority', 5: 'Creative', 6: 'Action', 7: 'Portrait', 8: 'Landscape' };
@@ -90,7 +90,7 @@
 
   async function readPhoto(file) {
     const buf = await file.arrayBuffer();
-    // From the bytes, not the File: exifr's chunked file reading misses the EXIF of a GR III DNG.
+    // From the bytes, not the File: exifr's chunked file reading misses the EXIF of some DNGs.
     // translateValues off keeps Orientation a number.
     const exif = await exifr.parse(buf, { icc: true, translateValues: false }).catch(() => null);
     const e = exif || {};

@@ -2,7 +2,7 @@
 
 This file provides guidance to AI coding agents (Claude Code and others) when working with code in this repository.
 
-Frame is an iPhone/iPad PWA. It puts a photo in a frame with its camera details below, matching the frames a Ricoh GR III makes. It can also slice a photo, or only strip its metadata. There is no build step, no package.json and no npm dependencies: the files in the repo are the files that get served.
+Frame is an iPhone/iPad PWA. It puts a photo in a frame with its camera details below. It can also slice a photo, or only strip its metadata. There is no build step, no package.json and no npm dependencies: the files in the repo are the files that get served.
 
 ## Commands
 
@@ -43,7 +43,7 @@ Each of our files is an IIFE that assigns to the global object, so `test.js` and
   - the PNG encoder
   - `exportImage`
 
-  Every frame size is a percentage of the photo's width, set in `K`. Those values were measured from the user's reference GR III frames: change them only to match the references better.
+  Every frame size is a percentage of the photo's width, set in `K`. Those values were measured from the owner's reference frames: change them only to match the references better.
 - **`jpeg.js`** is a baseline JPEG encoder (4:2:0) that takes RGBA strips, plus `exifFrom()`, which rebuilds an EXIF block. The APP1 (EXIF) segment is written before the APP2 (ICC) segments, and `test-jpeg.js` checks that order.
 - **`app.js`** is the single screen.
   - **Photo loading** (`readPhoto`): the file is decoded once. The preview draws a copy at most 2048 px on its long side, and `sf` scales `L` (the `layout()` result) to that copy.
