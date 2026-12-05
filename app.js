@@ -316,7 +316,7 @@
     const show = (k, v) => setOpts((o) => Object.assign({}, o, { show: Object.assign({}, o.show, { [k]: v }) }));
     // A choice that reshapes the preview (a crop ratio, an orientation, Reset, a Fit shape) eases into its new shape;
     // a drag or a slider follows the finger. Cleared on the next frame, so a choice that changed nothing eases nothing.
-    const ease = useRef(false), onScreen = useRef(null);
+    const ease = useRef(false), onScreen = useRef(null), painted = useRef(0);
     const easeNext = () => { ease.current = true; requestAnimationFrame(() => { ease.current = false; }); };
     const setCropTo = (patch) => { easeNext(); setCrop((c) => Object.assign({}, c, patch)); };
     // { icon, title, note, danger }: a new object each time, so the same words spring in again.
@@ -389,7 +389,7 @@
       if (!cropView) cv.style.cursor = ''; // a resize cursor left by the crop view
       // g, the shape on screen: the crop box in the crop view; the sheet's size in the framed view, the print centred on it.
       const to = cropView ? rect : { W: L.W, H: L.H };
-      const paint = (g) => {
+      const paint = (g, quality = 'high') => {
         const W = cropView ? photo.W : g.W, H = cropView ? photo.H : g.H;
         const k = Math.min((box.clientWidth - 2) / W, (box.clientHeight - 2) / H);
         cv.style.width = W * k + 'px';
@@ -397,7 +397,7 @@
         cv.width = Math.round(W * k * dpr);
         cv.height = Math.round(H * k * dpr);
         ctx.setTransform(k * dpr, 0, 0, k * dpr, 0, 0);
-        ctx.imageSmoothingQuality = 'high';
+        ctx.imageSmoothingQuality = quality;
         if (cropView) drawCropView(ctx, photo, g, 1 / k, sliced ? cutsOf(g, slice.cols, slice.rows, g.x, g.y) : []);
         else {
           F.draw(ctx, photo.preview, photo.sf, g === to ? L : Object.assign({}, L, { W, H, ox: Math.floor((W - L.pw) / 2), oy: Math.floor((H - L.ph) / 2) }), opts.theme);
@@ -408,12 +408,21 @@
       // From what is on screen, mid-ease included, on the app's ease-out (the browser's timing gives its exact curve).
       const was = onScreen.current, from = ease.current && !still() && was && was.cropView === cropView ? was.g : null;
       ease.current = false;
-      if (!from) return paint(to);
+      // High-quality resampling costs a frame its budget (23ms against 4ms, measured in Chrome), so a drag, a pinch, a
+      // slider or an ease draws plain frames, and the photo sharpens once they stop.
+      const now = performance.now(), moving = pointers.current.size > 0 || now - painted.current < 150;
+      painted.current = now;
+      if (!from) {
+        if (!moving) return paint(to);
+        paint(to, 'low');
+        const t = setTimeout(() => paint(to), 150);
+        return () => clearTimeout(t);
+      }
       const a = new Animation(new KeyframeEffect(null, null, { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }));
       let raf = 0;
       const step = () => {
         const p = a.effect.getComputedTiming().progress || 0;
-        paint(p >= 1 ? to : Object.fromEntries(Object.keys(to).map((n) => [n, from[n] + (to[n] - from[n]) * p])));
+        paint(p >= 1 ? to : Object.fromEntries(Object.keys(to).map((n) => [n, from[n] + (to[n] - from[n]) * p])), p >= 1 ? 'high' : 'low');
         if (p < 1) raf = requestAnimationFrame(step);
       };
       a.play();

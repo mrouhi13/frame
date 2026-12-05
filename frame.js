@@ -319,15 +319,20 @@
     cv.width = L.W;
     cv.height = Math.min(STRIP, L.H);
     const ctx = cv.getContext('2d', { colorSpace, willReadFrequently: true });
+    // Lets the UI paint between pieces. Not setTimeout: Chrome slows a page's timers to one a second when it isn't
+    // focused, which made an export of a second take seven.
+    const pause = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
     async function* strips() {
       for (let y = 0; y < L.H; y += STRIP) {
         ctx.setTransform(1, 0, 0, 1, 0, -y);
         draw(ctx, img, 1, L, theme);
-        yield ctx.getImageData(0, 0, L.W, Math.min(STRIP, L.H - y), { colorSpace }).data;
+        const rgba = ctx.getImageData(0, 0, L.W, Math.min(STRIP, L.H - y), { colorSpace }).data;
+        // To the encoder 64 rows at a time: a whole strip held the page still for over 100ms (the progress ring stalled).
+        for (let s = 0, n = 64 * 4 * L.W; s < rgba.length; s += n) {
+          yield rgba.subarray(s, s + n);
+          await pause();
+        }
         if (o.onProgress) o.onProgress(Math.min(1, (y + STRIP) / L.H));
-        // Let the UI paint the progress between strips. Not setTimeout: Chrome slows a page's timers to one a second
-        // when it isn't focused, which made an export of a second take seven.
-        await new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
       }
     }
     try {
