@@ -38,11 +38,11 @@ Three things together set Frame apart:
 **Tools:**
 - **Crop:** free, or to a fixed ratio.
 - **Frame:** none, light or dark, with adjustable border and corner radius.
-- **Details:** camera, settings, place, and date and time, each of which can be turned off. The place can be edited, and the date can use several formats, month and year among them.
+- **Details:** camera, settings, place, and date and time, each of which can be turned off. The place can be edited. The date reads Dec 02, 2026, Dec 2026 or December 02; the time shows the hour alone, 24-hour or 12-hour.
 - **Slice:** a grid of up to 5 × 3. It is available only with the frame off.
 - **Metadata:** remove it (on by default), with a list of what the photo carries.
 
-**Export:** JPEG by default, with PNG as an option. When nothing drawn changes, the original JPEG data is kept byte for byte.
+**Export:** JPEG by default, at High, Medium or Low quality (High unless changed), with PNG as an option. When nothing drawn changes and quality is High, the original JPEG data is kept byte for byte.
 
 **Hard constraints from the owner:**
 - No page pinch zoom.
@@ -52,7 +52,7 @@ Three things together set Frame apart:
 
 **Technical limits:**
 - iOS caps a canvas near 16.7 MP, while exports reach about 35 MP, so exports are rendered and encoded in strips.
-- Frame is a static site with no backend. It is served from GitHub Pages.
+- Frame is a static site with no backend, open source under the MIT licence. It is served from GitHub Pages, at https://mrouhi13.github.io/frame/.
 
 **Network:** when a photo has GPS, its coordinates are sent to OpenStreetMap Nominatim to look up a place name. This is the only data that leaves the device.
 

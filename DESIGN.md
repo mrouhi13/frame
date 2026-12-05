@@ -296,13 +296,15 @@ Only the tool panel scrolls. The document never scrolls or zooms.
 - The tool panel holds a fixed height as tabs change (30% of the screen, 198px to 300px), so the photo above never jumps.
 - Chip rows scroll sideways, edge to edge of their group.
 
-**iPad upright:** the phone's editor with a larger photo. The tool panel and the tab bar stay at most 560px wide, so their controls don't stretch.
+**iPad upright:** the phone's editor with a larger photo. The tools stay at most 528px wide and the tab bar row 560px (Porter's column), so their controls don't stretch.
 
 **Wide landscape (740px and wider, in landscape):**
 - The photo sits on the left and a 360px tool column on the right, 24px from the photo; the tab bar and Export sit under the tool.
 - The whole layout is at most 1440px wide.
 - In the side column, chips wrap instead of scrolling.
-- Settings opens as Porter's right-hand panel (400px, 8px from the right edge) from 740px wide.
+- Settings opens as Porter's right-hand panel (400px, 16px from the right edge) from 740px wide.
+
+**Desk (1180px and wider, not a touch screen):** the same layout with 64px gutters, the top band 16px lower. Porter and Pharos push their content in behind a sidebar; Frame has none, so its gutter does that work.
 
 **Safe areas are physical edges.** Each piece of chrome adds the inset of the edge it touches. The tab bar floats `max(12px, inset − 13px)` above the bottom edge, in the home indicator's band. The notice sits 8px under the status bar, and the sheet floats 8px from the sides and the bottom.
 
@@ -339,7 +341,7 @@ Blur appears only behind overlays: the sheet's backdrop on a phone (the canvas a
 **Radii nest.**
 - Groups and the notice are 20px. The segment track is 12px, and its selected segment 8px, sitting concentric 4px in.
 - The Settings sheet is 38px on all four corners under 740px, concentric with an iPhone's screen corner from 8px in; the 740px panel, a phone on its side included, is 20px.
-- The drop overlay uses the same 38px with a dashed edge. On wide screens the Settings panel is 20px.
+- The drop overlay uses the same 38px with a dashed edge.
 
 **The print's corners are its own.** The photo's corners inside the frame default to a circular 5.4% of the photo's width (measured from the reference frames), adjustable from 0 to 12%. They are only rounded when the frame has a border.
 
@@ -379,7 +381,7 @@ Porter's tab bar and top band.
 - **The current tab:** opens into an inverse pill with its name beside the icon; the old one folds back as the new one opens (320ms). A pressed tab takes a light ink wash. A finger sliding across the bar switches as it goes.
 - **Export:** a 56px floating circle at the trailing edge, as Porter's Ask button.
 - **Placement:** the tab bar never moves, whatever the tool.
-- **The top band:** the current tool's name in Display type at 20px from the edge, centred on a 52px band, its readout under it; New (open another photo, once one is open) and Settings as 36px `surface-2` icon buttons on the trailing edge, 8px apart, each with a 44px hit area.
+- **The top band:** the current tool's name in Display type 4px inside the gutter (20px from the edge on a phone, 36px from 740px, 68px on a desk), centred on a 52px band, its readout under it; New (open another photo, once one is open) and Settings as 36px `surface-2` icon buttons on the trailing edge, 8px apart, each with a 44px hit area.
 
 ### Export button (signature)
 The primary round button shows the progress of the work it started.
@@ -396,7 +398,7 @@ The primary round button shows the progress of the work it started.
 - **Contents:** Export (Format: JPEG or PNG; Quality: High q92, Medium q80, Low q60, dimmed for PNG), Appearance (Theme, Motion), About (Version, from the service worker's cache name; Source code, License and Report a problem, each a link out to GitHub with an arrow), then the legal notes (no warranty; OpenStreetMap attribution; the libraries' and fonts' licences; camera names as their owners' trademarks) and a muted line on privacy.
 - **Placement:** under 740px, Porter's detents: it opens at medium (its top 48% down) and drags up to large (10px under the status bar); between them it follows the finger and settles on the nearer one, and pulled down from medium it closes. From 740px Porter's right-hand panel, 400px, 16px from the right edge and `--float-y` from the top and bottom (16px past the larger of the top and bottom insets), 20px corners. A phone on its side gets the panel, with its grabber and no detents.
 - **Backdrop:** the canvas at 70% with a 6px blur on a phone; the wide scrim (no blur) from 740px, where the sheet is a 400px right-hand panel.
-- **Motion:** it rises in 350ms on the iOS curve and drops out in 220ms. On a phone it follows the finger down from the grabber, the head, or a list scrolled to its top, closes past 120px or on a flick, and springs back otherwise. The panel comes in from 40px right. The theme cross-fades where View Transitions exist.
+- **Motion:** it rises in 350ms on the iOS curve and drops out in 220ms. On a phone it follows the finger from the grabber, the head, or a list scrolled to its top: up from medium to large, down from large to medium, and down from medium (or on a phone on its side, which has no detents) to close, past 120px or on a flick. Short of that it springs back. The panel comes in from 40px right. The theme cross-fades where View Transitions exist.
 
 ### The print (signature)
 The product's output, drawn on canvas by `frame.js`.
@@ -416,6 +418,11 @@ The box moves when dragged from inside and resizes from a dragged corner, and a 
 ### Hint pill
 - **Style:** a pill over the photo's centre in the media set (`media-scrim`, `on-media` text).
 - **Purpose:** it explains the crop gesture until the first drag, its arrow icon nudging the way a finger would.
+
+### App icon
+- **Drawing:** two corner marks in Print Paper (`#f3f1ed`, 28px round-capped strokes on a 512px canvas) framing an empty space, on Darkroom Black. Nothing else.
+- **Shape:** Porter's rounded square, corners 3.5/16 of the width, for the favicon, the Home Screen icon and the 192 and 512 PNGs. The maskable PNG is the same drawing on a full square, since Android applies its own mask; the marks sit inside its safe zone.
+- **Source:** `icons/icon.svg`; the PNGs are rendered from it.
 
 ## Do's and Don'ts
 

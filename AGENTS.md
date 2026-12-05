@@ -14,7 +14,8 @@ node test-jpeg.js                              # self-check for jpeg.js
 
 - The tests are plain `node:assert` scripts with no runner, so there is no way to run a single test. A script stops at its first failing assert.
 - Some checks in `test-jpeg.js` need the jpeg-js decoder and sample photos at hard-coded scratch paths (`DECODER`, `REAL`). When those files are missing, the checks print "skipped" instead of failing.
-- **Production** is GitHub Pages, which serves the root of `main` (legacy build). A push to `main` deploys. There is no other deployment.
+- The service worker registers only over https, so a local server has no offline cache and Settings shows no Version row.
+- **Production** is GitHub Pages (https://mrouhi13.github.io/frame/), which serves the root of `main` (legacy build). A push to `main` deploys. There is no other deployment.
 
 ## Deploy checklist
 
@@ -76,5 +77,6 @@ Each of our files is an IIFE that assigns to the global object, so `test.js` and
   - The inline script in `index.html` applies the theme and motion settings before the first paint. Keep it in step with `applyLook()` in `app.js`.
 - **Sibling apps:** Pharos and Porter use the same design system and have already solved iOS problems: safe areas, status bar, rotation, zoom, selection, motion. Reuse their fixes before inventing new ones.
 - **Layout checks:**
-  - Check at phone sizes (393×852, 375×667, 852×393) and at iPad sizes in both orientations, in light and dark.
+  - Check at phone sizes (393×852, 375×667, 852×393), at iPad sizes in both orientations and in a desktop window (1440×900, where the gutter is 64px), in light and dark.
+  - The desk gutter keys on `not (pointer: coarse)` rather than `pointer: fine`, so headless Chromium (which reports `pointer: none`) renders it as a desktop does.
   - The 375 px width has broken the layout before (sideways overflow).
