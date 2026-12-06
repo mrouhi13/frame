@@ -190,6 +190,8 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 /* The measured value: a dot under the track, still in sight with the knob on it. */
 .slide .gr-slider { position: relative; }
 .slide__mark { position: absolute; top: 100%; left: calc(10px + (100% - 20px) * var(--at)); width: 4px; height: 4px; margin: 2px 0 0 -2px; border-radius: 50%; background: var(--ink-muted); pointer-events: none; }
+/* A slider that doesn't apply keeps its row, its track and value dimmed (Corners without a border). */
+.slide[inert] > :not(.gr-row__title) { opacity: .4; }
 .slide__value { min-width: 40px; font: 400 11px/16px var(--font-mono); color: var(--ink-muted); text-align: right; }
 /* iOS moves a range only from its knob, so the knob takes a 44px tap: GR III's 20px white circle, with the edge it needs
    on a light surface and its shadow, drawn inside a 44px box. The input reaches 12px past the track at each end and
@@ -199,7 +201,8 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 .slide .gr-slider input:focus-visible { outline-offset: -10px; }
 .slide .gr-slider input::-webkit-slider-runnable-track { background: var(--track); }
 .slide .gr-slider input::-moz-range-track { background: var(--track); }
-.slide .gr-slider input::-webkit-slider-thumb { width: 44px; height: 44px; margin-top: -20px; border-radius: 0; background: var(--knob-44); }
+/* iOS gives the thumb a shadow of its own, which drew the 44px hit box as a shadowed square around the knob: none, and round. */
+.slide .gr-slider input::-webkit-slider-thumb { width: 44px; height: 44px; margin-top: -20px; border-radius: 50%; box-shadow: none; background: var(--knob-44); }
 .slide .gr-slider input::-moz-range-thumb { width: 44px; height: 44px; border-radius: 0; background: var(--knob-44); }
 .slide .gr-slider {
   /* The track as drawn before, 12px in from each end of the input: a 4px line with round ends. */

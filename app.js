@@ -613,8 +613,9 @@
     const toggle = (label, checked, onChange, disabled) => h(G.Toggle, { label, checked, onChange, disabled });
     // A choice: its title, then the segmented control filling the rest of the row.
     const choice = (title, seg) => h('div', { className: 'gr-row' }, h('span', { className: 'gr-row__title' }, title), seg);
-    // The track marks the measured value (the default), so a drag can always find its way back.
-    const slide = (label, value, min, max, step, format, k) => h('label', { key: k, className: 'gr-row slide' },
+    // The track marks the measured value (the default), so a drag can always find its way back. `off` dims it and takes
+    // no taps, as Seg's does.
+    const slide = (label, value, min, max, step, format, k, off) => h('label', { key: k, className: 'gr-row slide', inert: off ? '' : undefined },
       h('span', { className: 'gr-row__title' }, label),
       h('span', { className: 'gr-slider' },
         h('i', { className: 'slide__mark', style: { '--at': (DEFAULTS[k] - min) / (max - min) }, 'aria-hidden': true }),
@@ -706,7 +707,8 @@
           ...(opts.frame ? [
             h(G.ListGroup, { key: 'look' },
               slide('Border', opts.border, 0, 10, 0.5, (v) => v + '%', 'border'),
-              slide('Corners', opts.radius, 0, 12, 0.2, (v) => (+v).toFixed(1) + '%', 'radius'),
+              // Without a border the photo's corners stay square (layout() in frame.js), so Corners doesn't apply.
+              slide('Corners', opts.radius, 0, 12, 0.2, (v) => (+v).toFixed(1) + '%', 'radius', !opts.border),
               h('div', { key: 'fit', className: 'gr-row gr-row--stack' },
                 h('div', { className: 'gr-row__line' }, h('span', { className: 'gr-row__text' }, h('span', { className: 'gr-row__title' }, 'Fit'), h('span', { className: 'gr-row__sub' }, 'Adds paper to the shape, never crops the photo'))),
                 h(G.FilterChips, { label: 'Fit to a shape', value: opts.fit, onChange: (id) => { easeNext(); set('fit', id); }, items: FITS.map((id) => ({ id, label: id === 'off' ? 'Off' : id })) }))),
