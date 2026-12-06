@@ -111,9 +111,10 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 /* Until the first drag, a pill in the middle of the photo (clear of the corner handles) shows that the box moves,
    its arrows nudging the way a finger would. Over a photo: the media set. */
 .hint-pill {
-  position: absolute; left: 50%; top: 50%; translate: -50% -50%; display: inline-flex; align-items: center; gap: var(--space-8);
-  /* A narrow photo (upright, or a phone on its side) wraps the words rather than letting the pill run off the photo. */
-  width: max-content; max-width: calc(100% - 2 * var(--space-16)); box-sizing: border-box;
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%; display: inline-flex; align-items: center; gap: var(--space-4) var(--space-8);
+  /* A narrow photo (upright, or a phone on its side) wraps the words rather than letting the pill run off the photo.
+     Wrapped, the words would fill the pill and leave a gap after the icon, so the icon takes a line of its own above them. */
+  flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100% - 2 * var(--space-16)); box-sizing: border-box;
   padding: var(--space-8) var(--space-14) var(--space-8) var(--space-12); border-radius: var(--radius-full);
   background: var(--media-scrim); color: var(--on-media); font: 500 12px/16px var(--font-sans); letter-spacing: .01em; text-align: center; text-wrap: balance; pointer-events: none;
   animation: pill-in var(--dur-push) var(--ease-spring) 300ms backwards;
@@ -279,6 +280,9 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 /* Focus: an ink ring for the keyboard alone (:focus-visible never matches a tap), following each control's shape. It
    overrides GR III's outline: none. A text field matches on every tap, so it shows its caret instead. */
 :root :focus-visible:not(.gr-field__input) { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* The browser's own marks carry no hue either: iOS draws the caret and a selection in its blue. */
+:root { caret-color: var(--ink); }
+::selection { background: color-mix(in srgb, var(--ink) 24%, transparent); }
 /* A link row fills its group, which clips: its ring sits inside, on the group's curve. */
 .s-body a.gr-row:focus-visible { outline-offset: -2px; border-radius: var(--radius-lg); }
 

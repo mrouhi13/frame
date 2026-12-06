@@ -369,6 +369,7 @@
     const presets = F.ratios(crop.portrait);
     const [cw, ch] = opts.custom.map((v) => Number(String(v).replace(',', '.'))); // 1,85 as 1.85: iOS's decimal pad in Germany
     const customBad = crop.ratio === 'custom' && !(cw > 0 && ch > 0);
+    const bad = [cw, ch].map((n) => customBad && !(n > 0)); // only the field at fault is marked
     const ratio = crop.ratio === 'custom' ? (customBad ? 0 : cw / ch) : (presets.find((r) => r.id === crop.ratio) || { value: 0 }).value;
     const rect = photo && F.cropRect(photo.W, photo.H, ratio, crop.zoom, crop.cx, crop.cy);
 
@@ -686,9 +687,9 @@
               ? h('div', { className: 'gr-row' },
                 h('span', { className: 'gr-row__title' }, 'Size'),
                 h('div', { className: 'ratio' },
-                  h(G.Field, { label: 'Ratio width', name: 'ratio-w', inputMode: 'decimal', enterKeyHint: 'done', placeholder: '4', value: opts.custom[0], className: customBad ? 'is-bad' : undefined, 'aria-invalid': customBad || undefined, 'aria-describedby': customBad ? 'ratio-error' : undefined, onChange: (e) => set('custom', [e.target.value, opts.custom[1]]) }),
+                  h(G.Field, { label: 'Ratio width', name: 'ratio-w', inputMode: 'decimal', enterKeyHint: 'done', placeholder: '4', value: opts.custom[0], className: bad[0] ? 'is-bad' : undefined, 'aria-invalid': bad[0] || undefined, 'aria-describedby': bad[0] ? 'ratio-error' : undefined, onChange: (e) => set('custom', [e.target.value, opts.custom[1]]) }),
                   h('span', { className: 'ratio__colon', 'aria-hidden': true }, ':'),
-                  h(G.Field, { label: 'Ratio height', name: 'ratio-h', inputMode: 'decimal', enterKeyHint: 'done', placeholder: '3', value: opts.custom[1], className: customBad ? 'is-bad' : undefined, 'aria-invalid': customBad || undefined, 'aria-describedby': customBad ? 'ratio-error' : undefined, onChange: (e) => set('custom', [opts.custom[0], e.target.value]) })))
+                  h(G.Field, { label: 'Ratio height', name: 'ratio-h', inputMode: 'decimal', enterKeyHint: 'done', placeholder: '3', value: opts.custom[1], className: bad[1] ? 'is-bad' : undefined, 'aria-invalid': bad[1] || undefined, 'aria-describedby': bad[1] ? 'ratio-error' : undefined, onChange: (e) => set('custom', [opts.custom[0], e.target.value]) })))
               : choice('Orientation', h(Seg, { label: 'Crop orientation', off: !isPreset, options: [{ id: 'l', label: 'Landscape' }, { id: 'p', label: 'Portrait' }], value: crop.portrait ? 'p' : 'l', onChange: (id) => setCropTo(Object.assign({ portrait: id === 'p' }, centre())) })),
             h(G.ListRow, {
               title: 'Position', subtitle: moved ? 'Moved and resized' : 'Drag a corner to resize, inside to move',
