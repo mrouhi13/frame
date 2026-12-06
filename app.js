@@ -74,7 +74,7 @@
     notes: 'M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z|M9 7h6|M9 11h6|M9 15h4',
     file: 'M14 3v4a1 1 0 0 0 1 1h4|M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z',
     pixels: 'M3 5h11|M12 7l2-2l-2-2|M5 3 3 5l2 2|M19 10v11|M17 19l2 2l2-2|M21 12l-2-2l-2 2|M5 10h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z',
-    swap: 'M21 17H3|M6 10L3 7l3-3|M3 7h18|M18 20l3-3l-3-3',
+    turn: 'M6 9h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z|M10 4h2a7 7 0 0 1 7 7v1.5|M16.5 10l2.5 2.5l2.5-2.5',
     alert: 'M12 9v4|M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636-2.87L13.637 3.59a1.914 1.914 0 0 0-3.274 0z|M12 16h.01',
   };
   const Ico = ({ name, size = 22 }) => PATHS[name]
@@ -693,7 +693,7 @@
                   h('span', { className: 'ratio__colon', 'aria-hidden': true }, ':'),
                   h(G.Field, { label: 'Ratio height', name: 'ratio-h', inputMode: 'decimal', enterKeyHint: 'done', placeholder: '3', value: opts.custom[1], className: bad[1] ? 'is-bad' : undefined, 'aria-invalid': bad[1] || undefined, 'aria-describedby': bad[1] ? 'ratio-error' : undefined, onChange: (e) => set('custom', [opts.custom[0], e.target.value]) }),
                   // 5:6 to 6:5, as Orientation turns a preset: the box re-centres and eases into its new shape.
-                  h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': 'Swap width and height', onClick: () => { setCropTo(centre()); set('custom', [opts.custom[1], opts.custom[0]]); } }, h(Ico, { name: 'swap' }))))
+                  h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': 'Swap width and height', onClick: () => { setCropTo(centre()); set('custom', [opts.custom[1], opts.custom[0]]); } }, h(Ico, { name: 'turn' }))))
               : choice('Orientation', h(Seg, { label: 'Crop orientation', off: !isPreset, options: [{ id: 'l', label: 'Landscape' }, { id: 'p', label: 'Portrait' }], value: crop.portrait ? 'p' : 'l', onChange: (id) => setCropTo(Object.assign({ portrait: id === 'p' }, centre())) })),
             h(G.ListRow, {
               title: 'Position', subtitle: moved ? 'Moved and resized' : 'Drag a corner to resize, inside to move',
