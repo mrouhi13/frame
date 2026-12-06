@@ -243,7 +243,7 @@
     const [notice, setNotice] = useState(null);
     const [dragging, setDragging] = useState(false);
     const [size, setSize] = useState(0);
-    const [tab, setTab] = useState('frame');
+    const [tab, setTab] = useState('crop'); // a photo opens in Crop
     const [, setSheetOpen] = useState(false); // a render once it shows, so its segment markers measure
     // This copy's version: the service worker's cache is named after it (sw.js), so it needs no second place to bump.
     const [version, setVersion] = useState('');
