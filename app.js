@@ -249,7 +249,8 @@
     useEffect(() => { if (window.caches) caches.keys().then((k) => setVersion((k.filter((n) => n.startsWith('frame-')).pop() || '').slice(6))).catch(() => {}); }, []);
     const input = useRef(null), canvas = useRef(null), stage = useRef(null), sheet = useRef(null);
     const pointers = useRef(new Map()), grab = useRef(null);
-    const shown = useRef(null); // the latest file picked: an earlier pick, or its place lookup, that answers later is dropped
+    const shown = useRef(null); // the latest file picked: an earlier pick that answers later is dropped
+    const looked = useRef(null); // the photo whose place is being looked up: an answer for any other is dropped
     const busy = progress >= 0;
 
     useEffect(() => { localStorage.setItem('frame:settings', JSON.stringify(opts)); applyLook(opts); }, [opts]);
@@ -348,6 +349,7 @@
         setCrop((c) => ({ ratio: c.ratio, portrait: p.H > p.W, zoom: 1, cx: p.W / 2, cy: p.H / 2 }));
         setSlice({ cols: 1, rows: 1 });
         setPlace('');
+        looked.current = null; // even if this photo is never looked up (no GPS, Place off), the last one's answer can't land
       } catch (err) {
         if (shown.current === file) fail('Couldn’t open this photo.', 'Frame opens JPEG, PNG and DNG.');
       } finally {
@@ -355,7 +357,6 @@
       }
     }
     // The place is looked up only while Place is on, once a photo: its GPS position leaves the device for nothing else.
-    const looked = useRef(null);
     useEffect(() => {
       if (!photo || !photo.gps || !opts.show.location || looked.current === photo) return;
       looked.current = photo;
@@ -459,10 +460,10 @@
       return null;
     }
     // framed: the crop was last changed on the framed print, where a pinch to look closer is easy to make; the photo then
-    // offers a way back.
+    // offers a way back. A move that changes nothing (the box already at an edge) keeps the crop, and its flag, as they are.
     const zoomTo = (c, zoom, cx, cy) => {
-      const r = F.cropRect(photo.W, photo.H, ratio, zoom, cx, cy);
-      return Object.assign({}, c, { zoom, cx: r.x + r.w / 2, cy: r.y + r.h / 2, framed: !cropView });
+      const r = F.cropRect(photo.W, photo.H, ratio, zoom, cx, cy), x = r.x + r.w / 2, y = r.y + r.h / 2;
+      return zoom === c.zoom && x === c.cx && y === c.cy ? c : Object.assign({}, c, { zoom, cx: x, cy: y, framed: !cropView });
     };
 
     // In the crop view, a corner resizes the box from the opposite one, inside it moves it, and two fingers resize
@@ -508,6 +509,7 @@
     // In the crop view, keys do what a drag does: arrows move the box (2% of the photo, 10% with Shift), plus and minus
     // grow and shrink it, as spreading and pinching two fingers do there.
     function onKey(e) {
+      if (e.metaKey || e.ctrlKey || e.altKey) return; // the browser's own shortcuts (back, zoom) stay its own
       const move = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key] || [0, 0];
       const grow = { '+': 1.1, '=': 1.1, '-': 1 / 1.1, '_': 1 / 1.1 }[e.key] || 1;
       if (!move[0] && !move[1] && grow === 1) return;
@@ -768,14 +770,16 @@
             h('circle', { cx: 28, cy: 28, r: 26, className: 'ring__done', strokeDasharray: ring, strokeDashoffset: ring * (1 - progress) })),
           ready && h('i', { className: 'lamp', 'aria-hidden': true }))),
 
-      // Read out from the live region below, which is always there; a region mounted with its words is often missed.
+      // Read out from the live regions below, which are always there; a region mounted with its words is often missed.
       notice && h('div', { key: notice.id, className: 'notice float' + (notice.danger ? ' is-danger' : ''), onClick: () => setNotice(null) },
         h(Ico, { name: notice.icon, size: 20 }),
         h('div', { className: 'notice__text' },
           h('span', { className: 'notice__title' }, notice.title),
           notice.note && h('span', { className: 'notice__note' }, notice.note)),
         notice.danger && h('button', { type: 'button', className: 'gr-icon-btn notice__close', 'aria-label': 'Dismiss' }, h(Ico, { name: 'close', size: 18 }))),
-      h('p', { className: 'sr-only', 'aria-live': 'polite' }, busy ? 'Exporting' : notice ? notice.title + ' ' + (notice.note || '') : ''),
+      h('p', { className: 'sr-only', 'aria-live': 'polite' }, busy ? 'Exporting' : notice && !notice.danger ? notice.title + ' ' + (notice.note || '') : ''),
+      // A failure interrupts. Blank while exporting, so the same failure again is read again.
+      h('p', { className: 'sr-only', role: 'alert' }, !busy && notice && notice.danger ? notice.title + ' ' + (notice.note || '') : ''),
 
       h('dialog', {
         ref: sheet, className: 'sheet', 'aria-labelledby': 'settings-title',
