@@ -75,6 +75,6 @@ Three things together set Frame apart:
 
 1. **The photo is untouchable.** Frame adds a frame around the photo and never alters the photo itself.
 2. **Private by default.** Anything that leaves the device or stays in the file is visible to the person and under their control.
-3. **Faithful over flexible.** Matching the camera's frame precisely matters more than adding styling options.
+3. **Faithful over flexible.** Matching the owner's reference frames precisely matters more than adding styling options.
 4. **Phone in hand first.** Every flow works one-handed on an iPhone, and adapts to landscape and iPad. Desktop is a bonus.
 5. **Any camera reads right.** Every camera maker's EXIF produces a correct, tidy caption.

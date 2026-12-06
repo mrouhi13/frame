@@ -226,7 +226,7 @@ Minimal is the first rule, in the owner's words: no extra control, text or featu
 The palette is monochrome: warm off-white on near-black, the two swapping places in Light. Danger is the only hue.
 
 ### Primary
-- **Print Paper** (ink, `{colors.ink}` in Dark): text and icons, and the inverse fill for whatever is selected or primary: the current tab, an active chip, a toggle that's on. On Light it becomes **Darkroom Ink** (`{colors.ink-light}`).
+- **Print Paper** (ink, `{colors.ink}` in Dark): text and icons, the caret and text selection (never the system's blue), and the inverse fill for whatever is selected or primary: the current tab, an active chip, a toggle that's on. On Light it becomes **Darkroom Ink** (`{colors.ink-light}`).
 
 ### Neutral
 - **Darkroom Black** (canvas, `{colors.canvas}`): the screen, the status bar, the label colour on inverse fills. On Light it becomes **Print Paper White** (`{colors.canvas-light}`).
@@ -238,7 +238,7 @@ The palette is monochrome: warm off-white on near-black, the two swapping places
 - **Control Grey** (control): the edge of floating chrome and the sheet, the selected segment, a toggle that's off, the slider track and the sheet's grabber.
 - **Muted Ink** (ink-muted): subtitles, values, the readout, unselected tabs and section labels.
 - **Faint Ink** (ink-faint): graphics only, never text, such as the empty state's corner marks, and on Light the edge of the slider knob and an off switch.
-- **Signal Red** (danger): error words in the readout and in a tool. It always comes with words.
+- **Signal Red** (danger): error words in the readout and in a tool, and the edge of the field at fault. It always comes with words.
 
 ### Print colours
 The frame Frame exports has its own fixed colours, set in `THEMES` in `frame.js`. The interface's theme never changes them.
@@ -372,10 +372,10 @@ Tactile pills that press in under the thumb.
 - **Tools are built this way.** Crop: Ratio (its subtitle says it crops the photo to the shape; chips), Orientation or the custom Size, Position with Reset. Frame, where a photo opens: the style, then Border and Corners (a dot under each track marks the measured value), then Fit (its subtitle says it adds paper and never crops; chips: Off, 1:1, 4:5, 3:4, 9:16; the paper grows to exactly that shape, the print centred and the tight side keeping its measured border), then a Details group (Camera, Exposure, Place with its field, Date and Time, each with its format chips). Place starts off, and only once it is on is the place looked up. A pinch or drag on the framed print changes the crop; a Reset crop pill then sits at the print's top edge. Slice: Columns and Rows. Metadata: Remove metadata, then In this photo (place, altitude, when, camera and lens with their serials, exposure, mode, software, artist, copyright, description: whichever it has), then File (type and size, pixels, colour profile).
 
 ### Inputs / Fields
-- **Style:** `surface-2`, a hairline, 12px radius, body type; 36px as a row's control (Place, the custom ratio). The custom ratio fields set JetBrains Mono and centre their text around a mono colon.
-- **Focus:** a 2px Ink ring, 2px out, on `:focus-visible` alone, so a keyboard sees it and a finger never does. A text field shows its caret instead; a link row's ring sits inside its group. In the crop view the photo takes focus: arrows move the box (Shift for bigger steps), plus and minus resize it.
+- **Style:** `surface-2`, a hairline, 12px radius, body type; 36px as a row's control (Place, the custom ratio). The custom ratio fields set JetBrains Mono and centre their text around a mono colon. An empty or bad number edges only its own field in Signal Red (and marks it `aria-invalid`), with the error words under the group.
+- **Focus:** a 2px Ink ring, 2px out, on `:focus-visible` alone, so a keyboard sees it and a finger never does. A text field shows its caret instead; a link row's ring sits inside its group. In the crop view the photo takes focus: arrows move the box (Shift for bigger steps), plus and minus resize it. Cmd, Ctrl and Alt combinations stay the browser's.
 - **Toggle:** a 52 × 32 pill, `control` grey when off (on Light, edged inside in Faint Ink so it can be found on a white row) and the ink fill when on. Its knob slides in 0.2s. It takes taps out to its row's 56px height.
-- **Slider:** a 4px `control` track with a 20px white knob, in a row between its title and its value in mono. Used for Border and Corners. The knob is drawn inside a 44px hit box (iOS moves a range only from its knob), so it looks 20px and takes a 44px tap.
+- **Slider:** a 4px `control` track with a 20px white knob, in a row between its title and its value in mono. Used for Border and Corners. The knob is drawn inside a 44px hit box (iOS moves a range only from its knob), so it looks 20px and takes a 44px tap; the thumb itself is round with no shadow, or iOS outlines the whole 44px box. Corners dims to 40% and takes no taps while Border is 0%, since the corners round only with a border.
 
 ### Navigation
 Porter's tab bar and top band.
@@ -393,7 +393,7 @@ The primary round button shows the progress of the work it started.
 
 ### Notice
 - **Style:** Porter's: a floating-chrome card (20px corners) with a 20px ink icon, a title in body-strong ("Shared.") and a muted note. A failure sets its title and glyph in Signal Red ("Couldn’t open this photo.").
-- **Motion:** it springs in from above, 8px under the status bar (320ms, ease-spring), stays 3.2s and leaves upward (240ms); a tap sends it away sooner. A failure stays until tapped, with a close glyph at its end. A hidden live region reads every notice out. It is absolutely placed, never fixed, so iOS never colours the status bar from it.
+- **Motion:** it springs in from above, 8px under the status bar (320ms, ease-spring), stays 3.2s and leaves upward (240ms); a tap sends it away sooner. A failure stays until tapped, with a close glyph at its end. Hidden live regions read every notice out: a failure at once as an alert, the rest politely. It is absolutely placed, never fixed, so iOS never colours the status bar from it.
 
 ### Settings sheet
 - **Style:** Porter's phone sheet: a `surface` dialog with a `control` edge and 38px corners, floating 8px from the sides and the bottom, a 56 × 5 grabber, then a 52px head row (the title in Headline type, a Close icon button). On a phone the grabber shows and Close is kept for VoiceOver only; from 740px, or with a mouse, there is no grabber and Close shows. Pharos's body: a plain block 16px in from the sheet's sides that scrolls under the fixed grabber and head (its groups never shrink). Each section label sits 6px in, in a 32px row 12px above its group, 24px between sections. Groups of 56px rows with 32px `surface-3` icon tiles; a choice fills the rest of its row after a 4.5em title, so the controls in a group start in line. Notes sit 8px under their group.
@@ -420,7 +420,7 @@ The box moves when dragged from inside and resizes from a dragged corner, and a 
 
 ### Hint pill
 - **Style:** a pill over the photo's centre in the media set (`media-scrim`, `on-media` text).
-- **Purpose:** it explains the crop gesture until the first drag, its arrow icon nudging the way a finger would.
+- **Purpose:** it explains the crop gesture until the first drag, its arrow icon nudging the way a finger would. On a narrow photo the words wrap, and the icon takes a line of its own, centred above them.
 
 ### Empty state
 - **Drawing:** the app icon's two corner marks in Faint Ink (24px, 4px round-capped strokes) at the corners of a 3:2 frame, at most 320px wide: an empty viewfinder. The title, the line under it and Choose a photo sit centred inside.

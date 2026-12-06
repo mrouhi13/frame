@@ -48,6 +48,7 @@ Each of our files is an IIFE that assigns to the global object, so `test.js` and
 - **`app.js`** is the single screen.
   - **Photo loading** (`readPhoto`): the file is decoded once. The preview draws a copy at most 2048 px on its long side, and `sf` scales `L` (the `layout()` result) to that copy.
   - **Preview redraws** happen in `useLayoutEffect` keyed on a JSON `key` of everything that affects the drawing. Keep progress and other UI state out of that key: redrawing on every export-progress render made exports several times slower.
+  - **Smoothing while moving:** high-quality smoothing costs a redraw about 23 ms (4 ms plain), so while the photo moves (a finger down, redraws under 150 ms apart, or an ease's frames) it draws with `imageSmoothingQuality = 'low'`, then once more at high 150 ms after it stops.
   - **Rotation**: a ResizeObserver calls `ReactDOM.flushSync` so the canvas repaints in the same frame (this avoids a blink).
   - **Shell**: the layout follows Porter (a sibling app on the same design system; its contract is `~/Projects/teras/porter/docs/design-system.md`): a top band with the tool's name as the display title, the readout as its mono meta line, and New (open a photo) and Settings as icon buttons on the trailing edge; Porter's tab bar at the bottom (at most four tools, the current one an inverse pill with its name) with Export as the round button beside it; a Settings sheet (opening at Porter's medium detent and dragging up to large; a right-hand panel from 740px, or from 560px on its side); and Porter's notice under the status bar.
   - **Tools** are built as Porter's Settings are: groups of 56px rows, each its title and a 36px control (segmented, toggle, slider, field). Choices too many for a row sit as chips under its title (`gr-row--stack`). The frame's details live in the Frame tool.
@@ -62,7 +63,8 @@ Each of our files is an IIFE that assigns to the global object, so `test.js` and
   - The canvas `colorSpace` matches the source (display-p3 or srgb).
   - The source's ICC profile is always embedded.
 - **Large exports:** iOS caps a canvas near 16.7 MP, and exports reach about 35 MP. `exportImage` therefore renders 512-row strips and encodes them as they arrive.
-  - The pause between strips uses `MessageChannel`, not `setTimeout`, which Chrome throttles to one call a second in an unfocused page.
+  - Each strip goes to the encoder 64 rows at a time, with a pause after each piece, so the page keeps painting (a whole strip held it still for over 100 ms and the progress ring stalled).
+  - The pause uses `MessageChannel`, not `setTimeout`, which Chrome throttles to one call a second in an unfocused page.
 - **Lossless path:** when nothing drawn changes (frame off, no slices, the full JPEG uncropped) and Quality is High, the export reuses the original JPEG bytes, put through `cleanJPEG` when Remove metadata is on. Medium and Low re-encode, since they are asked for to make the file smaller.
 - **Format:** JPEG at q92 by default (Quality in Settings: High q92, Medium q80, Low q60, `QUALITY` in `app.js`); PNG is an option in Settings.
 
