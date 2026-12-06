@@ -59,21 +59,21 @@ typography:
     letterSpacing: "0.01em"
   sub:
     fontFamily: "Inter, SF Pro Text, -apple-system, system-ui, sans-serif"
-    fontSize: "10.5px"
+    fontSize: "12px"
     fontWeight: 400
-    lineHeight: "15px"
+    lineHeight: "16px"
     letterSpacing: "0.01em"
   label:
     fontFamily: "Inter, SF Pro Text, -apple-system, system-ui, sans-serif"
-    fontSize: "9.5px"
+    fontSize: "11px"
     fontWeight: 600
-    lineHeight: "12px"
-    letterSpacing: "0.1em"
+    lineHeight: "14px"
+    letterSpacing: "0.08em"
   mono:
     fontFamily: "JetBrains Mono, SF Mono, ui-monospace, Menlo, monospace"
-    fontSize: "10px"
+    fontSize: "11px"
     fontWeight: 400
-    lineHeight: "14px"
+    lineHeight: "16px"
   mono-count:
     fontFamily: "JetBrains Mono, SF Mono, ui-monospace, Menlo, monospace"
     fontSize: "11px"
@@ -237,7 +237,7 @@ The palette is monochrome: warm off-white on near-black, the two swapping places
 - **Hairline** (line): the 1px edge on every layer and between rows. A 1px ring of it outlines the photo in the preview.
 - **Control Grey** (control): the edge of floating chrome and the sheet, the selected segment, a toggle that's off, the slider track and the sheet's grabber.
 - **Muted Ink** (ink-muted): subtitles, values, the readout, unselected tabs and section labels.
-- **Faint Ink** (ink-faint): graphics only, never text, such as the empty state's corner marks.
+- **Faint Ink** (ink-faint): graphics only, never text, such as the empty state's corner marks, and on Light the edge of the slider knob and an off switch.
 - **Signal Red** (danger): error words in the readout and in a tool. It always comes with words.
 
 ### Print colours
@@ -262,9 +262,9 @@ The frame Frame exports has its own fixed colours, set in `THEMES` in `frame.js`
 - **Headline** (700, 16px/20px): the sheet's title ("Settings"), as Porter's.
 - **Body** (400, 13px/18px): row titles, field text and the empty state's title (that one at 600).
 - **Control** (500, 12px/16px): buttons, chips and segments. A selected segment and the current tab's name set 600.
-- **Sub** (400, 10.5px/15px): row subtitles, values, the loading line and the hints.
-- **Label** (600, 9.5px/12px, +0.1em, uppercase): section labels in Settings and in the tools.
-- **Mono** (400, 10px/14px): the readout under the title, e.g. "JPEG · 6720 × 5598 · no metadata", and the metadata values.
+- **Sub** (400, 12px/16px): row subtitles, values, the loading line, the hints and the fine print.
+- **Label** (600, 11px/14px, +0.08em, uppercase): section labels in Settings and in the tools.
+- **Mono** (400, 11px/16px): the readout under the title, e.g. "JPEG · 6720 × 5598 · no metadata", and the metadata values.
 - **Mono count** (500, 11px): the percentage inside the Export button while it works.
 
 ### The print's type
@@ -274,6 +274,8 @@ On the frame, every size is a percentage of the photo's width (`K` in `frame.js`
 - **Spacing:** capitals are 0.73 of the type size. The text starts 1.33% in from the photo's edges and 4.3% below it, consecutive lines sit 5.8% apart, and stacked lines on the right 3.15%.
 
 ### Named Rules
+**The 11px Floor Rule.** No interface text is smaller than 11px, Apple's smallest text style. The app locks page zoom, so nobody can enlarge what is too small. GR III sets subs at 10.5px, labels at 9.5px and mono at 10px; Frame raises them in `app.css` and leaves `vendor/` as it is.
+
 **The Mono Is Never Bold Rule.** JetBrains Mono goes up to 500 and no further. The camera name stands out through size, not weight.
 
 **The Sentence Case Rule.** Every button, tab, label and notice is in sentence case. Uppercase is reserved for section labels, and comes from CSS so VoiceOver reads the words.
@@ -296,7 +298,7 @@ Only the tool panel scrolls. The document never scrolls or zooms.
 - The tool panel holds a fixed height as tabs change (30% of the screen, 198px to 300px), so the photo above never jumps. Its rows fade out over its 24px foot while more is below; scrolled to the end, that foot is the gap above the tab bar.
 - Chip rows scroll sideways, edge to edge of their group.
 
-**iPad upright:** the phone's editor with a larger photo. The tools stay at most 528px wide and the tab bar row 560px (Porter's column), so their controls don't stretch.
+**iPad upright:** the phone's editor with a larger photo. The tools and the tab bar row share one column, at most 528px wide (Porter's 560px less a phone's gutters), so their controls don't stretch and their edges line up.
 
 **On its side (560px and wider, in landscape):** any phone turned sideways, an iPhone SE's 667 × 375 included, an iPad, a desk or a small window. Stacked, a short screen leaves the photo no room.
 - The photo sits on the left and a 360px tool column on the right, 24px from the photo; the tab bar and Export sit under the tool.
@@ -327,7 +329,7 @@ Blur appears only behind overlays: the sheet's backdrop on a phone (the canvas a
 
 ### Shadow Vocabulary
 - **Photo ring** (`box-shadow: 0 0 0 1px var(--line)`): the photo's edge in the preview. It is removed in the crop view.
-- **Knob edge** (`box-shadow: 0 0 0 1px var(--control), 0 1px 4px #00000029`): the slider knob.
+- **Knob edge** (a 1px ring, Faint Ink on Light and `control` on Dark, and a soft `#00000029` drop, 1px down): the slider knob. Drawn as gradients inside its 44px hit box rather than as a box-shadow.
 
 ### Named Rules
 **The Flat Chrome Rule.** Chrome has no drop shadow and no glass. Floating pieces read over the content through an opaque `surface-float` fill and a firmer `control` edge.
@@ -350,8 +352,8 @@ Blur appears only behind overlays: the sheet's backdrop on a phone (the canvas a
 ### Buttons
 Tactile pills that press in under the thumb.
 - **Shape:** full pill (`{rounded.full}`).
-- **Primary:** the inverse fill, at most one per surface.
-- **Secondary:** `surface-2` with a hairline, 34px: Reset, Take the frame off, Choose a photo.
+- **Primary:** the inverse fill, at most one per surface: Choose a photo.
+- **Secondary:** `surface-2` with a hairline, 34px: Reset, Take the frame off.
 - **Pressed:** scales to 0.97 and darkens with the `press` overlay, 150ms in. Disabled sits at 40% opacity.
 
 ### Chips
@@ -367,13 +369,13 @@ Tactile pills that press in under the thumb.
 - **Background:** `surface`, with a 1px hairline.
 - **Shadow strategy:** none; see Elevation & Depth.
 - **Internal padding:** 56px rows, as Porter's: 10px, a 36px control, 10px, and 14px at the sides. Each row is its title (at least 4.5em, so the controls in a group start in line) and its control at the end. Row dividers are inset 14px from the leading edge.
-- **Tools are built this way.** Crop: Ratio (chips), Orientation or the custom Size, Position with Reset. Frame: the style, then Border, Corners and Fit (chips: Off, 1:1, 4:5, 3:4, 9:16; the paper grows to exactly that shape, the print centred and the tight side keeping its measured border), then a Details group (Camera, Settings, Place with its field, Date and Time, each with its format chips). Slice: Columns and Rows. Metadata: Remove metadata, then In this photo (place, altitude, when, camera and lens with their serials, exposure, mode, software, artist, copyright, description: whichever it has), then File (type and size, pixels, colour profile).
+- **Tools are built this way.** Crop: Ratio (its subtitle says it crops the photo to the shape; chips), Orientation or the custom Size, Position with Reset. Frame, where a photo opens: the style, then Border and Corners (a dot under each track marks the measured value), then Fit (its subtitle says it adds paper and never crops; chips: Off, 1:1, 4:5, 3:4, 9:16; the paper grows to exactly that shape, the print centred and the tight side keeping its measured border), then a Details group (Camera, Exposure, Place with its field, Date and Time, each with its format chips). Place starts off, and only once it is on is the place looked up. A pinch or drag on the framed print changes the crop; a Reset crop pill then sits at the print's top edge. Slice: Columns and Rows. Metadata: Remove metadata, then In this photo (place, altitude, when, camera and lens with their serials, exposure, mode, software, artist, copyright, description: whichever it has), then File (type and size, pixels, colour profile).
 
 ### Inputs / Fields
 - **Style:** `surface-2`, a hairline, 12px radius, body type; 36px as a row's control (Place, the custom ratio). The custom ratio fields set JetBrains Mono and centre their text around a mono colon.
-- **Focus:** no ring, by the owner's choice in GR III.
-- **Toggle:** a 52 × 32 pill, `control` grey when off and the ink fill when on. Its knob slides in 0.2s.
-- **Slider:** a 4px `control` track with a 20px white knob, in a row between its title and its value in mono. Used for Border and Corners.
+- **Focus:** a 2px Ink ring, 2px out, on `:focus-visible` alone, so a keyboard sees it and a finger never does. A text field shows its caret instead; a link row's ring sits inside its group. In the crop view the photo takes focus: arrows move the box (Shift for bigger steps), plus and minus resize it.
+- **Toggle:** a 52 × 32 pill, `control` grey when off (on Light, edged inside in Faint Ink so it can be found on a white row) and the ink fill when on. Its knob slides in 0.2s. It takes taps out to its row's 56px height.
+- **Slider:** a 4px `control` track with a 20px white knob, in a row between its title and its value in mono. Used for Border and Corners. The knob is drawn inside a 44px hit box (iOS moves a range only from its knob), so it looks 20px and takes a 44px tap.
 
 ### Navigation
 Porter's tab bar and top band.
@@ -386,12 +388,12 @@ Porter's tab bar and top band.
 ### Export button (signature)
 The primary round button shows the progress of the work it started.
 - **While exporting:** it shows the percentage in mono count type, and a 2.5px ring (radius 26) fills around its edge in ink, over a 22% track.
-- **Done:** the notice confirms the result ("Shared." over "3.4 MB").
+- **Done:** the notice confirms the result and what the file kept ("Shared." over "4480 × 6940 · colour profile kept · no metadata · 3.4 MB").
 - **When iOS needs a fresh tap to share:** Porter's 7px accent lamp pulses near its top end until it is tapped.
 
 ### Notice
 - **Style:** Porter's: a floating-chrome card (20px corners) with a 20px ink icon, a title in body-strong ("Shared.") and a muted note. A failure sets its title and glyph in Signal Red ("Couldn’t open this photo.").
-- **Motion:** it springs in from above, 8px under the status bar (320ms, ease-spring), stays 3.2s and leaves upward (240ms). It is absolutely placed, never fixed, so iOS never colours the status bar from it.
+- **Motion:** it springs in from above, 8px under the status bar (320ms, ease-spring), stays 3.2s and leaves upward (240ms); a tap sends it away sooner. A failure stays until tapped, with a close glyph at its end. A hidden live region reads every notice out. It is absolutely placed, never fixed, so iOS never colours the status bar from it.
 
 ### Settings sheet
 - **Style:** Porter's phone sheet: a `surface` dialog with a `control` edge and 38px corners, floating 8px from the sides and the bottom, a 56 × 5 grabber, then a 52px head row (the title in Headline type, a Close icon button). On a phone the grabber shows and Close is kept for VoiceOver only; from 740px, or with a mouse, there is no grabber and Close shows. Pharos's body: a plain block 16px in from the sheet's sides that scrolls under the fixed grabber and head (its groups never shrink). Each section label sits 6px in, in a 32px row 12px above its group, 24px between sections. Groups of 56px rows with 32px `surface-3` icon tiles; a choice fills the rest of its row after a 4.5em title, so the controls in a group start in line. Notes sit 8px under their group.
@@ -450,4 +452,4 @@ The box moves when dragged from inside and resizes from a dragged corner, and a 
 - **Don't** let print colours or measurements follow the interface. They live in `THEMES` and `K` in `frame.js`.
 - **Don't** make the mono face bold, or set uppercase outside section labels.
 - **Don't** let the document scroll or zoom, or let controls stretch past 560px on an iPad.
-- **Don't** draw focus rings. GR III leaves them off by the owner's choice.
+- **Don't** show a focus ring to a finger: draw it on `:focus-visible` only.

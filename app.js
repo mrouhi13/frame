@@ -23,7 +23,7 @@
 
   const DEFAULTS = {
     frame: true, theme: 'light', border: 6, radius: F.K.radius, dateFormat: 'mdy', clock: '12', custom: ['4', '3'],
-    show: { camera: true, settings: true, location: true, date: true, time: true },
+    show: { camera: true, settings: true, location: false, date: true, time: true },
     clean: true, format: 'jpeg', quality: 'high', appTheme: 'auto', motion: true, hinted: false, fit: 'off',
   };
   // The date and time formats offered, in order: the date in full, its month, or its month and day; the hour alone, 24-hour or 12-hour.
@@ -48,6 +48,8 @@
     const d = document.documentElement.dataset;
     if (o.appTheme === 'auto') delete d.theme; else d.theme = o.appTheme;
     if (o.motion) delete d.motion; else d.motion = 'off';
+    // The browser's own bar follows a chosen theme; on Auto each tag keeps its own scheme's canvas.
+    for (const m of document.querySelectorAll('meta[name=theme-color]')) m.content = (o.appTheme === 'auto' ? m.media.includes('dark') : o.appTheme === 'dark') ? '#0a0a0a' : '#ffffff';
   }
   const MB = (n) => (n / 1e6).toFixed(1) + ' MB';
 
@@ -240,7 +242,7 @@
     const [notice, setNotice] = useState(null);
     const [dragging, setDragging] = useState(false);
     const [size, setSize] = useState(0);
-    const [tab, setTab] = useState('crop');
+    const [tab, setTab] = useState('frame');
     const [, setSheetOpen] = useState(false); // a render once it shows, so its segment markers measure
     // This copy's version: the service worker's cache is named after it (sw.js), so it needs no second place to bump.
     const [version, setVersion] = useState('');
@@ -300,10 +302,16 @@
       return () => { d.removeEventListener('touchstart', start); d.removeEventListener('touchmove', move); d.removeEventListener('touchend', end); d.removeEventListener('touchcancel', end); };
     }, []);
     useEffect(() => {
-      if (!notice) return;
+      if (!notice || notice.danger) return; // a failure stays until it is tapped away
       const t = setTimeout(() => setNotice(null), 3200);
       return () => clearTimeout(t);
     }, [notice]);
+    // A drag the window loses mid-way (switching apps) ends, so a finger left behind can't turn the next drag into a pinch.
+    useEffect(() => {
+      const letGo = () => { pointers.current.clear(); grab.current = null; };
+      addEventListener('blur', letGo);
+      return () => removeEventListener('blur', letGo);
+    }, []);
     // Drop a photo anywhere on the window to open it.
     useEffect(() => {
       const over = (e) => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); setDragging(true); } };
@@ -340,13 +348,20 @@
         setCrop((c) => ({ ratio: c.ratio, portrait: p.H > p.W, zoom: 1, cx: p.W / 2, cy: p.H / 2 }));
         setSlice({ cols: 1, rows: 1 });
         setPlace('');
-        if (p.gps) placeName(p.gps).then((name) => { if (shown.current === file) setPlace((cur) => cur || name); }).catch(() => {});
       } catch (err) {
         if (shown.current === file) fail('Couldn’t open this photo.', 'Frame opens JPEG, PNG and DNG.');
       } finally {
         if (shown.current === file) setLoading('');
       }
     }
+    // The place is looked up only while Place is on, once a photo: its GPS position leaves the device for nothing else.
+    const looked = useRef(null);
+    useEffect(() => {
+      if (!photo || !photo.gps || !opts.show.location || looked.current === photo) return;
+      looked.current = photo;
+      placeName(photo.gps).then((name) => { if (looked.current === photo) setPlace((cur) => cur || name); })
+        .catch(() => { if (looked.current === photo) looked.current = null; }); // offline: the next switch-on tries again
+    }, [photo, opts.show.location]);
     const choose = (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; open(f); };
 
     // Crop ratio: Original, a preset in the chosen orientation, or the custom W:H.
@@ -443,9 +458,11 @@
       }
       return null;
     }
+    // framed: the crop was last changed on the framed print, where a pinch to look closer is easy to make; the photo then
+    // offers a way back.
     const zoomTo = (c, zoom, cx, cy) => {
       const r = F.cropRect(photo.W, photo.H, ratio, zoom, cx, cy);
-      return Object.assign({}, c, { zoom, cx: r.x + r.w / 2, cy: r.y + r.h / 2 });
+      return Object.assign({}, c, { zoom, cx: r.x + r.w / 2, cy: r.y + r.h / 2, framed: !cropView });
     };
 
     // In the crop view, a corner resizes the box from the opposite one, inside it moves it, and two fingers resize
@@ -488,16 +505,31 @@
     }
     // A mouse wheel or a trackpad zooms in and out, where there are no two fingers.
     const onWheel = (e) => setCrop((c) => zoomTo(c, F.clamp(c.zoom * Math.exp(-e.deltaY / 400), 1, 8), c.cx, c.cy));
+    // In the crop view, keys do what a drag does: arrows move the box (2% of the photo, 10% with Shift), plus and minus
+    // grow and shrink it, as spreading and pinching two fingers do there.
+    function onKey(e) {
+      const move = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key] || [0, 0];
+      const grow = { '+': 1.1, '=': 1.1, '-': 1 / 1.1, '_': 1 / 1.1 }[e.key] || 1;
+      if (!move[0] && !move[1] && grow === 1) return;
+      e.preventDefault();
+      if (!opts.hinted) set('hinted', true);
+      const step = Math.min(photo.W, photo.H) * (e.shiftKey ? 0.1 : 0.02);
+      easeNext();
+      setCrop((c) => zoomTo(c, F.clamp(c.zoom / grow, 1, 8), c.cx + move[0] * step, c.cy + move[1] * step));
+    }
 
     // Shares the files (iOS: the share sheet, to Photos and anywhere else), or downloads them elsewhere.
     async function share(files, made) {
       const size = MB(files.reduce((n, f) => n + f.size, 0));
       const what = files.length > 1 ? files.length + ' parts · ' + size : size;
+      // What the file kept, as the readout says it: its size in pixels, the colour profile, the metadata.
+      const done = (files.length > 1 ? files.length + ' parts · ' + parts[0].w + ' × ' + parts[0].h + ' each' : L.W + ' × ' + L.H)
+        + ' · colour profile kept · ' + meta + ' · ' + size;
       if (navigator.canShare && navigator.canShare({ files })) {
         try {
           await navigator.share({ files });
           setReady(null);
-          say({ icon: 'check', title: 'Shared.', note: what });
+          say({ icon: 'check', title: 'Shared.', note: done });
         } catch (err) {
           if (err.name === 'AbortError') return;
           if (err.name !== 'NotAllowedError') throw err;
@@ -515,7 +547,7 @@
           a.click();
           setTimeout(() => URL.revokeObjectURL(a.href), 1000);
         }
-        say({ icon: 'check', title: 'Saved.', note: what });
+        say({ icon: 'check', title: 'Saved.', note: done });
       }
     }
 
@@ -544,7 +576,8 @@
         setProgress(1);
         await share(files, key);
       } catch (err) {
-        fail('Export didn’t work.', err && err.message ? err.message : 'Try again.');
+        console.error(err);
+        fail('Export didn’t work.', 'Nothing was saved. Try again.');
       } finally {
         setProgress(-1);
       }
@@ -577,9 +610,12 @@
     const toggle = (label, checked, onChange, disabled) => h(G.Toggle, { label, checked, onChange, disabled });
     // A choice: its title, then the segmented control filling the rest of the row.
     const choice = (title, seg) => h('div', { className: 'gr-row' }, h('span', { className: 'gr-row__title' }, title), seg);
+    // The track marks the measured value (the default), so a drag can always find its way back.
     const slide = (label, value, min, max, step, format, k) => h('label', { key: k, className: 'gr-row slide' },
       h('span', { className: 'gr-row__title' }, label),
-      h('span', { className: 'gr-slider' }, h('input', { type: 'range', min, max, step, value, 'aria-label': label, onChange: (e) => set(k, Number(e.target.value)) })),
+      h('span', { className: 'gr-slider' },
+        h('i', { className: 'slide__mark', style: { '--at': (DEFAULTS[k] - min) / (max - min) }, 'aria-hidden': true }),
+        h('input', { type: 'range', min, max, step, value, 'aria-label': label, 'aria-valuetext': format(value) + (Math.abs(value - DEFAULTS[k]) < 1e-6 ? ', measured' : ''), onChange: (e) => set(k, Number(e.target.value)) })),
       h('span', { className: 'slide__value' }, format(value)));
     const shows = (k) => !!(opts.show[k] && has[k]);
     // A detail on the frame: its switch, with what it will print under its name.
@@ -615,18 +651,22 @@
         photo && h('div', { className: 'shot' },
           h('canvas', {
             key: photo.id, ref: canvas, className: cropView ? 'is-crop' : '',
-            onPointerDown: onPointer, onPointerMove: onPointer, onPointerUp: onPointer, onPointerCancel: onPointer, onWheel,
-            'aria-label': cropView ? 'Crop box. Drag a corner to resize it, drag inside to move it.' : 'Framed photo. Drag to move the photo, pinch to zoom.',
+            // The crop view takes keys, so a screen reader passes them on to it; the framed view is a picture.
+            role: cropView ? 'application' : 'img', tabIndex: cropView ? 0 : undefined, onKeyDown: cropView ? onKey : undefined,
+            onPointerDown: onPointer, onPointerMove: onPointer, onPointerUp: onPointer, onPointerCancel: onPointer, onLostPointerCapture: onPointer, onWheel,
+            'aria-label': cropView ? 'Crop box. Drag a corner to resize it, drag inside to move it. Arrow keys move it; plus and minus resize it.' : 'Framed photo. Drag to move the photo, pinch to zoom.',
           }),
           cropView && !opts.hinted && h('div', { className: 'hint-pill', 'aria-hidden': true }, h(Ico, { name: 'move', size: 18 }),
             // Two halves, so a narrow photo breaks the line at the dot.
-            h('span', null, h('span', null, 'Drag a corner to resize ·'), ' ', h('span', null, 'inside to move')))),
+            h('span', null, h('span', null, 'Drag a corner to resize ·'), ' ', h('span', null, 'inside to move'))),
+          !cropView && crop.framed && moved && h('button', { type: 'button', className: 'hint-pill crop-pill', onClick: () => setCropTo(centre()) },
+            h(Ico, { name: 'crop', size: 18 }), 'Reset crop')),
         !photo && h('div', { className: 'empty' },
           // The icon's two corner marks around the way in: an empty frame waiting for a photo.
           h(Mark), h(Mark),
           h('p', { className: 'empty__title' }, 'No photo yet'),
-          h('p', { className: 'empty__sub' }, 'Choose one, or drop it here. Frame it with its camera details, slice it, or remove its metadata. JPEG, PNG or DNG.'),
-          h(G.Button, { onClick: pick }, 'Choose a photo')),
+          h('p', { className: 'empty__sub' }, 'Choose one, or drop it here. Put it in a frame with its camera details, slice it, or remove its metadata. JPEG, PNG or DNG.'),
+          h(G.Button, { variant: 'primary', onClick: pick }, 'Choose a photo')),
         loading && h('div', { className: 'loading', role: 'status' }, h(G.Spinner, { size: 28, label: 'Opening' }), h('span', null, 'Opening ' + loading + '…')),
         dragging && h('div', { className: 'drop' }, h(Ico, { name: 'open', size: 28 }), 'Drop to open')),
 
@@ -634,7 +674,8 @@
         tool('crop',
           h(G.ListGroup, null,
             h('div', { className: 'gr-row gr-row--stack' },
-              h('div', { className: 'gr-row__line' }, h('span', { className: 'gr-row__title' }, 'Ratio')),
+              // Its subtitle answers Fit's, which offers the same shapes by adding paper instead.
+              h('div', { className: 'gr-row__line' }, h('span', { className: 'gr-row__text' }, h('span', { className: 'gr-row__title' }, 'Ratio'), h('span', { className: 'gr-row__sub' }, 'Crops the photo to the shape'))),
               h(G.FilterChips, {
                 label: 'Crop ratio', value: crop.ratio, onChange: (id) => setCropTo(Object.assign({ ratio: id }, centre())),
                 items: [{ id: 'orig', label: 'Original' }].concat(presets.map((r) => ({ id: r.id, label: r.label })), [{ id: 'custom', label: 'Custom' }]),
@@ -643,15 +684,15 @@
               ? h('div', { className: 'gr-row' },
                 h('span', { className: 'gr-row__title' }, 'Size'),
                 h('div', { className: 'ratio' },
-                  h(G.Field, { label: 'Ratio width', name: 'ratio-w', inputMode: 'decimal', enterKeyHint: 'done', placeholder: '4', value: opts.custom[0], className: customBad ? 'is-bad' : undefined, onChange: (e) => set('custom', [e.target.value, opts.custom[1]]) }),
+                  h(G.Field, { label: 'Ratio width', name: 'ratio-w', inputMode: 'decimal', enterKeyHint: 'done', placeholder: '4', value: opts.custom[0], className: customBad ? 'is-bad' : undefined, 'aria-invalid': customBad || undefined, 'aria-describedby': customBad ? 'ratio-error' : undefined, onChange: (e) => set('custom', [e.target.value, opts.custom[1]]) }),
                   h('span', { className: 'ratio__colon', 'aria-hidden': true }, ':'),
-                  h(G.Field, { label: 'Ratio height', name: 'ratio-h', inputMode: 'decimal', enterKeyHint: 'done', placeholder: '3', value: opts.custom[1], className: customBad ? 'is-bad' : undefined, onChange: (e) => set('custom', [opts.custom[0], e.target.value]) })))
+                  h(G.Field, { label: 'Ratio height', name: 'ratio-h', inputMode: 'decimal', enterKeyHint: 'done', placeholder: '3', value: opts.custom[1], className: customBad ? 'is-bad' : undefined, 'aria-invalid': customBad || undefined, 'aria-describedby': customBad ? 'ratio-error' : undefined, onChange: (e) => set('custom', [opts.custom[0], e.target.value]) })))
               : choice('Orientation', h(Seg, { label: 'Crop orientation', off: !isPreset, options: [{ id: 'l', label: 'Landscape' }, { id: 'p', label: 'Portrait' }], value: crop.portrait ? 'p' : 'l', onChange: (id) => setCropTo(Object.assign({ portrait: id === 'p' }, centre())) })),
             h(G.ListRow, {
               title: 'Position', subtitle: moved ? 'Moved and resized' : 'Drag a corner to resize, inside to move',
               trailing: h(G.Button, { disabled: !moved, onClick: () => setCropTo(centre()) }, 'Reset'),
             })),
-          customBad && h('p', { className: 'gr-fineprint error', role: 'alert' }, 'Use two numbers above 0, like 7 and 5.')),
+          customBad && h('p', { id: 'ratio-error', className: 'gr-fineprint error', role: 'alert' }, 'Use two numbers above 0, like 7 and 5.')),
 
         tool('frame',
           h(Seg, {
@@ -664,12 +705,12 @@
               slide('Border', opts.border, 0, 10, 0.5, (v) => v + '%', 'border'),
               slide('Corners', opts.radius, 0, 12, 0.2, (v) => (+v).toFixed(1) + '%', 'radius'),
               h('div', { key: 'fit', className: 'gr-row gr-row--stack' },
-                h('div', { className: 'gr-row__line' }, h('span', { className: 'gr-row__title' }, 'Fit')),
+                h('div', { className: 'gr-row__line' }, h('span', { className: 'gr-row__text' }, h('span', { className: 'gr-row__title' }, 'Fit'), h('span', { className: 'gr-row__sub' }, 'Adds paper to the shape, never crops the photo'))),
                 h(G.FilterChips, { label: 'Fit to a shape', value: opts.fit, onChange: (id) => { easeNext(); set('fit', id); }, items: FITS.map((id) => ({ id, label: id === 'off' ? 'Off' : id })) }))),
             h(G.SectionLabel, { key: 'label' }, 'Details'),
             h(G.ListGroup, { key: 'details' },
               detail('camera', 'Camera', photo.camera, true),
-              detail('settings', 'Settings', photo.settings, true),
+              detail('settings', 'Exposure', photo.settings, true),
               // The place: its switch, and while it is on, the field that names it (OpenStreetMap's name to start).
               h('div', { key: 'place', className: 'gr-row' },
                 h('span', { className: 'gr-row__title' }, 'Place'),
@@ -695,7 +736,7 @@
         tool('clean',
           h(G.ListGroup, null, h(G.ListRow, {
             icon: 'shield', title: 'Remove metadata',
-            subtitle: opts.clean ? 'The export carries no place, camera or date' : 'The export keeps what is listed below',
+            subtitle: opts.clean ? 'The file itself carries no place, camera or date' : 'The file keeps what is listed below',
             trailing: toggle('Remove metadata', opts.clean, (v) => set('clean', v)),
           })),
           ...(photo.found.length ? [
@@ -727,11 +768,14 @@
             h('circle', { cx: 28, cy: 28, r: 26, className: 'ring__done', strokeDasharray: ring, strokeDashoffset: ring * (1 - progress) })),
           ready && h('i', { className: 'lamp', 'aria-hidden': true }))),
 
-      notice && h('div', { key: notice.id, className: 'notice float' + (notice.danger ? ' is-danger' : ''), role: notice.danger ? 'alert' : 'status' },
+      // Read out from the live region below, which is always there; a region mounted with its words is often missed.
+      notice && h('div', { key: notice.id, className: 'notice float' + (notice.danger ? ' is-danger' : ''), onClick: () => setNotice(null) },
         h(Ico, { name: notice.icon, size: 20 }),
         h('div', { className: 'notice__text' },
           h('span', { className: 'notice__title' }, notice.title),
-          notice.note && h('span', { className: 'notice__note' }, notice.note))),
+          notice.note && h('span', { className: 'notice__note' }, notice.note)),
+        notice.danger && h('button', { type: 'button', className: 'gr-icon-btn notice__close', 'aria-label': 'Dismiss' }, h(Ico, { name: 'close', size: 18 }))),
+      h('p', { className: 'sr-only', 'aria-live': 'polite' }, busy ? 'Exporting' : notice ? notice.title + ' ' + (notice.note || '') : ''),
 
       h('dialog', {
         ref: sheet, className: 'sheet', 'aria-labelledby': 'settings-title',
@@ -774,7 +818,7 @@
           h('p', { className: 'gr-fineprint s-note' }, 'Free and open source, provided as is, without warranty of any kind. Keep your originals.'),
           h('p', { className: 'gr-fineprint s-note' }, 'Place names ', h('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener' }, '© OpenStreetMap contributors'),
             '. Built with React and exifr (MIT), set in Inter and JetBrains Mono (SIL OFL 1.1). Camera names are trademarks of their owners.'),
-          h('p', { className: 'gr-fineprint s-foot' }, 'Frame keeps your photos on this device. Only a photo’s GPS position is sent, to OpenStreetMap, to name its place.'))));
+          h('p', { className: 'gr-fineprint s-foot' }, 'Frame keeps your photos on this device. Only while Place is on is a photo’s GPS position sent, to OpenStreetMap, to name its place.'))));
   }
 
   ReactDOM.createRoot(document.getElementById('root')).render(h(App));

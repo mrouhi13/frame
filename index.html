@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="vendor/bundle.css">
   <link rel="stylesheet" href="app.css">
   <!-- The theme and motion from Settings, before the first paint, so an opening app never flashes the other theme. -->
-  <script>try { const o = JSON.parse(localStorage.getItem('frame:settings')) || {}; const d = document.documentElement.dataset; if (o.appTheme === 'dark' || o.appTheme === 'light') d.theme = o.appTheme; if (o.motion === false) d.motion = 'off'; } catch (e) {}</script>
+  <script>try { const o = JSON.parse(localStorage.getItem('frame:settings')) || {}; const d = document.documentElement.dataset; if (o.appTheme === 'dark' || o.appTheme === 'light') d.theme = o.appTheme; if (o.motion === false) d.motion = 'off'; if (d.theme) for (const m of document.querySelectorAll('meta[name=theme-color]')) m.content = d.theme === 'dark' ? '#0a0a0a' : '#ffffff'; } catch (e) {}</script>
 </head>
 <body>
   <div id="root"></div>

@@ -24,6 +24,15 @@
   /* The phone's tool panel holds still as tabs change, so the photo above never jumps. */
   --tool-h: clamp(198px, 30dvh, 300px);
 }
+/* The edge a white knob needs to be found on a white surface (3:1, WCAG 1.4.11): Faint Ink on Light. On Dark the white
+   knob is its own contrast, so the edge stays Control Grey there. Follows the theme as tokens.css does. */
+:root { --knob-edge: var(--control); }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --knob-edge: var(--ink-faint); } }
+:root[data-theme="light"] { --knob-edge: var(--ink-faint); }
+/* The type floor: nothing under 11px, Apple's smallest text style. The zoom lock leaves no other way to enlarge small
+   text, so GR III's 9.5–10.5px sizes go up here: subs and fine print to 12px, section labels to 11px. */
+.gr-fineprint, .gr-row__sub, .gr-row__value { font-size: 12px; line-height: 16px; }
+.gr-section-label { font-size: 11px; line-height: 14px; letter-spacing: .08em; }
 
 /* The shell, as Pharos and Porter. No zoom: iOS ignores user-scalable=no, so pan-x pan-y is what stops pinch and
    double-tap zoom. iOS colours the status bar from the root fixed element, so #root carries a plain canvas. */
@@ -54,10 +63,19 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 .top h1 { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 28px/34px var(--font-sans); letter-spacing: -.02em; }
 .top__actions { display: flex; gap: var(--space-8); }
 /* The meta line under the title: the export's readout in mono. */
-.meta { grid-area: meta; min-height: 14px; margin: var(--space-4) 0 0; padding: 0 calc(var(--gutter) + var(--space-4)); overflow: hidden; font: 400 10px/14px var(--font-mono); color: var(--ink-muted); text-overflow: ellipsis; white-space: nowrap; }
+.meta { grid-area: meta; min-height: 16px; margin: var(--space-4) 0 0; padding: 0 calc(var(--gutter) + var(--space-4)); overflow: hidden; font: 400 11px/16px var(--font-mono); color: var(--ink-muted); text-overflow: ellipsis; white-space: nowrap; }
 /* Icon buttons are 36px; their taps are 44px. */
 .gr-icon-btn { position: relative; }
 .gr-icon-btn::after { content: ""; position: absolute; inset: -5px; }
+/* The other controls under 44px get the same: a small button (34px) and a chip (32px) reach 44px, splitting the gap
+   between chips (each inset counts from inside their 1px border); a switch reaches its 56px row (::before, as its knob
+   is ::after). */
+.gr-btn--sm, .gr-chip { position: relative; }
+.gr-btn--sm::after { content: ""; position: absolute; inset: -6px -1px; }
+.gr-chip::after { content: ""; position: absolute; inset: -7px -5px; }
+.gr-toggle::before { content: ""; position: absolute; inset: -12px -8px; }
+/* An off switch is a light pill holding a white knob: on Light it takes the knob's edge, so it can be found on a white row. */
+.gr-toggle[aria-checked="false"] { box-shadow: inset 0 0 0 1px var(--knob-edge); }
 
 .stage { grid-area: stage; position: relative; display: grid; place-items: center; min-height: 0; margin: var(--space-16) var(--gutter); -webkit-user-select: none; user-select: none; }
 /* One cell for all: opening another photo shows its spinner where the photo was, not in a row under it. */
@@ -86,8 +104,8 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 .empty__mark path { stroke-dasharray: 1 2; animation: mark-draw 600ms cubic-bezier(0.16, 1, 0.3, 1) 120ms backwards; }
 .empty__mark + .empty__mark path { animation-delay: 240ms; }
 .empty__title { margin: 0; font: 600 13px/18px var(--font-sans); }
-.empty__sub { margin: 0 0 var(--space-12); font: 400 10.5px/15px var(--font-sans); letter-spacing: .01em; color: var(--ink-muted); text-wrap: balance; }
-.loading { display: grid; justify-items: center; gap: var(--space-12); font: 400 10.5px/15px var(--font-sans); letter-spacing: .01em; color: var(--ink-muted); animation: fade-in var(--dur-base) var(--ease-out) 120ms backwards; }
+.empty__sub { margin: 0 0 var(--space-12); font: 400 12px/16px var(--font-sans); letter-spacing: .01em; color: var(--ink-muted); text-wrap: balance; }
+.loading { display: grid; justify-items: center; gap: var(--space-12); font: 400 12px/16px var(--font-sans); letter-spacing: .01em; color: var(--ink-muted); animation: fade-in var(--dur-base) var(--ease-out) 120ms backwards; }
 .loading span { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Until the first drag, a pill in the middle of the photo (clear of the corner handles) shows that the box moves,
@@ -102,6 +120,12 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 }
 .hint-pill .gr-icon { flex: none; animation: nudge 1.6s var(--ease-out) 700ms infinite; }
 .hint-pill span > span { display: inline-block; }
+/* A pinch or a drag on the framed print changed the crop: the way back, at the print's top edge, at once. */
+.crop-pill { appearance: none; top: var(--space-12); translate: -50% 0; gap: var(--space-6); margin: 0; border: 0; pointer-events: auto; cursor: pointer;
+  animation: crop-pill-in var(--dur-push) var(--ease-spring); transition: scale 150ms var(--ease-out); }
+.crop-pill::before { content: ""; position: absolute; inset: -6px; } /* its tap reaches 44px */
+.crop-pill:active { scale: .97; }
+.crop-pill .gr-icon { animation: none; }
 
 /* Dropping a file anywhere opens it. */
 .drop {
@@ -132,7 +156,9 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 .tool > .gr-section-label { margin-top: var(--space-12); }
 /* A footnote under a group, 8px under it. */
 .tool > .gr-fineprint { margin-top: calc(-1 * var(--space-4)); }
-.note { align-self: center; max-width: 44ch; margin: 0; padding: 0 var(--space-20); font: 400 10.5px/15px var(--font-sans); letter-spacing: .01em; color: var(--ink-muted); text-align: center; text-wrap: balance; }
+/* No lone word on a fine print's last line. */
+.gr-fineprint { text-wrap: pretty; }
+.note { align-self: center; max-width: 44ch; margin: 0; padding: 0 var(--space-20); font: 400 12px/16px var(--font-sans); letter-spacing: .01em; color: var(--ink-muted); text-align: center; text-wrap: balance; }
 .note-action { display: flex; justify-content: center; }
 .error { color: var(--danger); animation: fade-in var(--dur-base) var(--ease-out); }
 
@@ -144,11 +170,12 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 .gr-row > .gr-toggle:last-child { margin-left: auto; }
 .gr-row .gr-seg { height: var(--size-control); }
 /* What the camera or the file reports is set in mono, as the readout and the print are. */
-.mono, .found .gr-row__sub { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0; }
+.mono, .found .gr-row__sub { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0; }
 /* A row whose choices don't fit beside its title: the title line, then the chips under it, running to the group's edges. */
 .gr-row--stack { flex-direction: column; align-items: stretch; gap: var(--space-8); padding: 10px 0 var(--space-12); }
 .gr-row__line { display: flex; align-items: center; gap: var(--space-14); min-height: var(--size-chip); padding: 0 var(--space-14); }
-.gr-row--stack .gr-chips { padding: 0 var(--space-14); }
+/* 6px above and below, taken back by the margin, so the strip's scrolling cuts neither a chip's 44px tap nor its focus ring. */
+.gr-row--stack .gr-chips { margin: calc(-1 * var(--space-6)) 0; padding: var(--space-6) var(--space-14); }
 /* A row holding a field: the field is the row's 36px control and takes the room left. */
 .gr-row > .row-field { flex: 1; min-width: 0; }
 .gr-row .gr-field { min-height: var(--size-control); padding: 0; }
@@ -159,10 +186,28 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 .is-bad .gr-field { border-color: var(--danger); }
 /* A slider in a row: its title, the track, then its value in mono. */
 .slide .gr-slider { flex: 1; min-width: 0; }
-.slide__value { min-width: 40px; font: 400 10px/14px var(--font-mono); color: var(--ink-muted); text-align: right; }
-/* The GR III knob is white: on a light surface it needs an edge to be seen. */
-.gr-slider input::-webkit-slider-thumb { box-shadow: 0 0 0 1px var(--control), 0 1px 4px #00000029; }
-.gr-slider input::-moz-range-thumb { box-shadow: 0 0 0 1px var(--control), 0 1px 4px #00000029; }
+/* The measured value: a dot under the track, still in sight with the knob on it. */
+.slide .gr-slider { position: relative; }
+.slide__mark { position: absolute; top: 100%; left: calc(10px + (100% - 20px) * var(--at)); width: 4px; height: 4px; margin: 2px 0 0 -2px; border-radius: 50%; background: var(--ink-muted); pointer-events: none; }
+.slide__value { min-width: 40px; font: 400 11px/16px var(--font-mono); color: var(--ink-muted); text-align: right; }
+/* iOS moves a range only from its knob, so the knob takes a 44px tap: GR III's 20px white circle, with the edge it needs
+   on a light surface and its shadow, drawn inside a 44px box. The input reaches 12px past the track at each end and
+   12px above and below, all taken back by its margins, so the knob travels the same track and the row keeps its height. */
+.slide .gr-slider input { width: calc(100% + 24px); height: 44px; margin: -12px; }
+/* Its focus ring hugs the track, 2px out, not the hit box. */
+.slide .gr-slider input:focus-visible { outline-offset: -10px; }
+.slide .gr-slider input::-webkit-slider-runnable-track { background: var(--track); }
+.slide .gr-slider input::-moz-range-track { background: var(--track); }
+.slide .gr-slider input::-webkit-slider-thumb { width: 44px; height: 44px; margin-top: -20px; border-radius: 0; background: var(--knob-44); }
+.slide .gr-slider input::-moz-range-thumb { width: 44px; height: 44px; border-radius: 0; background: var(--knob-44); }
+.slide .gr-slider {
+  /* The track as drawn before, 12px in from each end of the input: a 4px line with round ends. */
+  --track: radial-gradient(circle closest-side, var(--control) 96%, transparent) 12px 50% / 4px 4px no-repeat,
+    radial-gradient(circle closest-side, var(--control) 96%, transparent) right 12px top 50% / 4px 4px no-repeat,
+    linear-gradient(var(--control), var(--control)) 50% 50% / calc(100% - 28px) 4px no-repeat;
+  --knob-44: radial-gradient(circle closest-side, var(--knob) 9.75px, var(--knob-edge) 10.25px 10.75px, transparent 11.25px),
+    radial-gradient(circle closest-side at 50% 23px, #00000029 8px, transparent 12px);
+}
 .found .gr-row__sub { overflow-wrap: anywhere; }
 .gr-chip:disabled { opacity: .4; cursor: default; }
 
@@ -170,7 +215,8 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
    an inverse pill with its name; then Export, a circle as tall as the bar, at the trailing edge. It never moves. */
 .dock {
   grid-area: dock; display: flex; justify-content: space-between; align-items: center; gap: var(--space-8);
-  width: 100%; max-width: calc(560px + 2 * var(--gutter)); justify-self: center; box-sizing: border-box;
+  /* The tool's column, so on an upright iPad the tab bar and Export line up with the groups above. */
+  width: 100%; max-width: calc(528px + 2 * var(--gutter)); justify-self: center; box-sizing: border-box;
   /* No top padding: the tool's own 24px foot is the gap above the tab bar. */
   padding: 0 var(--gutter) var(--dock-y);
 }
@@ -222,9 +268,19 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 }
 .notice__text { display: grid; gap: 2px; min-width: 0; }
 .notice__title { font: 600 13px/18px var(--font-sans); }
-.notice__note { overflow-wrap: anywhere; font: 400 10.5px/15px var(--font-sans); letter-spacing: .01em; color: var(--ink-muted); }
-/* A failure: its words and its glyph in danger. */
+.notice__note { overflow-wrap: anywhere; font: 400 12px/16px var(--font-sans); letter-spacing: .01em; color: var(--ink-muted); }
+/* A failure: its words and its glyph in danger, and it stays until it is tapped away. */
 .notice.is-danger > .gr-icon, .notice.is-danger .notice__title { color: var(--danger); }
+.notice.is-danger { animation: notice-in var(--dur-panel) var(--ease-spring); }
+.notice { cursor: pointer; }
+.notice__close { margin: -6px -6px -6px auto; border: 0; background: none; color: var(--ink-muted); }
+/* Words for a screen reader alone. */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Focus: an ink ring for the keyboard alone (:focus-visible never matches a tap), following each control's shape. It
+   overrides GR III's outline: none. A text field matches on every tap, so it shows its caret instead. */
+:root :focus-visible:not(.gr-field__input) { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* A link row fills its group, which clips: its ring sits inside, on the group's curve. */
+.s-body a.gr-row:focus-visible { outline-offset: -2px; border-radius: var(--radius-lg); }
 
 /* Settings: Pharos's sheet (Porter's, in plain CSS). On a phone it floats 8px from the sides and the bottom, all four
    corners concentric with the screen's, over a screen frosted toward the canvas. Its grabber and head row hold still and
@@ -260,7 +316,7 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 .s-body .gr-section-label:first-child { margin-top: 0; }
 /* A row's title before a choice keeps one width, so the controls in a group start in line (Pharos's 4.5em). */
 .s-body .gr-row > .gr-row__title { width: 4.5em; }
-.s-body .gr-row__value { flex: none; margin-left: auto; font: 400 10px/14px var(--font-mono); letter-spacing: 0; color: var(--ink-muted); }
+.s-body .gr-row__value { flex: none; margin-left: auto; font: 400 11px/16px var(--font-mono); letter-spacing: 0; color: var(--ink-muted); }
 .s-body a.gr-row { text-decoration: none; cursor: pointer; }
 .s-body a.gr-row:active { background: var(--press); }
 .s-body a.gr-row > .gr-icon:last-child { flex: none; margin-left: auto; color: var(--ink-muted); }
@@ -300,6 +356,7 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 @keyframes fade-out { to { opacity: 0; } }
 /* Hidden at the start, its round cap included, then drawn along the path. */
 @keyframes mark-draw { from { stroke-dashoffset: 1; opacity: 0; } 10% { opacity: 1; } }
+@keyframes crop-pill-in { from { opacity: 0; translate: -50% -8px; scale: .9; } }
 @keyframes pill-in { from { opacity: 0; translate: -50% calc(-50% + 8px); scale: .9; } }
 @keyframes notice-in { from { transform: translateY(calc(-100% - var(--sa-t) - 16px)); } }
 @keyframes notice-out { to { transform: translateY(calc(-100% - var(--sa-t) - 16px)); } }

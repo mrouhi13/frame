@@ -28,7 +28,7 @@ It opens JPEG, PNG and DNG. For a DNG it uses the full-size JPEG the camera stor
 
 ## Privacy
 
-Everything happens in your browser: no account, no upload, no tracking. The one exception: when a photo has a GPS position, Frame sends it to [OpenStreetMap Nominatim](https://nominatim.org) to look up the place name.
+Everything happens in your browser: no account, no upload, no tracking. The one exception: when you turn Place on for a photo with a GPS position, Frame sends it to [OpenStreetMap Nominatim](https://nominatim.org) to look up the place name.
 
 ## Development
 
