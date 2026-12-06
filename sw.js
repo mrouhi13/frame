@@ -1,5 +1,5 @@
 // Offline: the app's own files are cached on install. Bump VERSION on every deploy.
-const VERSION = 'frame-v18';
+const VERSION = 'frame-v19';
 const FILES = [
   './', 'index.html', 'app.css', 'app.js', 'frame.js', 'jpeg.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
@@ -9,7 +9,11 @@ const FILES = [
   ...['jetbrains-mono-latin', 'jetbrains-mono-latin-ext'].flatMap((f) => [400, 500].map((w) => `vendor/fonts/${f}-${w}-normal.woff2`)),
 ];
 
-self.addEventListener('install', (e) => e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
+// Every fetch asks the server (`no-cache`): GitHub Pages lets the browser keep a file 10 minutes, and its copy of the last
+// deploy answered instead, so a new version showed late, and an install could cache old files under the new VERSION.
+// An unchanged file comes back as a 304, headers only.
+const fresh = (r) => new Request(r, { cache: 'no-cache' });
+self.addEventListener('install', (e) => e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES.map(fresh))).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(
   caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim())
 ));
@@ -17,7 +21,7 @@ self.addEventListener('activate', (e) => e.waitUntil(
 // and after 3s on a connection too weak to answer (waiting showed a white screen); each answer from the network refreshes it.
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return; // place lookups go to the network
-  const net = fetch(e.request), cached = () => caches.match(e.request, { ignoreSearch: true });
+  const net = fetch(fresh(e.request)), cached = () => caches.match(e.request, { ignoreSearch: true });
   e.waitUntil(net.then((res) => { const copy = res.clone(); return res.ok && caches.open(VERSION).then((c) => c.put(e.request, copy)); }).catch(() => {}));
   const slow = new Promise((r) => setTimeout(r, 3000)).then(cached).then((hit) => hit || net);
   e.respondWith(Promise.race([net, slow]).catch(() => cached().then((hit) => hit || Response.error())));
