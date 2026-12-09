@@ -30,6 +30,25 @@ assert.deepEqual(F.ratios(true).map((r) => r.label), ['1:1', '4:5', '2:3', '9:16
 assert.deepEqual(F.ratios(false).map((r) => r.label), ['1:1', '5:4', '3:2', '16:9']);
 assert.equal(F.ratios(true)[1].value, 4 / 5);
 
+// Turned and mirrored: the size swaps on a quarter turn, and a rect of the turned photo maps back onto the photo's own
+// pixels, which the matrix carries back onto that rect.
+{
+  const at = ([a, b, c, d, e, f], x, y) => [a * x + c * y + e, b * x + d * y + f];
+  for (let q = 0; q < 4; q++) {
+    for (const flip of [false, true]) {
+      const t = F.turn(400, 300, q, flip), r = { x: 10, y: 20, w: 100, h: 50 }, s = F.unturn(r, t.m);
+      assert.deepEqual([t.W, t.H], q & 1 ? [300, 400] : [400, 300]);
+      assert.ok(s.x >= 0 && s.y >= 0 && s.x + s.w <= 400 && s.y + s.h <= 300 && s.w * s.h === 5000);
+      const [x0, y0] = at(t.m, s.x, s.y), [x1, y1] = at(t.m, s.x + s.w, s.y + s.h);
+      assert.deepEqual([Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0)], [10, 20, 100, 50]);
+    }
+  }
+  // A quarter turn clockwise puts the photo's top-left corner at the top right; a mirror, at the top right too.
+  assert.deepEqual(at(F.turn(400, 300, 1).m, 0, 0), [300, 0]);
+  assert.deepEqual(at(F.turn(400, 300, 0, true).m, 0, 0), [400, 0]);
+  assert.deepEqual(F.unturn({ x: 10, y: 20, w: 100, h: 50 }, F.turn(400, 300, 1).m), { x: 20, y: 190, w: 50, h: 100 });
+}
+
 // Layout: no details means an even border; details add rows below the photo
 const crop = { x: 0, y: 0, w: 1000, h: 800 };
 const none = F.layout(crop, 4, {});

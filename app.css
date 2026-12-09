@@ -22,8 +22,8 @@
   /* Porter's and Pharos's floating side panels: one gap above and below, clear of the status bar and home indicator. */
   --float-y: calc(16px + max(var(--sa-t), var(--sa-b)));
   /* The phone's tool panel holds still as tabs change, so the photo above never jumps: as tall as the tallest face
-     (Details, 229px), or 30% of a shorter screen, where that face scrolls a little. */
-  --tool-h: clamp(181px, 30dvh, 229px);
+     (Border, with Fit's shapes: 247px), or 30% of a shorter screen, where that face scrolls a little. */
+  --tool-h: clamp(181px, 30dvh, 247px);
 }
 /* The edge a white knob needs to be found on a white surface (3:1, WCAG 1.4.11): Faint Ink on Light. On Dark the white
    knob is its own contrast, so the edge stays Control Grey there. Follows the theme as tokens.css does. */
@@ -70,11 +70,10 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 .gr-icon-btn { position: relative; }
 .gr-icon-btn::after { content: ""; position: absolute; inset: -5px; }
 /* The other controls under 44px get the same: a small button (34px) reaches 44px; a switch reaches its 56px row
-   (::before, as its knob is ::after), or its 44px line in a tool. */
+   (::before, as its knob is ::after). */
 .gr-btn--sm { position: relative; }
 .gr-btn--sm::after { content: ""; position: absolute; inset: -6px -1px; }
 .gr-toggle::before { content: ""; position: absolute; inset: -12px -8px; }
-.line .gr-toggle::before { inset: -6px -8px; }
 /* An off switch is a light pill holding a white knob: on Light it takes the knob's edge, so it can be found on a white row. */
 .gr-toggle[aria-checked="false"] { box-shadow: inset 0 0 0 1px var(--knob-edge); }
 
@@ -151,6 +150,9 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
   mask-image: linear-gradient(#000 calc(100% - var(--space-24)), transparent);
 }
 .tool::-webkit-scrollbar { display: none; }
+/* Crop's two lines need less, so the panel hugs them and the photo being cropped takes the room. Its height changes
+   only between tabs, where the drawing changes anyway. */
+.tool--crop { height: auto; }
 .tool:not(.is-current) { display: none; }
 .tool.is-current { animation: tool-in var(--dur-base) var(--ease-out); }
 .tool > * { flex: none; }
@@ -175,48 +177,19 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 .line__title { flex: none; min-width: 4.5em; font: 400 13px/18px var(--font-sans); letter-spacing: .01em; }
 /* What a detail will print, or why it can't: muted, cut short rather than wrapped. */
 .line__value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 12px/16px var(--font-sans); letter-spacing: .01em; color: var(--ink-muted); }
-.line__value.mono { font: 400 11px/16px var(--font-mono); letter-spacing: 0; }
-.line > .gr-toggle:last-child { margin-left: auto; }
 .line .gr-seg { height: var(--size-control); }
 .line > .seg { flex: 1; min-width: 0; }
 /* A field is the line's 36px control and takes the room left. */
 .line__field { flex: 1; min-width: 0; }
-:is(.gr-row, .line) .gr-field { min-height: var(--size-control); padding: 0; }
-:is(.gr-row, .line) .gr-field__input { min-height: 34px; padding: 8px var(--space-12); }
+:is(.gr-row, .line, .acts) .gr-field { min-height: var(--size-control); padding: 0; }
+:is(.gr-row, .line, .acts) .gr-field__input { min-height: 34px; padding: 8px var(--space-12); }
 .ratio { flex: 1; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--space-8); }
 .ratio__colon { font: 400 13px/1 var(--font-mono); color: var(--ink-muted); }
 .ratio .gr-field__input { font-family: var(--font-mono); text-align: center; }
 .is-bad .gr-field { border-color: var(--danger); }
-/* A slider in a row: its title, the track, then its value in mono. */
-.slide .gr-slider { flex: 1; min-width: 0; }
-/* The measured value: a dot under the track, still in sight with the knob on it. */
-.slide .gr-slider { position: relative; }
-.slide__mark { position: absolute; top: 100%; left: calc(10px + (100% - 20px) * var(--at)); width: 4px; height: 4px; margin: 2px 0 0 -2px; border-radius: 50%; background: var(--ink-muted); pointer-events: none; }
-/* A slider that doesn't apply keeps its line, its track and value dimmed (Corners without a border). */
-.slide[inert] > :not(.line__title) { opacity: .4; }
-.slide__value { min-width: 40px; font: 400 11px/16px var(--font-mono); color: var(--ink-muted); text-align: right; }
-/* iOS moves a range only from its knob, so the knob takes a 44px tap: GR III's 20px white circle, with the edge it needs
-   on a light surface and its shadow, drawn inside a 44px box. The input reaches 12px past the track at each end and
-   12px above and below, all taken back by its margins, so the knob travels the same track and the row keeps its height. */
-.slide .gr-slider input { width: calc(100% + 24px); height: 44px; margin: -12px; }
-/* Its focus ring hugs the track, 2px out, not the hit box. */
-.slide .gr-slider input:focus-visible { outline-offset: -10px; }
-.slide .gr-slider input::-webkit-slider-runnable-track { background: var(--track); }
-.slide .gr-slider input::-moz-range-track { background: var(--track); }
-/* iOS gives the thumb a shadow of its own, which drew the 44px hit box as a shadowed square around the knob: none, and round. */
-.slide .gr-slider input::-webkit-slider-thumb { width: 44px; height: 44px; margin-top: -20px; border-radius: 50%; box-shadow: none; background: var(--knob-44); }
-.slide .gr-slider input::-moz-range-thumb { width: 44px; height: 44px; border-radius: 0; background: var(--knob-44); }
-.slide .gr-slider {
-  /* The track as drawn before, 12px in from each end of the input: a 4px line with round ends. */
-  --track: radial-gradient(circle closest-side, var(--control) 96%, transparent) 12px 50% / 4px 4px no-repeat,
-    radial-gradient(circle closest-side, var(--control) 96%, transparent) right 12px top 50% / 4px 4px no-repeat,
-    linear-gradient(var(--control), var(--control)) 50% 50% / calc(100% - 28px) 4px no-repeat;
-  --knob-44: radial-gradient(circle closest-side, var(--knob) 9.75px, var(--knob-edge) 10.25px 10.75px, transparent 11.25px),
-    radial-gradient(circle closest-side at 50% 23px, #00000029 8px, transparent 12px);
-}
 .found .gr-row__sub { overflow-wrap: anywhere; }
 
-/* Shapes to choose from (crop ratios, Fit): equal columns, each a glyph drawn in its own proportions over its name, in
+/* Crop's shapes to choose from: equal columns, each a glyph drawn in its own proportions over its name, in
    Muted Ink; the chosen one in Ink on a control-grey marker that springs to it, as a segment's does. No track: six
    shapes and Turn share a 343px line. */
 .ratio-line { gap: var(--space-8); }
@@ -230,15 +203,27 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 .tile.is-active { color: var(--ink); font-weight: 600; }
 .tile-thumb { position: absolute; top: 0; left: 0; z-index: 1; pointer-events: none; border-radius: var(--radius-md); background: var(--control);
   transition: transform 420ms var(--ease-spring), width 420ms var(--ease-spring); }
+/* Rotate and Flip: tiles in Ink on the shapes' columns, under the first two, doing rather than choosing (no marker).
+   The icon sits in the glyph's 28px box, so the names line up with the shapes'. */
+.acts { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin-right: calc(var(--size-control) + var(--space-8)); }
+.acts .tile { color: var(--ink); }
+:is(.acts, .prints) .gr-icon { margin: 2px; }
+/* With Custom, its two sides under the shapes it follows (4:5 to Custom). */
+.acts > .ratio { grid-column: 3 / -1; align-self: center; }
+/* What the frame prints: tiles that turn on and off, each on one Ink on its own control-grey fill (no marker to spring:
+   several can be on), 4px apart as segments are. One the photo lacks sits at 40%. */
+.prints { gap: var(--space-4); }
+.prints .tile[aria-pressed="true"] { background: var(--control); color: var(--ink); font-weight: 600; }
+.prints .tile:disabled { opacity: .4; cursor: default; }
 
-/* The Frame tool's settings, one at a time: their names spread across the column on a hairline, the chosen one in Ink
-   over a 2px Ink rule that springs to it. Each name takes a 44px tap. */
-.picker { position: relative; display: flex; justify-content: space-between; height: 32px; border-bottom: 1px solid var(--line); }
+/* The Frame tool's settings, one at a time: Border and Details, each half the column on a hairline, the chosen one in
+   Ink over a 2px Ink rule that springs to it. Each name takes a 44px tap. */
+.picker { position: relative; display: flex; height: 32px; border-bottom: 1px solid var(--line); }
 .picker > button {
-  appearance: none; position: relative; z-index: 1; margin: 0; padding: 0; border: 0; background: none; color: var(--ink-muted);
+  appearance: none; position: relative; z-index: 1; flex: 1; margin: 0; padding: 0; border: 0; background: none; color: var(--ink-muted);
   font: 500 12px/16px var(--font-sans); letter-spacing: .01em; cursor: pointer; transition: color 150ms var(--ease-out);
 }
-.picker > button::after { content: ""; position: absolute; inset: -6px -8px; border-radius: var(--radius-sm); }
+.picker > button::after { content: ""; position: absolute; inset: -6px 0; border-radius: var(--radius-sm); }
 /* The keyboard's ring goes round that tap, not tight round the word. */
 :root .picker > button:focus-visible { outline: none; }
 .picker > button:focus-visible::after { outline: 2px solid var(--ink); }
@@ -249,11 +234,11 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 /* The chosen setting's control comes in under the picker. */
 .face { display: flex; flex-direction: column; animation: fade-in var(--dur-base) var(--ease-out); }
 
-/* Slice: Columns and Rows on one grid. Rows' track is 3 of Columns' 5 segments wide (1px edge, 4px padding and 4px
-   gaps either side), so 1, 2 and 3 line up in columns. */
-.slice-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-8) var(--space-14); }
-.slice-grid .gr-seg { height: var(--size-control); }
-.slice-rows { width: calc((100% - 26px) * 3 / 5 + 18px); }
+/* Date and Time: Off takes only its word, so a date's three formats have the room to sit on one line each at 375px
+   (September 30 is 84px); they also keep 4px from the edges rather than 12px. */
+.stamp .gr-seg { grid-template-columns: auto; }
+.stamp .gr-seg__opt { padding: 0 var(--space-4); white-space: nowrap; overflow: hidden; }
+.stamp .gr-seg__opt:first-child { padding: 0 var(--space-12); }
 
 /* The tab bar, as Porter's: a floating 56px pill that hugs the tools, each its icon alone, the current one opened into
    an inverse pill with its name; then Export, a circle as tall as the bar, at the trailing edge. It never moves. */
@@ -380,7 +365,7 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 }
 .gr-btn:active:not(:disabled), .gr-icon-btn:active, .export-btn:active:not(:disabled) { scale: .97; background-image: linear-gradient(var(--press), var(--press)); }
 /* A tile has no fill of its own to darken: it presses in. */
-.tile:active { scale: .97; }
+.tile:active:not(:disabled) { scale: .97; }
 
 /* Segmented control: equal segments, the selected one a marker that springs to the new choice. */
 .gr-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }

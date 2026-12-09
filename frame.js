@@ -63,6 +63,22 @@
     return { x: clamp(Math.round(cx - w / 2), 0, W - w), y: clamp(Math.round(cy - h / 2), 0, H - h), w, h };
   }
 
+  // The photo turned q quarter turns clockwise, then mirrored left to right: its size, and m, the matrix [a, b, c, d,
+  // e, f] (a canvas transform's) from its pixels to the turned ones. Whole quarter turns, so every pixel lands on one.
+  function turn(W, H, q = 0, flip = false) {
+    const m = [[1, 0, 0, 1, 0, 0], [0, 1, -1, 0, H, 0], [-1, 0, 0, -1, W, H], [0, -1, 1, 0, 0, W]][q & 3].slice();
+    const w = q & 1 ? H : W, h = q & 1 ? W : H;
+    if (flip) { m[0] = -m[0]; m[2] = -m[2]; m[4] = w - m[4]; }
+    return { W: w, H: h, m };
+  }
+  // The photo's pixels under a rect of the turned photo (m is orthogonal: its inverse is its transpose).
+  function unturn(r, [a, b, c, d, e, f]) {
+    const p = (x, y) => [a * (x - e) + b * (y - f), c * (x - e) + d * (y - f)];
+    const [x0, y0] = p(r.x, r.y), [x1, y1] = p(r.x + r.w, r.y + r.h);
+    return { x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.abs(x1 - x0), h: Math.abs(y1 - y0) };
+  }
+  const UPRIGHT = [1, 0, 0, 1, 0, 0];
+
   // ---- Layout and drawing ---------------------------------------------------
 
   // Every size is a % of the photo's width, so a frame looks the same at any resolution.
@@ -112,7 +128,8 @@
   }
 
   // src may be a downscaled copy of the photo; sf = src width / photo width. Export uses sf = 1, a 1:1 pixel copy.
-  function draw(ctx, src, sf, L, theme) {
+  // m: the photo turned or mirrored (turn() above); L.crop is a rect of the turned photo.
+  function draw(ctx, src, sf, L, theme, m = UPRIGHT) {
     const c = THEMES[theme] || THEMES.light;
     const { crop, b, u } = L;
     ctx.fillStyle = c.bg;
@@ -123,7 +140,10 @@
     ctx.beginPath();
     ctx.roundRect(b, b, crop.w, crop.h, L.r);
     ctx.clip();
-    ctx.drawImage(src, crop.x * sf, crop.y * sf, crop.w * sf, crop.h * sf, b, b, crop.w, crop.h);
+    const s = unturn(crop, m);
+    ctx.translate(b - crop.x, b - crop.y);
+    ctx.transform(...m);
+    ctx.drawImage(src, s.x * sf, s.y * sf, s.w * sf, s.h * sf, s.x, s.y, s.w, s.h);
     ctx.restore();
     ctx.textBaseline = 'alphabetic';
     const xL = L.inset, xR = L.pw - L.inset;
@@ -311,7 +331,7 @@
   }
 
   // Full-resolution export of L, drawn in strips (iOS caps a canvas near 16.7 MP; exports reach 35) and encoded as they come.
-  // o: { format: 'png' | 'jpeg', quality, exif, onProgress(done 0..1) }
+  // o: { format: 'png' | 'jpeg', quality, exif, m (the photo turned, as draw's), onProgress(done 0..1) }
   async function exportImage(img, L, theme, colorSpace, icc, o = {}) {
     const STRIP = 512; // a multiple of 16, a JPEG's band
     const cv = document.createElement('canvas');
@@ -324,7 +344,7 @@
     async function* strips() {
       for (let y = 0; y < L.H; y += STRIP) {
         ctx.setTransform(1, 0, 0, 1, 0, -y);
-        draw(ctx, img, 1, L, theme);
+        draw(ctx, img, 1, L, theme, o.m);
         const rgba = ctx.getImageData(0, 0, L.W, Math.min(STRIP, L.H - y), { colorSpace }).data;
         // To the encoder 64 rows at a time: a whole strip held the page still for over 100ms (the progress ring stalled).
         for (let s = 0, n = 64 * 4 * L.W; s < rgba.length; s += n) {
@@ -354,5 +374,5 @@
     return out;
   }
 
-  root.Frame = { fmtCamera, fmtSettings, fmtDate, fmtTime, ratios, cropRect, clamp, layout, draw, jpegICC, pngICC, iccName, cleanJPEG, rawPreview, withOrientation, crc32, encodePNG, exportImage, sliceRects, K };
+  root.Frame = { fmtCamera, fmtSettings, fmtDate, fmtTime, ratios, cropRect, clamp, turn, unturn, layout, draw, jpegICC, pngICC, iccName, cleanJPEG, rawPreview, withOrientation, crc32, encodePNG, exportImage, sliceRects, K };
 })(typeof window !== 'undefined' ? window : globalThis);

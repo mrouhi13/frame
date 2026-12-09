@@ -232,9 +232,9 @@ The palette is monochrome: warm off-white on near-black, the two swapping places
 - **Darkroom Surface High** (surface-3): a row's icon tile.
 - **Floating Chrome** (surface-float): the tab bar, the Export button, the notice.
 - **Hairline** (line): the 1px edge on every layer and between rows. A 1px ring of it outlines the photo in the preview.
-- **Control Grey** (control): the edge of floating chrome and the sheet, the selected segment and the chosen shape tile, a toggle that's off, the slider track and the sheet's grabber.
+- **Control Grey** (control): the edge of floating chrome and the sheet, the selected segment and the chosen shape tile, a toggle that's off and the sheet's grabber.
 - **Muted Ink** (ink-muted): subtitles, values, the readout, unselected tabs, tiles and picker names, and section labels.
-- **Faint Ink** (ink-faint): graphics only, never text, such as the empty state's corner marks, and on Light the edge of the slider knob and an off switch.
+- **Faint Ink** (ink-faint): graphics only, never text, such as the empty state's corner marks, and on Light the edge of an off switch.
 - **Signal Red** (danger): error words in the readout and in a tool, and the edge of the field at fault. It always comes with words.
 
 ### Print colours
@@ -291,7 +291,7 @@ Only the tool panel scrolls. The document never scrolls or zooms.
 
 **Phone, upright:**
 - The column is the screen width less 16px gutters plus the side safe areas, at most 760px.
-- The tool panel holds a fixed height as tabs change, so the photo above never jumps: as tall as its tallest face (Details, 229px), or 30% of a shorter screen (181px at least). From about 764px tall nothing in it scrolls; on a 667px phone only Details scrolls, by 29px. Its lines fade out over its 24px foot while more is below; scrolled to the end, that foot is the gap above the tab bar.
+- Frame's panel holds a fixed height as its faces change, so the photo above never jumps: as tall as its tallest face (Border and Details, 247px each), or 30% of a shorter screen (181px at least). From about 824px tall nothing in it scrolls; on a 667px phone both scroll by 47px. Place's name field adds a line while Place is on, so Details then scrolls by 44px more. Crop's panel hugs its two lines (136px), so the photo being cropped takes the room; the drawing changes between the tabs anyway. Its lines fade out over its 24px foot while more is below; scrolled to the end, that foot is the gap above the tab bar.
 
 **iPad upright:** the phone's editor with a larger photo. The tools and the tab bar row share one column, at most 528px wide (Porter's 560px less a phone's gutters), so their controls don't stretch and their edges line up.
 
@@ -314,16 +314,14 @@ Only the tool panel scrolls. The document never scrolls or zooms.
 
 ## Elevation & Depth
 
-Frame is flat. Depth comes from tonal layers, each with its 1px hairline, never from shadows. There are three exceptions:
+Frame is flat. Depth comes from tonal layers, each with its 1px hairline, never from shadows. There are two exceptions:
 - the photo sits on a hairline ring so it holds its edge on the canvas
-- the slider's white knob gets a thin edge and a soft drop, only so it can be seen on Light surfaces
 - the crop handles cast a dark halo so they read on any photo
 
 Blur appears only behind overlays: the sheet's backdrop on a phone (the canvas at 70% over a 6px blur) and the drop overlay.
 
 ### Shadow Vocabulary
 - **Photo ring** (`box-shadow: 0 0 0 1px var(--line)`): the photo's edge in the preview. It is removed in the crop view.
-- **Knob edge** (a 1px ring, Faint Ink on Light and `control` on Dark, and a soft `#00000029` drop, 1px down): the slider knob. Drawn as gradients inside its 44px hit box rather than as a box-shadow.
 
 ### Named Rules
 **The Flat Chrome Rule.** Chrome has no drop shadow and no glass. Floating pieces read over the content through an opaque `surface-float` fill and a firmer `control` edge.
@@ -353,18 +351,21 @@ Tactile pills that press in under the thumb.
 ### Shape tiles
 Frame has no chips. A choice of shape is drawn as the shape.
 - **Style:** equal columns across the line, no track. Each tile is a glyph over its name in Control type, in Muted Ink: a 1.5px outline at its own proportions, its long side 24px in a 28px box, 2px corners.
-- **Crop ratios:** Original (the photo's own shape), 1:1, the presets in their current orientation (4:5, 2:3, 9:16 or 5:4, 3:2, 16:9), and Custom (dashed, at the custom W:H). Turn, a 36px icon button at the line's end, flips a preset to its other orientation or swaps the custom sides; it is dimmed for Original and 1:1, which have no other way round.
-- **Fit:** the paper at the fit's shape with the photo as a filled block inside it, so the tile says that Fit adds paper and never crops. Off draws the paper following the photo.
+- **Crop ratios:** Original (the photo's own shape), 1:1, the presets in their current orientation (4:5, 2:3, 9:16 or 5:4, 3:2, 16:9), and Custom (dashed, at the custom W:H). Turn, a 36px icon button at the line's end, flips a preset to its other orientation or swaps the custom sides. Its icon is both ways round, an upright frame and a lying one, the box's own filled; it is dimmed for Original and 1:1, which have no other way round.
+- **Fit** (in the Frame tool's Border, after its title): the paper at the fit's shape with the photo as a filled block inside it, so the tile says that Fit adds paper and never crops. Off draws the paper following the photo.
+- **Print tiles** (the Frame tool's Details): Camera, Exposure and Place, each a 24px icon over its name, turning on and off rather than choosing one. On: Ink at 600 on its own `control`-grey fill (no marker, as several can be on), 4px apart as segments are. Off: Muted Ink. One the photo lacks sits at 40% and takes no tap.
+- **Rotate and Flip:** on the next line, in the first two columns, drawn as tiles are (a 24px icon over its name) but in Ink and with no marker: they act on the photo rather than choose. Rotate is a quarter turn to the left, as Photos' is; Flip mirrors left to right.
 - **Selected:** Ink, the name at 600, on a `control`-grey 12px marker that springs to it (420ms, ease-spring), as a segment's does. A tile presses in to 0.97. At 375px six tiles and Turn share the line, each 50px wide; "Original" measures 45px.
 
 ### Segmented control
 - **Style:** a 40px `surface-2` track at 12px radius, with options in Muted Ink.
-- **Selected:** a single `control`-grey marker springs to the chosen option (420ms, ease-spring) with Ink text at 600. Segments are equal widths. Full width (40px) for the Frame tool's Frame, Slice and None. At 36px:
-  - the date and time formats, full width under their switch, each written as the print will show it (Oct 16, 2026 · Oct 2026 · October 16; 6 AM · 06:59 · 6:59 AM)
-  - the slice grid, after its title: Rows' track is 3/5 of Columns', so their 1, 2 and 3 line up
+- **Selected:** a single `control`-grey marker springs to the chosen option (420ms, ease-spring) with Ink text at 600. Segments are equal widths. Full width (40px) for the Frame tool's Frame and Slice. At 36px:
+  - Border (None, Thin, Medium, Wide) and Corners (Square, Small, Medium, Large), each after its title. Medium is the measured value, the default; Thin and Small are half of it, Wide and Large half as much again.
+  - the date and the time, full width: Off, then each format written as the print will show it (Oct 16, 2026 · Oct 2026 · October 16; 6 AM · 06:59 · 6:59 AM). The one exception to equal widths: Off takes only its word and the formats keep 4px from their edges, so the longest date (September 30, 84px) sits on one line at 375px.
+  - Slice's Columns (None, 2, 3, 4, 5), after its title
   - Settings choices, filling the rest of the row after its title.
 
-  Each option takes taps out to its line's 44px, or its row's edges in a sheet. Dimmed to 40% where it doesn't apply (a format while its switch is off).
+  Each option takes taps out to its line's 44px, or its row's edges in a sheet. Dimmed to 40% where it doesn't apply (Corners while Border is None).
 
 ### Cards / Containers
 - **Corner style:** 20px (`{rounded.lg}`) for groups.
@@ -375,22 +376,20 @@ Frame has no chips. A choice of shape is drawn as the shape.
 
 ### Tools
 Pick, then adjust: the photo-editor pattern. The tools are bare lines on the canvas, with no cards, subtitles or section labels.
-- **Lines:** 44px, a Body title of at least 4.5em (so every face's controls start in line), then its control; a switch sits at the line's end. Fine print sits 8px under its control.
-- **Crop** (where a photo opens): the ratio tiles and Turn. With Custom, a second line: Size, its two fields around a mono colon. Moving the box brings the Reset crop pill onto the photo's top edge; the hint pill teaches the drag until it has been made once.
-- **Frame:** Frame, Slice or None (the print, the photo alone cut into a grid, or the photo alone).
+- **Lines:** 44px, a Body title of at least 4.5em (so every face's controls start in line), then its control. The tools have no switches: what turns on and off is a tile. Fine print sits 8px under its control.
+- **Crop** (where a photo opens): the ratio tiles and Turn, then Rotate and Flip. Rotate shows the photo turning a quarter round from where it was, and Flip shows it mirroring, 420ms on the ease-out. With Custom, its two fields around a mono colon join Rotate and Flip's line, under the shapes they follow, so the panel keeps its height. Moving the box brings the Reset crop pill onto the photo's top edge; the hint pill teaches the drag until it has been made once.
+- **Frame:** Frame or Slice (the print, or the photo alone, cut into columns or whole).
   - Under Frame, the picker shows one setting at a time:
-    - Border: Border and Corners, sliders with a dot under each track at the measured value.
-    - Fit: the Fit tiles (Off, 1:1, 4:5, 3:4, 9:16). The paper grows to exactly that shape, the print centred and the tight side keeping its measured border.
-    - Details: Camera and Exposure, each with what it will print in muted mono, then Place, whose field shows while it is on. A detail the photo lacks reads "Not in this photo", its switch disabled. Place starts off, and only once it is on is the place looked up.
-    - Date and Time: a switch, then its formats.
-  - Slice shows Columns and Rows (three across to start) and what it will export. None says the photo goes alone.
+    - Border: Border and Corners in steps, then the Fit tiles. Fit's paper grows to exactly its shape, the print centred and the tight side keeping its border; it adds paper, never crops.
+    - Details: what the frame prints. Camera, Exposure and Place as print tiles; Place's name field, under them while Place is on; then the date and the time, each Off or one of its formats. Place starts off, and only once it is on is the place looked up. A photo with no date reads "Not in this photo" in their place.
+  - Slice shows Columns (three to start; None leaves the photo whole) and what it will export.
 - A pinch or drag on the framed print changes the crop; the Reset crop pill then sits at the print's top edge. What the file carries is not a tool: removing it lives in the Export sheet, and what the original carries in its own sheet.
 
 ### Inputs / Fields
 - **Style:** `surface-2`, a hairline, 12px radius, body type; 36px as a line's control (Place, the custom ratio). The custom ratio fields set JetBrains Mono and centre their text around a mono colon. An empty or bad number edges only its own field in Signal Red (and marks it `aria-invalid`), with the error words under the line.
 - **Focus:** a 2px Ink ring, 2px out, on `:focus-visible` alone, so a keyboard sees it and a finger never does. A text field shows its caret instead; a link row's ring sits inside its group. In the crop view the photo takes focus: arrows move the box (Shift for bigger steps), plus and minus resize it. Cmd, Ctrl and Alt combinations stay the browser's.
-- **Toggle:** a 52 × 32 pill, `control` grey when off (on Light, edged inside in Faint Ink so it can be found on a white row) and the ink fill when on. Its knob slides in 0.2s. It takes taps out to its row's 56px height, or its tool line's 44px.
-- **Slider:** a 4px `control` track with a 20px white knob, in a line between its title and its value in mono. Used for Border and Corners. The knob is drawn inside a 44px hit box (iOS moves a range only from its knob), so it looks 20px and takes a 44px tap; the thumb itself is round with no shadow, or iOS outlines the whole 44px box. Corners dims to 40% and takes no taps while Border is 0%, since the corners round only with a border.
+- **Toggle:** a 52 × 32 pill, `control` grey when off (on Light, edged inside in Faint Ink so it can be found on a white row) and the ink fill when on. Its knob slides in 0.2s. It takes taps out to its row's 56px height. Only the sheets have toggles.
+- **No sliders.** A setting with a few good values is a segmented control of them; a drag to an exact percentage was more choice than a print needs.
 
 ### Navigation
 Porter's tab bar and top band.
@@ -398,7 +397,7 @@ Porter's tab bar and top band.
 - **The current tab:** opens into an inverse pill with its name beside the icon; the old one folds back as the new one opens (320ms). A pressed tab takes a light ink wash. A finger sliding across the bar switches as it goes.
 - **Export:** a 56px floating pill at the trailing edge, its share glyph and its name in Control type at 600, so it reads as the way out and not as another tab. It opens the Export sheet.
 - **Placement:** the tab bar never moves, whatever the tool.
-- **The picker** (in the Frame tool, under Frame): Border, Fit, Details, Date and Time spread across the column on a hairline, in Control type and Muted Ink. The chosen one is Ink at 600 over a 2px Ink rule that springs to it (420ms, ease-spring), and its control fades in below (220ms). Tabs: Left and Right move between them, and each name takes a 44px tap. A new photo opens it on Border.
+- **The picker** (in the Frame tool, under Frame): Border and Details, each half the column, on a hairline, in Control type and Muted Ink. The chosen one is Ink at 600 over a 2px Ink rule that springs to it (420ms, ease-spring), and its control fades in below (220ms). Tabs: Left and Right move between them, and each name takes a 44px tap. A new photo opens it on Border.
 - **The top band:** the title in Display type 4px inside the gutter (20px from the edge on a phone, 36px from 740px, 68px on a desk): the photo's name, or Frame with none open. It is centred on a 52px band with its readout under it. On the trailing edge, where Porter keeps Settings: Original (an info glyph; the original's metadata and file, in the sheet) and Close (back to the empty screen) once a photo is open, Settings with none. All are 36px `surface-2` icon buttons, 8px apart, each with a 44px hit area.
 - **Preview:** a tap on the framed print (Enter or Space from the keyboard) shows the output alone, filling the screen inside the safe areas, with one line under it in Muted Ink, 12px at 500: "Tap anywhere to close" ("Click" with a mouse), centred over the home indicator. It fades in once the print has landed. A tap anywhere or Esc leaves it; the line is a button, so a keyboard and VoiceOver have a way out. Going in, the print travels and grows to the middle (350ms, the iOS curve) while the editor fades around it (220ms, ease-out); coming out reverses it. A view transition, so it cuts where they don't exist, and with Motion off. A finger that moves less than 6px is a tap and moves nothing; past that it drags the photo, as before. The crop view takes no tap.
 
@@ -428,7 +427,7 @@ The product's output, drawn on canvas by `frame.js`.
 - **Caption:** below the photo. The camera name sits alone on top; the settings sit bottom left, with the place stacked over the date on the right. A hidden detail leaves no gap.
 - **Edges:** text edges line up with the photo's edges, inset 1.33%.
 - **Colours:** the print colours above, never interface tokens.
-- **Motion:** a choice that reshapes the preview eases into its new shape instead of cutting: in the crop view the box moves to a new ratio, a turn or Reset; in the framed view, a Fit shape grows or shrinks the paper while the print stays centred. It runs 320ms on the ease-out (`cubic-bezier(0.22, 1, 0.36, 1)`) and starts from what is on screen, so a second choice mid-way never jumps. A drag or a slider follows the finger with no ease. With Motion off or Reduce Motion it lands at once.
+- **Motion:** a choice that reshapes the preview eases into its new shape instead of cutting: in the crop view the box moves to a new ratio, a turn or Reset; in the framed view, a Border, Corners or Fit step, a print tile or a date or time choice reshapes the paper while the print stays centred. It runs 320ms on the ease-out (`cubic-bezier(0.22, 1, 0.36, 1)`) and starts from what is on screen, so a second choice mid-way never jumps. A drag follows the finger with no ease. With Motion off or Reduce Motion it lands at once.
 
 ### Crop overlay (signature)
 In the crop view, the whole photo shows with the crop box over it:
@@ -460,7 +459,7 @@ The box moves when dragged from inside and resizes from a dragged corner, and a 
 - **Do** set every readout in JetBrains Mono, with spaced middle dots between values: "JPEG · 6720 × 5598 · no metadata".
 - **Do** make what a finger presses a pill or circle that presses in to 0.97 (buttons, icon buttons, Export); shape tiles press in too; tabs take an ink wash instead.
 - **Do** spring selection markers (420ms, `cubic-bezier(0.32, 1.25, 0.5, 1)`), and run sheets on the iOS curve (`cubic-bezier(0.32, 0.72, 0, 1)`).
-- **Do** keep a row's place when its control doesn't apply (dim it to 40%), and show a row's extra control (the place field, the date and time formats) only while its switch is on.
+- **Do** keep a row's place when its control doesn't apply (dim it to 40%), and show a control that only serves another (the place field) only while that one is on.
 - **Do** show progress on the control that started the work, and confirm the result with the notice.
 - **Do** let Motion off and Reduce Motion land everything at once; only the spinner keeps turning, slowed to 2.4s.
 
