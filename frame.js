@@ -81,7 +81,7 @@
 
   // ---- Layout and drawing ---------------------------------------------------
 
-  // Every size is a % of the photo's width, so a frame looks the same at any resolution.
+  // Every size is a % of the photo's width (up to a 16:9 photo's, WIDEST), so a frame looks the same at any resolution.
   // Measured on the owner's reference frames; radius is a circular corner.
   const K = {
     name: 3.0, meta: 2.37, cap: 0.73, // type sizes; capitals are 0.73 of the size in JetBrains Mono
@@ -102,28 +102,52 @@
   };
   const MONO = '"JetBrains Mono", "SF Mono", ui-monospace, Menlo, monospace';
 
-  // d: { camera, location, settings, when }; empty strings are hidden and leave no gap.
-  // As the reference: the camera name alone on top; settings and the date share the bottom row, with the place
-  // stacked just above the date on the right.
+  // A photo wider than 16:9 (a panorama) sizes its frame and caption as a 16:9 photo of its height would, so the
+  // caption never grows as tall as the photo.
+  const WIDEST = 16 / 9;
+  // JetBrains Mono advances every character 0.6 of its size, so a line's width is known without a canvas.
+  const ADVANCE = 0.6;
+
+  // d: { camera, artist, settings, location, when }; empty strings are hidden and leave no gap.
+  // The reference: the camera name alone on top; the settings on the bottom row's left, the date on its right with the
+  // place stacked just above. Any other set of details keeps that grid, so no line is left stranded on one side:
+  // - under the camera name, the left column's small lines (the artist over the settings), each beside a line of the
+  //   right column (the place over the date) from the bottom row up, as far as the right column goes;
+  // - the camera name, the settings and the artist all on: the artist moves up beside the camera name;
+  // - no small line on the left: the place takes the left when the date is on too, or with nothing else on the left;
+  //   the camera name takes a lone right line beside it, as one row;
+  // - a right line too long to share its row (a long place) moves up a row, or to its own.
   // fit: [w, h], an Instagram shape. The paper grows to exactly that shape, the print centred on it.
   function layout(crop, border, d, radius = K.radius, fit = null) {
-    const u = crop.w / 100;
+    const u = Math.min(crop.w, crop.h * WIDEST) / 100;
     const b = Math.round(border * u);
+    // Text sits 1.33% inside the photo's edges; with no border, as far from the paper's edge as from the photo.
+    const inset = Math.max(b + Math.round(K.inset * u), Math.round(K.gap * u));
+    const room = crop.w + 2 * b - 2 * inset;
+    const fits = (row, t) => (row.left.length * (row.big ? K.name : K.meta) + t.length * K.meta) * ADVANCE * u + 2 * u <= room;
+    let cam = d.camera ? { left: d.camera, big: true } : null;
+    const small = [d.artist, d.settings].filter(Boolean).map((t) => ({ left: t }));
     const right = [d.location, d.when].filter(Boolean);
-    const lines = [];
+    if (cam && small.length > 1 && fits(cam, d.artist)) cam.right = small.shift().left;
+    if (!small.length && (right.length > 1 || (!cam && right.length))) small.push({ left: right.shift() });
+    // Bottom row first: each with the right column's lowest line still unplaced, if it fits beside.
+    const rows = [];
+    const pair = (row) => { if (right.length && fits(row, right[right.length - 1])) row.right = right.pop(); rows.push(row); };
+    while (small.length) pair(small.pop());
+    if (!rows.length && cam) { pair(cam); cam = null; }
+    while (right.length) rows.push({ right: right.pop() });
+    if (cam) rows.push(cam);
+    rows.reverse();
     let y = b + crop.h + K.gap * u;
-    if (d.camera) lines.push({ y: (y += K.cap * K.name * u), left: d.camera, big: true });
-    if (d.settings || right.length) {
-      y = d.camera ? y + K.line * u : y + K.cap * K.meta * u;
-      for (const t of right.slice(0, -1)) { lines.push({ y, right: t }); y += K.tight * u; }
-      lines.push({ y, left: d.settings, right: right[right.length - 1] });
-    }
-    lines.forEach((ln) => { ln.y = Math.round(ln.y); });
+    const lines = rows.map((row, i) => {
+      y += i ? (rows[i - 1].big ? K.line : K.tight) * u : K.cap * (row.big ? K.name : K.meta) * u;
+      return Object.assign(row, { y: Math.round(y) });
+    });
     const pw = crop.w + 2 * b, ph = lines.length ? Math.round(y + K.foot * u) : crop.h + 2 * b;
     // The smallest whole multiple of the shape that holds the print, so the ratio is exact and never taller than asked.
     const n = fit ? Math.max(Math.ceil(pw / fit[0]), Math.ceil(ph / fit[1])) : 0;
     const W = fit ? fit[0] * n : pw, H = fit ? fit[1] * n : ph;
-    return { W, H, ox: (W - pw) >> 1, oy: (H - ph) >> 1, pw, ph, b, u, inset: b + Math.round(K.inset * u), r: b ? radius * u : 0, crop, lines };
+    return { W, H, ox: (W - pw) >> 1, oy: (H - ph) >> 1, pw, ph, b, u, inset, r: b ? radius * u : 0, crop, lines };
   }
 
   function fit(ctx, text, maxW) {

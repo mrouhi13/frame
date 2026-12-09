@@ -185,6 +185,16 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 .line > :is(.seg, .tiles) { flex: 1; min-width: 0; }
 /* A field is the line's 36px control and takes the room left; Place's locate button sits after it. */
 .line__field { flex: 1; min-width: 0; }
+/* A typed line's Clear: a plain × in Muted Ink at the field's trailing end while it holds words, its tap 44px. */
+.clearable { position: relative; }
+.clearable:has(.field-clear) .gr-field__input { padding-right: 36px; }
+.field-clear {
+  appearance: none; position: absolute; top: 50%; right: var(--space-4); display: grid; place-items: center; width: 28px; height: 28px;
+  margin: -14px 0 0; padding: 0; border: 0; border-radius: var(--radius-full); background: none; color: var(--ink-muted); cursor: pointer;
+  transition: scale 150ms var(--ease-out), color 150ms var(--ease-out);
+}
+.field-clear::after { content: ""; position: absolute; inset: -8px; }
+@media (hover: hover) { .field-clear:hover { color: var(--ink); } }
 .line > .gr-icon-btn { position: relative; }
 .line > .gr-icon-btn::after { content: ""; position: absolute; inset: -4px; }
 .line > .gr-icon-btn .gr-spinner { color: var(--ink-muted); }
@@ -359,6 +369,7 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
     color 150ms var(--ease-out), opacity 150ms var(--ease-out);
 }
 .gr-btn:active:not(:disabled), .gr-icon-btn:active, .export-btn:active:not(:disabled) { scale: .97; background-image: linear-gradient(var(--press), var(--press)); }
+.field-clear:active { scale: .97; }
 /* A tile has no fill of its own to darken: it presses in. */
 .tile:active:not(:disabled) { scale: .97; }
 

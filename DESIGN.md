@@ -267,10 +267,10 @@ The frame Frame exports has its own fixed colours, set in `PAPERS` in `frame.js`
 - **Mono count** (500, 11px): the percentage that stands in for the Export button's name while it works.
 
 ### The print's type
-On the frame, every size is a percentage of the photo's width (`K` in `frame.js`), measured from the owner's reference frames:
+On the frame, every size is a percentage of the photo's width (`K` in `frame.js`; a panorama wider than 16:9 is sized as a 16:9 of its height), measured from the owner's reference frames:
 - **Camera name:** JetBrains Mono 500 at 3.0%, alone on the top line.
-- **Settings, place and date:** JetBrains Mono 400 at 2.37%.
-- **Spacing:** capitals are 0.73 of the type size. The text starts 1.33% in from the photo's edges and 4.3% below it, consecutive lines sit 5.8% apart, and stacked lines on the right 3.15%.
+- **Artist, settings, place and date:** JetBrains Mono 400 at 2.37%.
+- **Spacing:** capitals are 0.73 of the type size. The text starts 1.33% in from the photo's edges (with no border, 4.3% from the paper's) and 4.3% below it, consecutive lines sit 5.8% apart, and stacked lines on the right 3.15%.
 
 ### Named Rules
 **The 11px Floor Rule.** No interface text is smaller than 11px, Apple's smallest text style. The app locks page zoom, so nobody can enlarge what is too small. GR III sets subs at 10.5px, labels at 9.5px and mono at 10px; Frame raises them in `app.css` and leaves `vendor/` as it is.
@@ -384,7 +384,7 @@ The tools are bare lines on the canvas, with no cards, subtitles or section labe
 - **Frame:** one list, in the owner's order.
   - Style: None (the photo alone, as cropped), Frame or Slice.
   - For a frame, the paper: the Fit tiles, then Border, Colour (White, Black, Beige, Paper, each name after a 10px swatch of the paper edged in Faint Ink; dimmed while nothing surrounds the photo) and Corners. Fit's paper grows to exactly its shape, the print centred and the tight side keeping its border; it adds paper, never crops.
-  - Then what it prints: Camera (Off, Camera only, Camera & exposure); Place, its name in a field (empty prints nothing), filled from OpenStreetMap as a photo with GPS opens, with a locate button after it that names the place again (dimmed for a photo without GPS); then Date and Time, each its title and its formats. A photo with no date reads "No date in this photo" in their place.
+  - Then what it prints: Camera (Off, Camera only, Camera & exposure); Artist, a name or @handle in a field, kept from photo to photo; Place, its name in a field, filled from OpenStreetMap as a photo with GPS opens, with a locate button after it that names the place again (dimmed for a photo without GPS); then Date and Time, each its title and its formats. A photo with no date reads "No date in this photo" in their place.
   - Slice shows Columns (three to start) and what it will export.
 - A pinch or drag on the framed print changes the crop; the Reset crop pill then sits at the print's top edge. What the file carries is not a tool: removing it lives in the Export sheet, and what the original carries in its own sheet.
 
@@ -426,7 +426,7 @@ The primary pill opens the Export sheet, then shows the progress of the work the
 ### The print (signature)
 The product's output, drawn on canvas by `frame.js`.
 - **Layout:** an even paper border around the photo, set as a % of the photo's width from 0 to 10. The photo's corners are rounded as described in Shapes.
-- **Caption:** below the photo. The camera name sits alone on top; the settings sit bottom left, with the place stacked over the date on the right. A hidden detail leaves no gap.
+- **Caption:** below the photo, on the reference's grid. With every detail on, four corners: the camera name top left and the artist on its line at the right; the settings bottom left, the place stacked over the date bottom right. Any other set keeps the grid and strands no line on one side: the small lines on the left (artist over settings) pair with the right column's (place over date) from the bottom row up; without them the place moves left under the camera name, and a lone date or place joins the camera name's line. A hidden detail leaves no gap; a line too long to share its row takes its own. Artist and Place fields stop at 30 and 40 characters, Clear in each.
 - **Edges:** text edges line up with the photo's edges, inset 1.33%.
 - **Colours:** the print colours above, never interface tokens.
 - **Motion:** a choice that reshapes the preview eases into its new shape instead of cutting: in the crop view the box moves to a new ratio, a turn or Reset; in the framed view, a Border, Corners, Fit, Camera, Place, date or time choice reshapes the paper while the print stays centred. It runs 320ms on the ease-out (`cubic-bezier(0.22, 1, 0.36, 1)`) and starts from what is on screen, so a second choice mid-way never jumps. A drag follows the finger with no ease. With Motion off or Reduce Motion it lands at once.

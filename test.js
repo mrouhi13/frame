@@ -78,6 +78,30 @@ assert.deepEqual([none.ox, none.oy, none.pw], [0, 0, none.W]);
 // No place: settings and date share the row under the camera name
 assert.deepEqual(F.layout(crop, 6, { camera: 'GR', settings: '28mm', when: 'Dec 2' }).lines.map((l) => l.y), [925, 983]);
 
+// Every set of details keeps the reference's grid: [left, right] by row, top to bottom
+{
+  const D = { camera: 'GR', artist: '@me', settings: '28mm', location: 'Leipzig', when: 'Dec 2' };
+  const rows = (keys, d = D) => F.layout(crop, 6, Object.fromEntries(keys.map((k) => [k, d[k]]))).lines.map((l) => [l.left || '', l.right || '']);
+  // The artist beside the camera name, over the reference's rows
+  assert.deepEqual(rows(['camera', 'artist', 'settings', 'location', 'when']), [['GR', '@me'], ['', 'Leipzig'], ['28mm', 'Dec 2']]);
+  // Without the settings, the artist takes their place
+  assert.deepEqual(rows(['camera', 'artist', 'location', 'when']), [['GR', ''], ['', 'Leipzig'], ['@me', 'Dec 2']]);
+  // Without a camera, the two columns pair up
+  assert.deepEqual(rows(['artist', 'settings', 'location', 'when']), [['@me', 'Leipzig'], ['28mm', 'Dec 2']]);
+  // Nothing small on the left: the place moves left under the camera name; a lone right line shares the camera's row
+  assert.deepEqual(rows(['camera', 'location', 'when']), [['GR', ''], ['Leipzig', 'Dec 2']]);
+  assert.deepEqual(rows(['camera', 'when']), [['GR', 'Dec 2']]);
+  // Nothing on the left: no line sits alone on the right
+  assert.deepEqual(rows(['location', 'when']), [['Leipzig', 'Dec 2']]);
+  assert.deepEqual(rows(['when']), [['Dec 2', '']]);
+  // A place too long to share the settings' row gets its own, as the reference's
+  const long = Object.assign({}, D, { settings: '120mm   ƒ/22   1/8000s   ISO 102400', location: 'Avenida de los Insurgentes Sur, Ciudad' });
+  assert.deepEqual(rows(['camera', 'settings', 'location'], long), [['GR', ''], ['', long.location], [long.settings, '']]);
+}
+// A panorama is framed as a 16:9 photo of its height; with no border the text keeps the photo-to-text gap from the edge
+assert.equal(F.layout({ x: 0, y: 0, w: 3000, h: 1000 }, 6, {}).b, Math.round(6 * 1000 * 16 / 9 / 100));
+assert.deepEqual([F.layout(crop, 0, { camera: 'GR' }).inset, F.layout(crop, 3, { camera: 'GR' }).inset], [43, 43]);
+
 // Slices: equal parts in reading order, covering the crop exactly on whole pixels
 {
   const parts = F.sliceRects({ x: 10, y: 20, w: 1000, h: 400 }, 3, 2);

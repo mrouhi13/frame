@@ -25,7 +25,11 @@
     border: 6, radius: F.K.radius, dateFormat: 'mdy', clock: '12', custom: ['4', '3'],
     show: { camera: true, settings: true, date: true, time: true },
     clean: true, format: 'jpeg', quality: 'high', appTheme: 'auto', motion: true, hinted: false, fit: 'off', paper: 'white',
+    artist: '',
   };
+  // The longest place and artist name that can be typed, so either always fits its line on the print, even beside the
+  // date or the camera name.
+  const PLACE_MAX = 40, ARTIST_MAX = 30;
   // The date and time formats offered, in order: the date in full, its month, or its month and day; the hour alone, 24-hour or 12-hour.
   const FORMATS = ['mdy', 'my', 'md'], CLOCKS = ['h', '24', '12'];
   // Fit: the shapes a post takes. The paper grows to the shape; the photo is never cropped.
@@ -53,6 +57,7 @@
       if (!FORMATS.includes(s.dateFormat)) delete s.dateFormat;
       if (!FITS.includes(s.fit)) delete s.fit;
       if (!F.PAPERS[s.paper]) delete s.paper;
+      s.artist = String(s.artist || '').slice(0, ARTIST_MAX);
       delete s.frame; delete s.theme; // now chosen per photo, and the print is always light
       return Object.assign({}, DEFAULTS, s, { show: Object.assign({}, DEFAULTS.show, s.show) });
     } catch (e) { return DEFAULTS; }
@@ -193,7 +198,9 @@
   async function placeName([lat, lon]) {
     const r = await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&lat=' + lat + '&lon=' + lon);
     const a = (await r.json()).address || {};
-    return [a.road || a.pedestrian || a.neighbourhood || a.suburb, a.city || a.town || a.village || a.municipality].filter(Boolean).join(', ');
+    const road = a.road || a.pedestrian || a.neighbourhood || a.suburb, town = a.city || a.town || a.village || a.municipality;
+    // The street and the town, or the town alone (else the street) when both are longer than a place can be.
+    return [[road, town].filter(Boolean).join(', '), town, road].find((t) => t && t.length <= PLACE_MAX) || (town || road || '').slice(0, PLACE_MAX).trim();
   }
 
   // Places a selection marker on the active item of `box`, springing to a new choice (Porter's 420ms spring) and
@@ -469,6 +476,7 @@
     const L = photo && (look === 'frame'
       ? F.layout(rect, opts.border, {
         camera: opts.show.camera ? photo.camera : '',
+        artist: opts.artist.trim(),
         location: place.trim(),
         settings: opts.show.settings ? photo.settings : '',
         when,
@@ -747,6 +755,16 @@
         onChange: (v) => { easeNext(); if (opts.show[k] && v === opts[fk]) show(k, false); else { set(fk, v); show(k, true); } },
         options: ids.map((id) => ({ id, label: fmt(date, id) })),
       }));
+    // Words to print (the artist, the place): typed, at most `max` characters, and empty prints nothing. Clear sits in
+    // the field while it holds any; from the keyboard, focus goes back to the field.
+    const words = (name, label, value, onChange, max, placeholder, after) => h('div', { key: name, className: 'line' }, title(label),
+      h('div', { className: 'line__field clearable' },
+        h(G.Field, { label, name, placeholder, enterKeyHint: 'done', autoComplete: 'off', maxLength: max, value, onChange: (e) => onChange(e.target.value) }),
+        value && h('button', {
+          type: 'button', className: 'field-clear', 'aria-label': 'Clear ' + label.toLowerCase(),
+          onClick: (e) => { onChange(''); if (!e.detail) document.getElementById('gr-field-' + name).focus(); },
+        }, h(Ico, { name: 'close', size: 16 }))),
+      after);
     // The box's way round: a preset to its other orientation (4:5 to 5:4), a custom ratio's sides swapped (5:6 to 6:5);
     // the box re-centres and eases into its new shape. Original and 1:1 have no other way round.
     const turnable = isPreset || (crop.ratio === 'custom' && !customBad);
@@ -874,9 +892,10 @@
                 onChange: (v) => { easeNext(); setOpts((o) => Object.assign({}, o, { show: Object.assign({}, o.show, { camera: v !== 'off', settings: v === 'both' }) })); },
                 options: [{ id: 'off', label: 'Off' }, { id: 'camera', label: 'Camera only' }, { id: 'both', label: 'Camera & exposure' }],
               })),
-              // The place to print: OpenStreetMap's name for a photo with GPS, or what is typed. Empty prints nothing.
-              h('div', { className: 'line' }, title('Place'),
-                h(G.Field, { className: 'line__field', label: 'Place', name: 'place', placeholder: 'Type a place', enterKeyHint: 'done', value: place, onChange: (e) => setPlace(e.target.value), autoComplete: 'off' }),
+              // Who took it: kept from photo to photo, as it's the same person.
+              words('artist', 'Artist', opts.artist, (v) => set('artist', v), ARTIST_MAX, 'Your name or @handle'),
+              // The place to print: OpenStreetMap's name for a photo with GPS, or what is typed.
+              words('place', 'Place', place, setPlace, PLACE_MAX, 'Type a place',
                 h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': photo.gps ? 'Name the place from the photo’s location' : 'No location in this photo', title: photo.gps ? 'Name the place from the photo’s location' : 'No location in this photo', 'aria-busy': locating || undefined, disabled: locating || !photo.gps, onClick: () => { easeNext(); locate(true); } },
                   locating ? h(G.Spinner, { size: 18, label: 'Finding the place' }) : h(Ico, { name: 'locate', size: 20 }))),
               ...(date ? [stamp('date', 'dateFormat', 'Date', FORMATS, F.fmtDate), stamp('time', 'clock', 'Time', CLOCKS, F.fmtTime)]
