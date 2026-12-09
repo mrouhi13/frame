@@ -23,16 +23,16 @@
 
   const DEFAULTS = {
     border: 6, radius: F.K.radius, dateFormat: 'mdy', clock: '12', custom: ['4', '3'],
-    show: { camera: true, settings: true, location: false, date: true, time: true },
+    show: { camera: true, settings: true, location: true, date: true, time: true },
     clean: true, format: 'jpeg', quality: 'high', appTheme: 'auto', motion: true, hinted: false, fit: 'off',
   };
   // The date and time formats offered, in order: the date in full, its month, or its month and day; the hour alone, 24-hour or 12-hour.
   const FORMATS = ['mdy', 'my', 'md'], CLOCKS = ['h', '24', '12'];
-  // Fit: Instagram's shapes, square to tallest. The paper grows to the shape; the photo is never cropped.
-  const FITS = ['off', '1:1', '4:5', '3:4', '9:16'];
+  // Fit: the shapes a post takes. The paper grows to the shape; the photo is never cropped.
+  const FITS = ['off', '1:1', '2:3', '4:5', '9:16'];
   // JPEG quality for each choice in Settings. The lossless path only runs at High.
   const QUALITY = { high: 92, medium: 80, low: 60 };
-  // A new photo's slice grid, once Slice is picked: three across, a carousel's usual cut.
+  // A new photo's slice, once Slice is picked: three columns, a carousel's usual cut.
   const SLICE = { cols: 3, rows: 1 };
   const UPRIGHT = { q: 0, flip: false };
   // Border and Corners in four steps: none, half the measured, the measured (the default, Medium), half as much again.
@@ -230,28 +230,24 @@
         key: it.id, type: 'button', role: 'radio', 'aria-checked': it.id === value, className: 'tile' + (it.id === value ? ' is-active' : ''), onClick: () => onChange(it.id),
       }, it.glyph, h('span', null, it.label))));
   }
-  // The frame's settings, one shown at a time: their names across the column, the chosen one over a rule that springs
-  // to it. Tabs, so the arrow keys move between them.
-  const PICKS = [['border', 'Border'], ['details', 'Details']];
-  // What the frame can print besides the date: [key in opts.show, name, icon].
-  const PRINTS = [['camera', 'Camera', 'camera'], ['settings', 'Exposure', 'exposure'], ['location', 'Place', 'map-pin']];
-  function Picker({ value, onChange }) {
+  // A crop ratio as the photo would take it: the turned photo cut to r (its pixels), its long side 40px. The choice
+  // is made by looking at what each gives.
+  function Thumb({ photo, pic, r }) {
     const ref = useRef(null);
-    useMarker(ref, value, '[aria-selected="true"]');
-    const onKeyDown = (e) => {
-      const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-      if (!step) return;
-      e.preventDefault();
-      const i = (PICKS.findIndex(([id]) => id === value) + step + PICKS.length) % PICKS.length;
-      onChange(PICKS[i][0]);
-      ref.current.querySelectorAll('[role="tab"]')[i].focus();
-    };
-    return h('div', { ref, className: 'picker', role: 'tablist', 'aria-label': 'Frame settings', onKeyDown },
-      h('span', { className: 'marker picker-rule', 'aria-hidden': true }),
-      PICKS.map(([id, label]) => h('button', {
-        key: id, type: 'button', role: 'tab', id: 'pick-' + id, 'aria-selected': id === value, 'aria-controls': 'pick-panel', tabIndex: id === value ? 0 : -1, onClick: () => onChange(id),
-      }, label)));
+    const k = 40 / Math.max(r.w, r.h), w = Math.max(1, Math.round(r.w * k)), ht = Math.max(1, Math.round(r.h * k));
+    useLayoutEffect(() => {
+      const cv = ref.current, d = Math.min(devicePixelRatio || 1, 3), s = k * d;
+      cv.width = Math.round(w * d); cv.height = Math.round(ht * d);
+      const ctx = cv.getContext('2d');
+      ctx.imageSmoothingQuality = 'high';
+      ctx.setTransform(s, 0, 0, s, -r.x * s, -r.y * s); ctx.transform(...pic.m);
+      ctx.drawImage(photo.preview, 0, 0, photo.W, photo.H);
+    }, [photo, pic.m.join(), r.x, r.y, r.w, r.h]);
+    return h('span', { className: 'thumb-box' }, h('canvas', { ref, className: 'thumb', style: { width: w + 'px', height: ht + 'px' }, 'aria-hidden': true }));
   }
+  // The box's way round: upright or lying, drawn as the shape.
+  const Way = ({ tall }) => h('svg', { width: 20, height: 20, viewBox: '0 0 20 20', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, role: 'img', 'aria-label': tall ? 'Portrait' : 'Landscape' },
+    h('rect', tall ? { x: 5.75, y: 2.75, width: 8.5, height: 14.5, rx: 1.5 } : { x: 2.75, y: 5.75, width: 14.5, height: 8.5, rx: 1.5 }));
 
   // The crop view: the whole photo with the crop box over it, the rest dimmed, thirds and corners to grab.
   // ctx is scaled to the turned photo's pixels (pic, F.turn's); u is one screen pixel in them.
@@ -296,7 +292,7 @@
     const [place, setPlace] = useState('');
     const [crop, setCrop] = useState({ ratio: 'orig', portrait: false, zoom: 1, cx: 0, cy: 0 });
     const [pose, setPose] = useState(UPRIGHT); // the photo turned q quarter turns clockwise, then mirrored
-    const [look, setLook] = useState('frame'); // what Export makes: 'frame' or 'slice' (the photo alone, cut or not)
+    const [look, setLook] = useState('frame'); // the Style Export makes: 'none' (the photo alone), 'frame' or 'slice'
     const [slice, setSlice] = useState(SLICE);
     const [progress, setProgress] = useState(-1); // 0..1 while exporting
     const [ready, setReady] = useState(null); // exported files waiting for a tap to share
@@ -304,7 +300,6 @@
     const [dragging, setDragging] = useState(false);
     const [size, setSize] = useState(0);
     const [tab, setTab] = useState('crop'); // a photo opens in Crop
-    const [adjust, setAdjust] = useState('border'); // the frame's setting the Frame tool shows
     const [preview, setPreview] = useState(false); // the output alone, filling the screen
     const [, setSheetOpen] = useState(false); // a render once it shows, so its segment markers measure
     const [sheetFor, setSheetFor] = useState('settings'); // the one sheet holds Settings, Export or the Original
@@ -411,12 +406,12 @@
         if (shown.current !== file) return URL.revokeObjectURL(p.url);
         if (photo) { URL.revokeObjectURL(photo.url); photo.preview.width = 0; } // iOS frees a canvas's memory late
         setPhoto(p);
-        // A new photo starts fresh in Crop: the whole photo in the measured frame. The caption's choices stay, as a
-        // preference, but Place starts off again, so no photo's position leaves the device unasked.
+        // A new photo starts fresh in Crop: the whole photo in the measured frame, Place on. The caption's other choices
+        // stay, as preferences.
         setCrop({ ratio: 'orig', portrait: p.H > p.W, zoom: 1, cx: p.W / 2, cy: p.H / 2 });
         setPose(UPRIGHT);
-        setLook('frame'); setSlice(SLICE); setTab('crop'); setAdjust('border'); setPlace('');
-        setOpts((o) => Object.assign({}, o, { border: DEFAULTS.border, radius: DEFAULTS.radius, fit: DEFAULTS.fit, show: Object.assign({}, o.show, { location: false }) }));
+        setLook('frame'); setSlice(SLICE); setTab('crop'); setPlace('');
+        setOpts((o) => Object.assign({}, o, { border: DEFAULTS.border, radius: DEFAULTS.radius, fit: DEFAULTS.fit, show: Object.assign({}, o.show, { location: true }) }));
         looked.current = null; // even if this photo is never looked up (no GPS, Place off), the last one's answer can't land
       } catch (err) {
         // The browser's own words, so a failure on a phone can be told apart from a file Frame doesn't open.
@@ -467,10 +462,10 @@
         when,
       }, opts.radius, opts.fit === 'off' ? null : opts.fit.split(':').map(Number))
       : F.layout(rect, 0, {}));
-    // Slicing cuts the photo alone, so it works with the frame off.
+    // Slice cuts the photo alone into columns.
     const parts = photo && look === 'slice' ? F.sliceRects(rect, slice.cols, slice.rows) : null;
     const sliced = !!parts && parts.length > 1;
-    // Nothing around the photo (no border, details or Fit, or Slice uncut): the output is the photo alone.
+    // Nothing around the photo (Style None, or a frame with no border, details or Fit): the output is the photo alone.
     const bare = !!L && !sliced && L.W === rect.w && L.H === rect.h;
     // The photo alone, whole, from an upright JPEG neither rotated nor flipped: the original file (minus its metadata),
     // not a re-drawn copy.
@@ -729,18 +724,22 @@
     // A setting in steps, after its title; the print eases into its new shape. `off` dims it and takes no taps.
     const stepLine = (k, t, options, off) => h('div', { key: k, className: 'line' }, title(t),
       h(Seg, { label: t, off, value: String(opts[k]), onChange: (v) => { easeNext(); set(k, +v); }, options }));
-    const shows = (k) => !!(opts.show[k] && has[k]);
     // The date or the time: Off, or a format written the way the frame will print it.
     const stamp = (k, fk, label, ids, fmt) => h('div', { key: k, className: 'line stamp' }, h(Seg, {
       label, value: opts.show[k] ? opts[fk] : 'off',
       onChange: (v) => { easeNext(); if (v !== 'off') set(fk, v); show(k, v !== 'off'); },
       options: [{ id: 'off', label: 'Off' }].concat(ids.map((id) => ({ id, label: fmt(date, id) }))),
     }));
-    // Turn: a preset to its other orientation (4:5 to 5:4), a custom ratio's sides swapped (5:6 to 6:5); the box
-    // re-centres and eases into its new shape. Original and 1:1 have no other way round.
-    const turn = crop.ratio === 'custom' ? () => { setCropTo(centre()); set('custom', [opts.custom[1], opts.custom[0]]); }
-      : () => setCropTo(Object.assign({ portrait: !crop.portrait }, centre()));
-    const way = isPreset ? (crop.portrait ? 'tall' : 'wide') : crop.ratio === 'custom' && !customBad ? (ch > cw ? 'tall' : 'wide') : '';
+    // The box's way round: a preset to its other orientation (4:5 to 5:4), a custom ratio's sides swapped (5:6 to 6:5);
+    // the box re-centres and eases into its new shape. Original and 1:1 have no other way round.
+    const turnable = isPreset || (crop.ratio === 'custom' && !customBad);
+    const way = crop.ratio === 'custom' && !customBad ? (ch > cw ? 'tall' : 'wide') : crop.ratio === 'orig' && pic ? (pic.H > pic.W ? 'tall' : 'wide') : crop.portrait ? 'tall' : 'wide';
+    const turn = (v) => {
+      if (v === way || !turnable) return;
+      if (crop.ratio === 'custom') { setCropTo(centre()); set('custom', [opts.custom[1], opts.custom[0]]); } else setCropTo(Object.assign({ portrait: v === 'tall' }, centre()));
+    };
+    // What the photo would give at a ratio: the box itself for the chosen one, else the whole width or height, centred.
+    const thumb = (id, value) => h(Thumb, { photo, pic, r: id === crop.ratio ? rect : F.cropRect(pic.W, pic.H, value, 1, pic.W / 2, pic.H / 2) });
     // Rotate: a quarter turn to the left, as Photos' does, the box turning with the photo so it holds what it held. Flip:
     // mirrored left to right. Whole pixels move, none is resampled.
     const rotate = () => {
@@ -808,71 +807,65 @@
 
       photo && h('div', { className: 'panel' },
         tool('crop',
-          // The ratios as shapes, Original drawn as the photo's own and the presets turned the way Turn last left them;
-          // then Turn, its icon both ways round with the box's own filled.
-          h('div', { className: 'line ratio-line' },
-            h(Tiles, {
-              label: 'Crop ratio', value: crop.ratio, onChange: (id) => setCropTo(Object.assign({ ratio: id }, centre())),
-              items: [{ id: 'orig', label: 'Original', glyph: h(Glyph, { ratio: pic.W / pic.H }) }]
-                .concat(presets.map((r) => ({ id: r.id, label: r.label, glyph: h(Glyph, { ratio: r.value }) })),
-                  [{ id: 'custom', label: 'Custom', glyph: h(Glyph, { ratio: customBad ? 4 / 3 : cw / ch, dashed: true }) }]),
-            }),
-            h('button', {
-              type: 'button', className: 'gr-icon-btn', disabled: !isPreset && crop.ratio !== 'custom', onClick: turn,
-              'aria-label': crop.ratio === 'custom' ? 'Swap width and height' : !isPreset ? 'Turn' : crop.portrait ? 'Turn to landscape' : 'Turn to portrait',
-            }, h('svg', { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.75, 'aria-hidden': true },
-              h('rect', { x: 2, y: 6, width: 7, height: 12, rx: 1.5, fill: way === 'tall' ? 'currentColor' : 'none' }),
-              h('rect', { x: 11, y: 8.5, width: 11, height: 7, rx: 1.5, fill: way === 'wide' ? 'currentColor' : 'none' })))),
-          // The photo itself, under the shapes and drawn as they are, but doing, not choosing: no marker.
-          h('div', { className: 'acts' },
-            h('button', { type: 'button', className: 'tile', onClick: rotate }, h(Ico, { name: 'rotate', size: 24 }), h('span', null, 'Rotate')),
-            h('button', { type: 'button', className: 'tile', onClick: flip }, h(Ico, { name: 'flip', size: 24 }), h('span', null, 'Flip')),
-            // With Custom, its two sides, under the shapes it follows.
-            crop.ratio === 'custom' && h('div', { className: 'ratio' },
+          // What acts on the photo (Rotate, Flip) at the start; the box's way round at the end; with Custom, its two
+          // sides between them.
+          h('div', { className: 'line crop-bar' },
+            h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': 'Rotate left', title: 'Rotate left', onClick: rotate }, h(Ico, { name: 'rotate', size: 20 })),
+            h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': 'Flip', title: 'Flip', onClick: flip }, h(Ico, { name: 'flip', size: 20 })),
+            crop.ratio === 'custom' ? h('div', { className: 'ratio' },
               h(G.Field, { label: 'Ratio width', name: 'ratio-w', inputMode: 'decimal', enterKeyHint: 'done', placeholder: '4', value: opts.custom[0], className: bad[0] ? 'is-bad' : undefined, 'aria-invalid': bad[0] || undefined, 'aria-describedby': bad[0] ? 'ratio-error' : undefined, onChange: (e) => set('custom', [e.target.value, opts.custom[1]]) }),
               h('span', { className: 'ratio__colon', 'aria-hidden': true }, ':'),
-              h(G.Field, { label: 'Ratio height', name: 'ratio-h', inputMode: 'decimal', enterKeyHint: 'done', placeholder: '3', value: opts.custom[1], className: bad[1] ? 'is-bad' : undefined, 'aria-invalid': bad[1] || undefined, 'aria-describedby': bad[1] ? 'ratio-error' : undefined, onChange: (e) => set('custom', [opts.custom[0], e.target.value]) }))),
+              h(G.Field, { label: 'Ratio height', name: 'ratio-h', inputMode: 'decimal', enterKeyHint: 'done', placeholder: '3', value: opts.custom[1], className: bad[1] ? 'is-bad' : undefined, 'aria-invalid': bad[1] || undefined, 'aria-describedby': bad[1] ? 'ratio-error' : undefined, onChange: (e) => set('custom', [opts.custom[0], e.target.value]) }))
+              // Otherwise what the box holds, in the photo's own pixels.
+              : h('span', { className: 'crop-bar__size mono', 'aria-label': 'Crop size ' + rect.w + ' by ' + rect.h + ' pixels' }, rect.w + ' × ' + rect.h),
+            h(Seg, { label: 'Orientation', off: !turnable, value: way, onChange: turn, options: [{ id: 'tall', label: h(Way, { tall: true }) }, { id: 'wide', label: h(Way, {}) }] })),
+          // The ratios as the photo itself, cut each way; Custom's needs two good numbers.
+          h(Tiles, {
+            label: 'Crop ratio', value: crop.ratio, onChange: (id) => setCropTo(Object.assign({ ratio: id }, centre())),
+            items: [{ id: 'orig', label: 'Original', glyph: thumb('orig', 0) }]
+              .concat(presets.map((r) => ({ id: r.id, label: r.label, glyph: thumb(r.id, r.value) })),
+                [{ id: 'custom', label: 'Custom', glyph: customBad ? h('span', { className: 'thumb-box' }, h(Glyph, { ratio: 4 / 3, dashed: true })) : thumb('custom', cw / ch) }]),
+          }),
           customBad && h('p', { id: 'ratio-error', className: 'gr-fineprint error', role: 'alert' }, 'Use two numbers above 0, like 7 and 5.')),
 
-        // What Export makes: the print in its frame, or the photo alone, cut into columns or not (Slice's None). The
-        // print is always the light one. The frame's settings show one at a time.
+        // What Export makes, then, for a frame, its settings in one list: the paper (Border, Corners, Fit), then what it
+        // prints (Camera, Place, the date and the time). The print is always the light one.
         tool('frame',
-          h(Seg, {
-            label: 'Output', value: look, onChange: setLook,
-            options: [{ id: 'frame', label: 'Frame' }, { id: 'slice', label: 'Slice' }],
-          }),
+          h('div', { key: 'style', className: 'line' }, title('Style'), h(Seg, {
+            label: 'Style', value: look, onChange: setLook,
+            options: [{ id: 'none', label: 'None' }, { id: 'frame', label: 'Frame' }, { id: 'slice', label: 'Slice' }],
+          })),
           ...(look === 'frame' ? [
-            h(Picker, { key: 'picker', value: adjust, onChange: setAdjust }),
-            h('div', { key: adjust, id: 'pick-panel', className: 'face', role: 'tabpanel', 'aria-labelledby': 'pick-' + adjust }, ...({
-              // The paper: its width, its corners and its shape.
-              border: () => [
-                stepLine('border', 'Border', steps(DEFAULTS.border, ['None', 'Thin', 'Medium', 'Wide'])),
-                // Without a border the photo's corners stay square (layout() in frame.js), so Corners doesn't apply.
-                stepLine('radius', 'Corners', steps(DEFAULTS.radius, ['Square', 'Small', 'Medium', 'Large']), !opts.border),
-                // Instagram's shapes, each drawn as paper around the photo: Fit adds paper, never crops.
-                h('div', { key: 'fit', className: 'line' }, title('Fit'), h(Tiles, {
-                  label: 'Fit to a shape', value: opts.fit, onChange: (id) => { easeNext(); set('fit', id); },
-                  items: FITS.map((id) => ({ id, label: id === 'off' ? 'Off' : id, glyph: h(Glyph, { ratio: id === 'off' ? rect.w / rect.h : id.split(':').reduce((a, b) => a / b), inner: rect.w / rect.h }) })),
-                })),
-              ],
-              // What the frame prints: Camera, Exposure and Place as tiles that turn on and off (one the photo lacks
-              // can't), Place's name while it is on (OpenStreetMap's to start), then the date and the time.
-              details: () => [
-                h('div', { key: 'prints', className: 'tiles prints', role: 'group', 'aria-label': 'Printed on the frame' },
-                  PRINTS.map(([k, label, icon]) => h('button', {
-                    key: k, type: 'button', className: 'tile', 'aria-pressed': shows(k), disabled: !has[k], 'aria-label': has[k] ? label : label + ', not in this photo',
-                    onClick: () => { easeNext(); show(k, !shows(k)); },
-                  }, h(Ico, { name: icon, size: 24 }), h('span', null, label)))),
-                shows('location') && h('div', { key: 'place', className: 'line' }, h(G.Field, { className: 'line__field', label: 'Place', name: 'place', placeholder: 'Add a place', enterKeyHint: 'done', value: place, onChange: (e) => setPlace(e.target.value), autoComplete: 'off' })),
-                ...(date ? [stamp('date', 'dateFormat', 'Date', FORMATS, F.fmtDate), stamp('time', 'clock', 'Time', CLOCKS, F.fmtTime)]
-                  : [h('div', { key: 'nodate', className: 'line' }, title('Date'), h('span', { className: 'line__value' }, 'Not in this photo'))]),
-              ],
-            })[adjust]()),
+            h('div', { key: 'paper', className: 'group' },
+              stepLine('border', 'Border', steps(DEFAULTS.border, ['None', 'Thin', 'Medium', 'Wide'])),
+              // Without a border the photo's corners stay square (layout() in frame.js), so Corners doesn't apply.
+              stepLine('radius', 'Corners', steps(DEFAULTS.radius, ['Square', 'Small', 'Medium', 'Large']), !opts.border),
+              // Each shape drawn as paper around the photo: Fit adds paper, never crops.
+              h('div', { key: 'fit', className: 'line' }, title('Fit'), h(Tiles, {
+                label: 'Fit to a shape', value: opts.fit, onChange: (id) => { easeNext(); set('fit', id); },
+                items: FITS.map((id) => ({ id, label: id === 'off' ? 'Off' : id, glyph: h(Glyph, { ratio: id === 'off' ? rect.w / rect.h : id.split(':').reduce((a, b) => a / b), inner: rect.w / rect.h }) })),
+              }))),
+            h('div', { key: 'print', className: 'group' },
+              // The camera's name, then its exposure under it; a photo with neither can't print them.
+              h('div', { className: 'line fitted' }, title('Camera'), h(Seg, {
+                label: 'Camera', off: !has.camera && !has.settings, value: opts.show.settings ? 'both' : opts.show.camera ? 'camera' : 'off',
+                onChange: (v) => { easeNext(); setOpts((o) => Object.assign({}, o, { show: Object.assign({}, o.show, { camera: v !== 'off', settings: v === 'both' }) })); },
+                options: [{ id: 'off', label: 'Off' }, { id: 'camera', label: 'Camera only' }, { id: 'both', label: 'Camera & Exposure' }],
+              })),
+              // Its name to print (OpenStreetMap's to start, for a photo with GPS), then its switch.
+              h('div', { className: 'line' }, title('Place'),
+                h(G.Field, { className: 'line__field', label: 'Place', name: 'place', placeholder: 'Add a place', enterKeyHint: 'done', value: place, disabled: !opts.show.location, onChange: (e) => setPlace(e.target.value), autoComplete: 'off' }),
+                toggle('Place', !!opts.show.location, (v) => { easeNext(); show('location', v); })),
+              ...(date ? [stamp('date', 'dateFormat', 'Date', FORMATS, F.fmtDate), stamp('time', 'clock', 'Time', CLOCKS, F.fmtTime)]
+                : [h('div', { key: 'nodate', className: 'line' }, title('Date'), h('span', { className: 'line__value' }, 'Not in this photo'))])),
+          ] : look === 'slice' ? [
+            // Columns side by side, a carousel's cut.
+            h('div', { key: 'cut', className: 'group' },
+              h('div', { className: 'line' }, title('Columns'),
+                h(Seg, { label: 'Columns', value: String(slice.cols), onChange: (v) => setSlice({ cols: +v, rows: 1 }), options: ['2', '3', '4', '5'].map((n) => ({ id: n, label: n })) })),
+              h('p', { className: 'gr-fineprint' }, 'Exports ' + slice.cols + ' files, left to right, and shares them at once.')),
           ] : [
-            // Columns only, side by side (a carousel); None leaves the photo whole.
-            h('div', { key: 'cols', className: 'line' }, title('Columns'),
-              h(Seg, { label: 'Columns', value: String(slice.cols), onChange: (v) => setSlice({ cols: +v, rows: 1 }), options: ['1', '2', '3', '4', '5'].map((n) => ({ id: n, label: n === '1' ? 'None' : n })) })),
-            h('p', { key: 'foot', className: 'gr-fineprint' }, sliced ? 'Exports ' + parts.length + ' files, left to right, and shares them at once.' : 'The photo alone, whole.'),
+            h('p', { key: 'foot', className: 'gr-fineprint' }, 'The photo alone, as cropped: nothing added around it.'),
           ]))),
 
       // The tab bar, as Porter's: the tools in a floating pill, the current one an inverse pill with its name; then

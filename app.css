@@ -21,8 +21,8 @@
   --gutter: 16px;
   /* Porter's and Pharos's floating side panels: one gap above and below, clear of the status bar and home indicator. */
   --float-y: calc(16px + max(var(--sa-t), var(--sa-b)));
-  /* The phone's tool panel holds still as tabs change, so the photo above never jumps: as tall as the tallest face
-     (Border, with Fit's shapes: 247px), or 30% of a shorter screen, where that face scrolls a little. */
+  /* The Frame panel's one height, whatever its Style, so its controls never move under the finger: 30% of the screen,
+     181px to 247px. Its list scrolls. */
   --tool-h: clamp(181px, 30dvh, 247px);
 }
 /* The edge a white knob needs to be found on a white surface (3:1, WCAG 1.4.11): Faint Ink on Light. On Dark the white
@@ -70,10 +70,11 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 .gr-icon-btn { position: relative; }
 .gr-icon-btn::after { content: ""; position: absolute; inset: -5px; }
 /* The other controls under 44px get the same: a small button (34px) reaches 44px; a switch reaches its 56px row
-   (::before, as its knob is ::after). */
+   (::before, as its knob is ::after), or its 44px line in a tool. */
 .gr-btn--sm { position: relative; }
 .gr-btn--sm::after { content: ""; position: absolute; inset: -6px -1px; }
 .gr-toggle::before { content: ""; position: absolute; inset: -12px -8px; }
+.line .gr-toggle::before { inset: -6px -8px; }
 /* An off switch is a light pill holding a white knob: on Light it takes the knob's edge, so it can be found on a white row. */
 .gr-toggle[aria-checked="false"] { box-shadow: inset 0 0 0 1px var(--knob-edge); }
 
@@ -152,12 +153,16 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 .tool::-webkit-scrollbar { display: none; }
 /* Crop's two lines need less, so the panel hugs them and the photo being cropped takes the room. Its height changes
    only between tabs, where the drawing changes anyway. */
-.tool--crop { height: auto; }
+.tool--crop { height: auto; gap: var(--space-8); }
+/* The Frame tool is one list: 12px between its lines' controls, 24px between its groups (Style; the paper; what it
+   prints). */
+.tool--frame { gap: var(--space-4); }
+.group { display: flex; flex-direction: column; gap: var(--space-4); margin-top: var(--space-12); }
 .tool:not(.is-current) { display: none; }
 .tool.is-current { animation: tool-in var(--dur-base) var(--ease-out); }
 .tool > * { flex: none; }
 /* A footnote under its control, 8px under it, in line with the titles. */
-.tool .gr-fineprint { margin-top: calc(-1 * var(--space-4)); padding: 0; }
+.tool .gr-fineprint { padding: 0; }
 /* No lone word on a fine print's last line. */
 .gr-fineprint { text-wrap: pretty; }
 .error { color: var(--danger); animation: fade-in var(--dur-base) var(--ease-out); }
@@ -171,28 +176,28 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 .gr-row .gr-seg { height: var(--size-control); }
 /* What the camera or the file reports is set in mono, as the readout and the print are. */
 .mono, .found .gr-row__sub { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0; }
-/* A tool's line: 44px, its title (at least 4.5em, so the controls of every face start in line), then its control; a
-   switch at the end. No dividers: the lines sit on the canvas. */
+/* A tool's line: 44px, its title (at least 4.5em, so every control starts in line), then its control; a switch at
+   the end. No dividers: the lines sit on the canvas. */
 .line { display: flex; align-items: center; gap: var(--space-14); min-height: 44px; }
 .line__title { flex: none; min-width: 4.5em; font: 400 13px/18px var(--font-sans); letter-spacing: .01em; }
 /* What a detail will print, or why it can't: muted, cut short rather than wrapped. */
 .line__value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 12px/16px var(--font-sans); letter-spacing: .01em; color: var(--ink-muted); }
 .line .gr-seg { height: var(--size-control); }
 .line > .seg { flex: 1; min-width: 0; }
-/* A field is the line's 36px control and takes the room left. */
-.line__field { flex: 1; min-width: 0; }
-:is(.gr-row, .line, .acts) .gr-field { min-height: var(--size-control); padding: 0; }
-:is(.gr-row, .line, .acts) .gr-field__input { min-height: 34px; padding: 8px var(--space-12); }
+.line > .gr-toggle:last-child { margin-left: auto; }
+/* A field is the line's 36px control and takes the room left. Off with its switch, it dims and takes no taps. */
+.line__field { flex: 1; min-width: 0; transition: opacity 150ms var(--ease-out); }
+.line__field:has(:disabled) { opacity: .4; }
+:is(.gr-row, .line) .gr-field { min-height: var(--size-control); padding: 0; }
+:is(.gr-row, .line) .gr-field__input { min-height: 34px; padding: 8px var(--space-12); }
 .ratio { flex: 1; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--space-8); }
 .ratio__colon { font: 400 13px/1 var(--font-mono); color: var(--ink-muted); }
 .ratio .gr-field__input { font-family: var(--font-mono); text-align: center; }
 .is-bad .gr-field { border-color: var(--danger); }
 .found .gr-row__sub { overflow-wrap: anywhere; }
 
-/* Crop's shapes to choose from: equal columns, each a glyph drawn in its own proportions over its name, in
-   Muted Ink; the chosen one in Ink on a control-grey marker that springs to it, as a segment's does. No track: six
-   shapes and Turn share a 343px line. */
-.ratio-line { gap: var(--space-8); }
+/* Shapes to choose from (a crop ratio, a Fit): equal columns, each its picture over its name, in Muted Ink; the
+   chosen one in Ink on a control-grey marker that springs to it, as a segment's does. No track. */
 .tiles { position: relative; isolation: isolate; flex: 1; min-width: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .tile {
   appearance: none; position: relative; z-index: 2; display: grid; justify-items: center; gap: var(--space-4); min-width: 0; margin: 0;
@@ -201,44 +206,31 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 }
 .tile svg { display: block; }
 .tile.is-active { color: var(--ink); font-weight: 600; }
+/* A crop ratio's picture: the photo cut that way, its long side 40px, edged in a hairline so a dark photo holds its
+   shape on the dark canvas. */
+.thumb-box { display: grid; place-items: center; width: 40px; height: 40px; }
+.thumb { display: block; border-radius: 2px; outline: 1px solid var(--line); }
 .tile-thumb { position: absolute; top: 0; left: 0; z-index: 1; pointer-events: none; border-radius: var(--radius-md); background: var(--control);
   transition: transform 420ms var(--ease-spring), width 420ms var(--ease-spring); }
-/* Rotate and Flip: tiles in Ink on the shapes' columns, under the first two, doing rather than choosing (no marker).
-   The icon sits in the glyph's 28px box, so the names line up with the shapes'. */
-.acts { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin-right: calc(var(--size-control) + var(--space-8)); }
-.acts .tile { color: var(--ink); }
-:is(.acts, .prints) .gr-icon { margin: 2px; }
-/* With Custom, its two sides under the shapes it follows (4:5 to Custom). */
-.acts > .ratio { grid-column: 3 / -1; align-self: center; }
-/* What the frame prints: tiles that turn on and off, each on one Ink on its own control-grey fill (no marker to spring:
-   several can be on), 4px apart as segments are. One the photo lacks sits at 40%. */
-.prints { gap: var(--space-4); }
-.prints .tile[aria-pressed="true"] { background: var(--control); color: var(--ink); font-weight: 600; }
-.prints .tile:disabled { opacity: .4; cursor: default; }
 
-/* The Frame tool's settings, one at a time: Border and Details, each half the column on a hairline, the chosen one in
-   Ink over a 2px Ink rule that springs to it. Each name takes a 44px tap. */
-.picker { position: relative; display: flex; height: 32px; border-bottom: 1px solid var(--line); }
-.picker > button {
-  appearance: none; position: relative; z-index: 1; flex: 1; margin: 0; padding: 0; border: 0; background: none; color: var(--ink-muted);
-  font: 500 12px/16px var(--font-sans); letter-spacing: .01em; cursor: pointer; transition: color 150ms var(--ease-out);
-}
-.picker > button::after { content: ""; position: absolute; inset: -6px 0; border-radius: var(--radius-sm); }
-/* The keyboard's ring goes round that tap, not tight round the word. */
-:root .picker > button:focus-visible { outline: none; }
-.picker > button:focus-visible::after { outline: 2px solid var(--ink); }
-.picker > [aria-selected="true"] { color: var(--ink); font-weight: 600; }
-/* On the hairline, not over it. */
-.picker-rule { position: absolute; top: 1px; left: 0; pointer-events: none; box-sizing: border-box; border-bottom: 2px solid var(--ink);
-  transition: transform 420ms var(--ease-spring), width 420ms var(--ease-spring); }
-/* The chosen setting's control comes in under the picker. */
-.face { display: flex; flex-direction: column; animation: fade-in var(--dur-base) var(--ease-out); }
+
+/* Crop's bar: Rotate and Flip at the start, the box's way round (Portrait, Landscape) at the end, and between them
+   the box's size in pixels, or Custom's two sides. */
+.crop-bar { gap: var(--space-8); }
+.crop-bar__size, .crop-bar > .ratio { flex: 1; min-width: 0; }
+.crop-bar__size { color: var(--ink-muted); text-align: center; font-variant-numeric: tabular-nums; }
+.crop-bar > .seg { flex: none; width: 96px; }
+.crop-bar .gr-seg__opt svg { display: block; margin: auto; }
+.crop-bar > .gr-icon-btn { position: relative; }
+.crop-bar > .gr-icon-btn::after { content: ""; position: absolute; inset: -4px; }
 
 /* Date and Time: Off takes only its word, so a date's three formats have the room to sit on one line each at 375px
    (September 30 is 84px); they also keep 4px from the edges rather than 12px. */
 .stamp .gr-seg { grid-template-columns: auto; }
-.stamp .gr-seg__opt { padding: 0 var(--space-4); white-space: nowrap; overflow: hidden; }
-.stamp .gr-seg__opt:first-child { padding: 0 var(--space-12); }
+/* Camera's three take what their words need (Camera & Exposure is 116px), so they share a 270px control at 375px. */
+.fitted .gr-seg { grid-auto-columns: auto; }
+:is(.stamp, .fitted) .gr-seg__opt { padding: 0 var(--space-4); white-space: nowrap; overflow: hidden; }
+:is(.stamp, .fitted) .gr-seg__opt:first-child { padding: 0 var(--space-12); }
 
 /* The tab bar, as Porter's: a floating 56px pill that hugs the tools, each its icon alone, the current one opened into
    an inverse pill with its name; then Export, a circle as tall as the bar, at the trailing edge. It never moves. */
