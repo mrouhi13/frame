@@ -58,10 +58,9 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 }
 
 /* The top band, as Porter's top-level page: the display title 4px inside the gutter (20px from the edge on a phone, 36px wide), centred on the 52px band,
-   and the icon buttons on the trailing edge (Porter's Settings button, with Open another beside it). With a photo it is
-   a pushed page's: Close leads, on the gutter as Porter's Back, and the photo's name follows it. */
+   and the icon buttons on the trailing edge: the photo's Original and Close where Porter's Settings button sits, or
+   Settings itself with no photo open. */
 .top { grid-area: top; display: flex; align-items: center; gap: var(--space-12); height: 52px; padding: 0 var(--gutter) 0 calc(var(--gutter) + var(--space-4)); }
-.top > .gr-icon-btn { flex: none; margin-left: calc(-1 * var(--space-4)); }
 .top h1 { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 28px/34px var(--font-sans); letter-spacing: -.02em; }
 .top__actions { display: flex; gap: var(--space-8); }
 /* The meta line under the title: the export's readout in mono. */
@@ -229,11 +228,6 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 /* Floating chrome: opaque surface-float edged with the firmer control line; no blur and no shadow. */
 .float { background-color: var(--surface-float); border: 1px solid var(--control); }
 .tabbar { display: flex; gap: var(--space-4); flex: none; min-width: 0; height: var(--size-row); box-sizing: border-box; padding: 7px; border-radius: var(--radius-full); touch-action: none; }
-/* Under 375px (Display Zoom, a small Android) no tab name fits beside Export's: the current tab keeps its pill, as an icon. */
-@media (max-width: 374px) {
-  .tabbar > [data-on] { padding: 0 12px; }
-  [data-on] > .tab-name { display: none; }
-}
 /* Each tab is 40px tall, 46px wide as an icon; its tap reaches the bar's 56px. */
 .tabbar > button {
   appearance: none; position: relative; display: flex; flex: none; align-items: center; margin: 0; padding: 0 12px;
@@ -417,7 +411,12 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
   .gr-row--stack .gr-chips { flex-wrap: wrap; overflow: visible; }
   .dock { max-width: none; padding-left: 0; }
 }
-/* Preview: the output alone, as large as the screen allows inside the safe areas. A tap anywhere, Close or Esc leaves it. */
+/* Preview: the output alone, as large as the screen allows inside the safe areas. A tap anywhere, Close or Esc leaves it.
+   Going in and out, the print is its own layer of the view transition (showPreview in app.js): it travels and grows to
+   the middle on the sheet's iOS curve while the editor around it fades. */
+.stage canvas { view-transition-name: print; }
+::view-transition-group(print) { animation-duration: var(--dur-push); animation-timing-function: var(--ease-ios); }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--dur-base); animation-timing-function: var(--ease-out); }
 .app.is-preview { grid-template: "stage" minmax(0, 1fr) / minmax(0, 1fr); max-width: none; padding-bottom: var(--sa-b); }
 .is-preview > :is(.top, .meta, .panel, .dock) { display: none; }
 .is-preview .stage { margin: var(--space-16); cursor: zoom-out; }

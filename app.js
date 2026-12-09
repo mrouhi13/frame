@@ -22,7 +22,7 @@
   const DETENTS = '(max-width: 559px), (max-width: 739px) and (orientation: portrait)';
 
   const DEFAULTS = {
-    frame: true, theme: 'light', border: 6, radius: F.K.radius, dateFormat: 'mdy', clock: '12', custom: ['4', '3'],
+    border: 6, radius: F.K.radius, dateFormat: 'mdy', clock: '12', custom: ['4', '3'],
     show: { camera: true, settings: true, location: false, date: true, time: true },
     clean: true, format: 'jpeg', quality: 'high', appTheme: 'auto', motion: true, hinted: false, fit: 'off',
   };
@@ -32,7 +32,11 @@
   const FITS = ['off', '1:1', '4:5', '3:4', '9:16'];
   // JPEG quality for each choice in Settings. The lossless path only runs at High.
   const QUALITY = { high: 92, medium: 80, low: 60 };
+  // A new photo's slice grid, once Slice is picked: three across, a carousel's usual cut.
+  const SLICE = { cols: 3, rows: 1 };
   const REPO = 'https://github.com/mrouhi13/frame';
+  // The sheet's faces and their titles.
+  const SHEETS = { export: 'Export', info: 'Original', settings: 'Settings' };
   const EXPOSURE_PROGRAMS = { 1: 'Manual', 2: 'Program', 3: 'Aperture priority', 4: 'Shutter priority', 5: 'Creative', 6: 'Action', 7: 'Portrait', 8: 'Landscape' };
   function loadSettings() {
     try {
@@ -40,6 +44,7 @@
       // A format no longer offered (2 Dec 2026, 02.12.2026, 2026-12-02) falls back to the first.
       if (!FORMATS.includes(s.dateFormat)) delete s.dateFormat;
       if (!FITS.includes(s.fit)) delete s.fit;
+      delete s.frame; delete s.theme; // now chosen per photo, and the print is always light
       return Object.assign({}, DEFAULTS, s, { show: Object.assign({}, DEFAULTS.show, s.show) });
     } catch (e) { return DEFAULTS; }
   }
@@ -57,7 +62,6 @@
   const PATHS = {
     crop: 'M8 5v10a1 1 0 0 0 1 1h10|M5 8h10a1 1 0 0 1 1 1v10',
     frame: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z|M8.5 7h7A1.5 1.5 0 0 1 17 8.5v5a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 13.5v-5A1.5 1.5 0 0 1 8.5 7z|M7 18h4',
-    slice: 'M5 5h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z|M9.5 5v14|M14.5 5v14',
     open: 'M15 8h.01|M12.5 21H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v6.5|M3 16l5-5c.928-.893 2.072-.893 3 0l4 4|M14 14l1-1c.67-.644 1.45-.824 2.182-.54|M16 19h6|M19 16v6',
     close: 'M18 6 6 18|M6 6l12 12',
     move: 'M18 9l3 3l-3 3|M15 12h6|M6 9l-3 3l3 3|M3 12h6|M9 18l3 3l3-3|M12 15v6|M15 6l-3-3l-3 3|M12 3v6',
@@ -91,12 +95,11 @@
     value && h('span', { className: 'gr-row__value' }, value),
     href && h(Ico, { name: 'external', size: 18 }));
 
-  // The tools that shape the picture, at most four as Porter's tab bar: the frame's details live with the frame, and
-  // what the file carries lives with Export.
+  // The tools that shape the picture, as Porter's tab bar: Frame also picks the photo alone or in slices, the frame's
+  // details live with the frame, and what the file carries lives with Export and the Original sheet.
   const TOOLS = [
     { id: 'crop', label: 'Crop', icon: 'crop' },
     { id: 'frame', label: 'Frame', icon: 'frame' },
-    { id: 'slice', label: 'Slice', icon: 'slice' },
   ];
 
   async function readPhoto(file) {
@@ -237,7 +240,8 @@
     const [loading, setLoading] = useState('');
     const [place, setPlace] = useState('');
     const [crop, setCrop] = useState({ ratio: 'orig', portrait: false, zoom: 1, cx: 0, cy: 0 });
-    const [slice, setSlice] = useState({ cols: 1, rows: 1 });
+    const [look, setLook] = useState('frame'); // what Export makes: 'none' (the photo alone), 'frame' or 'slice'
+    const [slice, setSlice] = useState(SLICE);
     const [progress, setProgress] = useState(-1); // 0..1 while exporting
     const [ready, setReady] = useState(null); // exported files waiting for a tap to share
     const [notice, setNotice] = useState(null);
@@ -246,7 +250,7 @@
     const [tab, setTab] = useState('crop'); // a photo opens in Crop
     const [preview, setPreview] = useState(false); // the output alone, filling the screen
     const [, setSheetOpen] = useState(false); // a render once it shows, so its segment markers measure
-    const [sheetFor, setSheetFor] = useState('settings'); // the one sheet holds Settings or Export
+    const [sheetFor, setSheetFor] = useState('settings'); // the one sheet holds Settings, Export or the Original
     // This copy's version: the service worker's cache is named after it (sw.js), so it needs no second place to bump.
     const [version, setVersion] = useState('');
     useEffect(() => { if (window.caches) caches.keys().then((k) => setVersion((k.filter((n) => n.startsWith('frame-')).pop() || '').slice(6))).catch(() => {}); }, []);
@@ -350,9 +354,11 @@
         if (shown.current !== file) return URL.revokeObjectURL(p.url);
         if (photo) { URL.revokeObjectURL(photo.url); photo.preview.width = 0; } // iOS frees a canvas's memory late
         setPhoto(p);
-        setCrop((c) => ({ ratio: c.ratio, portrait: p.H > p.W, zoom: 1, cx: p.W / 2, cy: p.H / 2 }));
-        setSlice({ cols: 1, rows: 1 });
-        setPlace('');
+        // A new photo starts fresh in Crop: the whole photo in the measured frame. The caption's choices stay, as a
+        // preference, but Place starts off again, so no photo's position leaves the device unasked.
+        setCrop({ ratio: 'orig', portrait: p.H > p.W, zoom: 1, cx: p.W / 2, cy: p.H / 2 });
+        setLook('frame'); setSlice(SLICE); setTab('crop'); setPlace('');
+        setOpts((o) => Object.assign({}, o, { border: DEFAULTS.border, radius: DEFAULTS.radius, fit: DEFAULTS.fit, show: Object.assign({}, o.show, { location: false }) }));
         looked.current = null; // even if this photo is never looked up (no GPS, Place off), the last one's answer can't land
       } catch (err) {
         if (shown.current === file) fail('Couldn’t open this photo.', 'Frame opens JPEG, PNG and DNG.');
@@ -367,16 +373,16 @@
       placeName(photo.gps).then((name) => { if (looked.current === photo) setPlace((cur) => cur || name); })
         .catch(() => { if (looked.current === photo) looked.current = null; }); // offline: the next switch-on tries again
     }, [photo, opts.show.location]);
-    // Back to the empty screen, as at the start: the next photo opens in Crop. The crop ratio stays, as a new photo keeps it.
+    // Back to the empty screen, as at the start; the next photo starts fresh (open, above).
     function close() {
       URL.revokeObjectURL(photo.url); photo.preview.width = 0; // iOS frees a canvas's memory late
-      setPhoto(null); setPreview(false); setTab('crop'); setSlice({ cols: 1, rows: 1 }); setPlace('');
+      setPhoto(null); setPreview(false); setPlace('');
       looked.current = null;
     }
     // Esc leaves the preview, as its Close button and a tap do.
     useEffect(() => {
       if (!preview) return;
-      const esc = (e) => { if (e.key === 'Escape') setPreview(false); };
+      const esc = (e) => { if (e.key === 'Escape') showPreview(false); };
       addEventListener('keydown', esc);
       return () => removeEventListener('keydown', esc);
     }, [preview]);
@@ -392,7 +398,7 @@
 
     const date = photo && photo.date;
     const when = date ? [opts.show.date && F.fmtDate(date, opts.dateFormat), opts.show.time && F.fmtTime(date, opts.clock)].filter(Boolean).join(' · ') : '';
-    const L = photo && (opts.frame
+    const L = photo && (look === 'frame'
       ? F.layout(rect, opts.border, {
         camera: opts.show.camera ? photo.camera : '',
         location: opts.show.location ? place.trim() : '',
@@ -401,12 +407,12 @@
       }, opts.radius, opts.fit === 'off' ? null : opts.fit.split(':').map(Number))
       : F.layout(rect, 0, {}));
     // Slicing cuts the photo alone, so it works with the frame off.
-    const parts = photo && !opts.frame ? F.sliceRects(rect, slice.cols, slice.rows) : null;
+    const parts = photo && look === 'slice' ? F.sliceRects(rect, slice.cols, slice.rows) : null;
     const sliced = !!parts && parts.length > 1;
     // Frame off, whole photo, upright JPEG: the original file (minus its metadata), not a re-drawn copy.
-    const lossless = !!(photo && !opts.frame && !sliced && photo.jpeg && rect.w === photo.W && rect.h === photo.H && (opts.format === 'png' || opts.quality === 'high'));
+    const lossless = !!(photo && look !== 'frame' && !sliced && photo.jpeg && rect.w === photo.W && rect.h === photo.H && (opts.format === 'png' || opts.quality === 'high'));
     const cropView = tab === 'crop' && !preview;
-    const key = L ? JSON.stringify([L.W, L.H, L.ox, L.oy, L.b, L.crop, L.lines, L.r, opts.theme, opts.frame, opts.clean, opts.format, opts.quality, slice, photo.id]) : '';
+    const key = L ? JSON.stringify([L.W, L.H, L.ox, L.oy, L.b, L.crop, L.lines, L.r, look, opts.clean, opts.format, opts.quality, slice, photo.id]) : '';
 
     useEffect(() => { setReady(null); }, [key]);
     const live = useRef(''); // the key now: an export that finishes after a change isn't left waiting
@@ -434,7 +440,7 @@
         ctx.imageSmoothingQuality = quality;
         if (cropView) drawCropView(ctx, photo, g, 1 / k, sliced ? cutsOf(g, slice.cols, slice.rows, g.x, g.y) : []);
         else {
-          F.draw(ctx, photo.preview, photo.sf, g === to ? L : Object.assign({}, L, { W, H, ox: Math.floor((W - L.pw) / 2), oy: Math.floor((H - L.ph) / 2) }), opts.theme);
+          F.draw(ctx, photo.preview, photo.sf, g === to ? L : Object.assign({}, L, { W, H, ox: Math.floor((W - L.pw) / 2), oy: Math.floor((H - L.ph) / 2) }), 'light');
           if (sliced) drawCuts(ctx, cutsOf(rect, slice.cols, slice.rows), 1 / k);
         }
         onScreen.current = { cropView, g };
@@ -526,9 +532,16 @@
       const pinch = after.length > 1 ? dist(after) / dist(before) : 1;
       setCrop((c) => zoomTo(c, F.clamp(cropView ? c.zoom / pinch : c.zoom * pinch, 1, 8), c.cx + dir * (m1.x - m0.x) / k, c.cy + dir * (m1.y - m0.y) / k));
     }
+    // Into the preview and out: the print travels and grows to the middle of the screen while the editor fades around
+    // it, and back (a view transition, with the print as its own layer in app.css). Without View Transitions, or with
+    // Motion off, it changes at once.
+    const showPreview = (on) => {
+      const go = () => ReactDOM.flushSync(() => setPreview(on));
+      if (document.startViewTransition && !still()) document.startViewTransition(go); else go();
+    };
     // On the framed photo a tap, Enter or Space shows the output alone (a click with no pointer is a key's or VoiceOver's).
-    const onTap = (e) => { if (tap.current || e.detail === 0) setPreview(true); tap.current = null; };
-    const onFramedKey = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPreview(true); } };
+    const onTap = (e) => { if (tap.current || e.detail === 0) showPreview(true); tap.current = null; };
+    const onFramedKey = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showPreview(true); } };
     // A mouse wheel or a trackpad zooms in and out, where there are no two fingers.
     const onWheel = (e) => setCrop((c) => zoomTo(c, F.clamp(c.zoom * Math.exp(-e.deltaY / 400), 1, 8), c.cx, c.cy));
     // In the crop view, keys do what a drag does: arrows move the box (2% of the photo, 10% with Shift), plus and minus
@@ -593,10 +606,10 @@
           const jobs = sliced ? parts.map((r) => F.layout(r, 0, {})) : [L];
           files = [];
           for (let i = 0; i < jobs.length; i++) {
-            const blob = await F.exportImage(photo.img, jobs[i], opts.theme, photo.colorSpace, photo.icc, {
+            const blob = await F.exportImage(photo.img, jobs[i], 'light', photo.colorSpace, photo.icc, {
               format: opts.format, quality: QUALITY[opts.quality], exif, onProgress: (p) => setProgress((i + p) / jobs.length),
             });
-            const name = photo.name + (sliced ? '-' + (i + 1) + 'of' + jobs.length : opts.frame ? '-frame' : '-clean');
+            const name = photo.name + (sliced ? '-' + (i + 1) + 'of' + jobs.length : look === 'frame' ? '-frame' : '-clean');
             files.push(new File([blob], name + '.' + ext, { type }));
           }
         }
@@ -634,7 +647,7 @@
       : lossless ? 'JPEG · original image data · ' + meta
       : sliced ? parts.length + ' × ' + fmt + ' · ' + parts[0].w + ' × ' + parts[0].h + ' each · ' + meta
       : fmt + ' · ' + L.W + ' × ' + L.H + ' · ' + meta;
-    const forExport = sheetFor === 'export' && !!photo; // the sheet shows Export (only ever opened with a photo)
+    const face = photo ? sheetFor : 'settings', forExport = face === 'export'; // Export and the Original need a photo
     const tool = (id, ...children) => h('section', { key: id, className: 'tool' + (tab === id ? ' is-current' : ''), 'aria-label': TOOLS.find((t) => t.id === id).label }, ...children);
     // Rows, as Porter's Settings: the title, then the control at the end.
     const toggle = (label, checked, onChange, disabled) => h(G.Toggle, { label, checked, onChange, disabled });
@@ -669,18 +682,19 @@
 
     return h('div', { className: 'app' + (photo ? '' : ' is-empty') + (preview ? ' is-preview' : '') + (dragging ? ' is-dragging' : '') },
       h('input', { ref: input, type: 'file', accept: 'image/jpeg,image/png,image/x-adobe-dng,.dng', hidden: true, onChange: choose }),
-      // The top band is the photo's, as a pushed page in Porter: Close (back to the empty screen) leading, the photo's name,
-      // then Open another and Settings on the trailing edge. With no photo, Frame and Settings.
+      // The top band: the photo's name, with what the original carries (its own sheet) and Close, back to the empty
+      // screen, on the trailing edge. With no photo, Frame and Settings: the app's own choices wait there.
       h('header', { className: 'top' },
-        photo && h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': 'Close photo', disabled: busy, onClick: close }, h(Ico, { name: 'close' })),
         h('h1', null, photo ? photo.name : 'Frame'),
         h('div', { className: 'top__actions' },
-          photo && h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': 'Open another photo', onClick: pick }, h(Ico, { name: 'open' })),
-          h(G.IconButton, { icon: 'settings', label: 'Settings', 'aria-haspopup': 'dialog', onClick: () => openSheet('settings') }))),
+          photo && h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': 'Original photo', 'aria-haspopup': 'dialog', onClick: () => openSheet('info') }, h(Ico, { name: 'info' })),
+          photo
+            ? h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': 'Close photo', disabled: busy, onClick: close }, h(Ico, { name: 'close' }))
+            : h(G.IconButton, { icon: 'settings', label: 'Settings', 'aria-haspopup': 'dialog', onClick: () => openSheet('settings') }))),
       h('p', { className: 'meta' }, readout || ' '),
 
       // In the preview a tap anywhere closes it; the photo takes no drags there.
-      h('div', { className: 'stage', ref: stage, onClick: preview ? () => setPreview(false) : undefined },
+      h('div', { className: 'stage', ref: stage, onClick: preview ? () => showPreview(false) : undefined },
         // The hint rides on the photo itself, so it points at what moves.
         photo && h('div', { className: 'shot' },
           h('canvas', {
@@ -734,13 +748,14 @@
             })),
           customBad && h('p', { id: 'ratio-error', className: 'gr-fineprint error', role: 'alert' }, 'Use two numbers above 0, like 7 and 5.')),
 
+        // What Export makes: the photo alone, the print in its frame, or the photo cut into slices (which only the
+        // photo alone can be). The print is always the light one.
         tool('frame',
           h(Seg, {
-            label: 'Frame', value: opts.frame ? opts.theme : 'none',
-            onChange: (v) => setOpts((o) => Object.assign({}, o, v === 'none' ? { frame: false } : { frame: true, theme: v })),
-            options: [{ id: 'none', label: 'None' }, { id: 'light', label: 'Light' }, { id: 'dark', label: 'Dark' }],
+            label: 'Output', value: look, onChange: setLook,
+            options: [{ id: 'none', label: 'None' }, { id: 'frame', label: 'Frame' }, { id: 'slice', label: 'Slice' }],
           }),
-          ...(opts.frame ? [
+          ...(look === 'frame' ? [
             h(G.ListGroup, { key: 'look' },
               slide('Border', opts.border, 0, 10, 0.5, (v) => v + '%', 'border'),
               // Without a border the photo's corners stay square (layout() in frame.js), so Corners doesn't apply.
@@ -759,19 +774,13 @@
                 toggle('Place', opts.show.location, (v) => show('location', v))),
               whenRow('date', 'Date', 'dateFormat', FORMATS, F.fmtDate),
               whenRow('time', 'Time', 'clock', CLOCKS, F.fmtTime)),
-          ] : [
-            h('p', { key: 'none', className: 'note' }, 'No frame: the photo alone. You can slice it now.'),
-          ])),
-
-        tool('slice',
-          ...(opts.frame ? [
-            h('p', { key: 'why', className: 'note' }, 'Slicing cuts the photo alone into equal parts, for a carousel or a grid. Take the frame off to slice.'),
-            h('div', { key: 'off', className: 'note-action' }, h(G.Button, { onClick: () => set('frame', false) }, 'Take the frame off')),
-          ] : [
+          ] : look === 'slice' ? [
             h(G.ListGroup, { key: 'grid' },
               choice('Columns', h(Seg, { label: 'Columns', value: String(slice.cols), onChange: (v) => setSlice((s) => ({ cols: +v, rows: s.rows })), options: ['1', '2', '3', '4', '5'].map((n) => ({ id: n, label: n })) })),
               choice('Rows', h(Seg, { label: 'Rows', value: String(slice.rows), onChange: (v) => setSlice((s) => ({ cols: s.cols, rows: +v })), options: ['1', '2', '3'].map((n) => ({ id: n, label: n })) }))),
             h('p', { key: 'foot', className: 'gr-fineprint' }, sliced ? 'Exports ' + parts.length + ' files, in reading order, and shares them at once.' : 'Pick columns or rows to cut the photo into parts.'),
+          ] : [
+            h('p', { key: 'none', className: 'note' }, 'No frame: the photo alone.'),
           ]))),
 
       // The tab bar, as Porter's: the tools in a floating pill, the current one an inverse pill with its name; then
@@ -814,19 +823,18 @@
       },
         h('div', { className: 'grab', 'data-grab': '', 'aria-hidden': true }),
         h('div', { className: 's-head', 'data-grab': '' },
-          h('h2', { id: 'sheet-title' }, forExport ? 'Export' : 'Settings'),
-          h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': forExport ? 'Close Export' : 'Close Settings', onClick: closeSheet }, h(Ico, { name: 'close' }))),
+          h('h2', { id: 'sheet-title' }, SHEETS[face]),
+          h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': 'Close ' + SHEETS[face], onClick: closeSheet }, h(Ico, { name: 'close' }))),
         // What Export will make, as the top band's readout says it, following the choices below.
         forExport && h('p', { className: 's-meta', 'data-grab': '' }, readout),
-        h('div', { className: 's-body' }, h(React.Fragment, { key: forExport ? 'export' : 'settings' }, ...(forExport ? [
+        h('div', { className: 's-body' }, h(React.Fragment, { key: face }, ...(forExport ? [
           // Private by default: what the file will carry comes first, in sight at the sheet's first height.
           h(G.SectionLabel, null, 'Metadata'),
           h(G.ListGroup, null, h(G.ListRow, {
             icon: 'shield', title: 'Remove metadata',
-            subtitle: opts.clean ? 'The file itself carries no place, camera or date' : 'The file keeps what is listed below',
+            subtitle: opts.clean ? 'The file itself carries no place, camera or date' : 'The file keeps the original’s place, camera and date',
             trailing: toggle('Remove metadata', opts.clean, (v) => set('clean', v)),
           })),
-          !photo.found.length && h('p', { className: 'gr-fineprint s-note' }, 'This photo carries no camera, date or place data.'),
           h(G.SectionLabel, null, 'File'),
           h(G.ListGroup, null,
             h('div', { className: 'gr-row' },
@@ -840,12 +848,16 @@
           h('p', { className: 'gr-fineprint s-note' }, opts.format === 'png'
             ? 'PNG keeps every pixel as drawn, at several times the size of a JPEG.'
             : 'High keeps the most detail. Medium is about half its size, and Low smaller still, for sharing.'),
-          // What Remove metadata takes out, after the file's choices: up to 13 rows.
+        ] : face === 'info' ? [
+          // What the original carries, which Export's switch keeps or leaves out, then the file itself.
+          h(G.SectionLabel, null, 'Metadata'),
           ...(photo.found.length ? [
-            h(G.SectionLabel, null, 'In this photo'),
             h(G.ListGroup, { className: 'found' }, photo.found.map(([icon, title, sub]) => h(Row, { key: title, icon, title, sub }))),
-          ] : []),
-          h(G.SectionLabel, null, 'Original'),
+            h('p', { className: 'gr-fineprint s-note' }, opts.clean ? 'Remove metadata is on: the export carries none of this.' : 'Remove metadata is off: the export keeps all of this.'),
+          ] : [
+            h('p', { className: 'gr-fineprint s-note' }, 'The original carries no camera, date or place data.'),
+          ]),
+          h(G.SectionLabel, null, 'File'),
           h(G.ListGroup, { className: 'found' }, photo.file.map(([icon, title, sub]) => h(Row, { key: title, icon, title, sub }))),
           h('p', { className: 'gr-fineprint s-note' }, 'The colour profile always stays, so colours look the same everywhere.'),
         ] : [

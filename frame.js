@@ -78,7 +78,6 @@
   };
   const THEMES = {
     light: { bg: '#ffffff', ink: '#0c0c0d', muted: '#5d5d5b' },
-    dark: { bg: '#0e0e0e', ink: '#ededed', muted: '#9a9a98' },
   };
   const MONO = '"JetBrains Mono", "SF Mono", ui-monospace, Menlo, monospace';
 
