@@ -19,6 +19,10 @@
   /* The tab bar sits in the home indicator's band as Porter's does, never closer to the edge than 12px. */
   --dock-y: max(12px, calc(var(--sa-b) - 13px));
   --gutter: 16px;
+  /* GR III's faces with Vazirmatn next, ahead of any system font, for Persian (a place, the artist, a file's name): its
+     faces cover only the Arabic script, so Latin text never reaches it. As MONO in frame.js. */
+  --font-sans: Inter, Vazirmatn, "SF Pro Text", -apple-system, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", Vazirmatn, "SF Mono", ui-monospace, Menlo, monospace;
   /* Porter's and Pharos's floating side panels: one gap above and below, clear of the status bar and home indicator. */
   --float-y: calc(16px + max(var(--sa-t), var(--sa-b)));
   /* The Frame panel's one height, whatever its Style, so its controls never move under the finger: 30% of the screen,

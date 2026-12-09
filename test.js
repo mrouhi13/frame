@@ -13,6 +13,12 @@ assert.deepEqual([0.8, 0.6, 0.4, 1 / 3, 0.5, 10 / 13, 826 / 1e5, 1].map((t) => F
 assert.equal(F.fmtSettings({}), '');
 assert.equal(F.fmtCamera({ Make: 'RICOH IMAGING COMPANY, LTD.', Model: 'RICOH GR III' }), 'RICOH GR III');
 assert.equal(F.fmtCamera({ Make: 'FUJIFILM', Model: 'X100V' }), 'FUJIFILM X100V');
+// The artist: EXIF Artist first, else the name in the Copyright, without the ©, the year or the rights
+assert.equal(F.fmtArtist({ Artist: 'Ana Lima ', Copyright: 'Someone' }), 'Ana Lima');
+assert.equal(F.fmtArtist({ Artist: null, Copyright: 'Majid Rouhi' }), 'Majid Rouhi');
+assert.equal(F.fmtArtist({ Artist: '\0\0', Copyright: '© 2026 Ana Lima. All rights reserved.' }), 'Ana Lima');
+assert.equal(F.fmtArtist({ Copyright: 'Copyright (c) 2020-2026 Ana Lima, all rights reserved' }), 'Ana Lima');
+assert.equal(F.fmtArtist({}), '');
 const d = new Date(2026, 11, 2, 16, 8);
 assert.deepEqual(['mdy', 'my', 'md', 'iso', 'nope'].map((f) => F.fmtDate(d, f)), ['Dec 02, 2026', 'Dec 2026', 'December 02', '2026-12-02', 'Dec 02, 2026']);
 assert.equal(F.fmtTime(d, 'h'), '4 PM');

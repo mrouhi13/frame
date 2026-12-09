@@ -13,8 +13,11 @@
   addEventListener('resize', pin);
 
   let fontsLoaded = false;
-  // A font that fails to load leaves MONO's fallbacks, rather than no preview and no export.
-  const fontsReady = Promise.all(['400', '500'].map((w) => document.fonts.load(w + ' 20px "JetBrains Mono"', 'Aƒß'))).catch(() => {}).then(() => { fontsLoaded = true; });
+  // The caption's faces for its text: JetBrains Mono, and Vazirmatn only once a line holds Persian. A font that fails to
+  // load leaves MONO's fallbacks, rather than no preview and no export.
+  const loadFonts = (text) => Promise.all(['400', '500'].map((w) => document.fonts.load(w + ' 20px ' + F.MONO, text))).catch(() => {});
+  const fontsReady = loadFonts('Aƒß').then(() => { fontsLoaded = true; });
+  const captionText = (L) => L.lines.map((l) => (l.left || '') + (l.right || '')).join('');
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'off';
   // A phone, upright or on its side (Porter's `phone`): sheets pull down to close, and Close is left to VoiceOver. As in app.css.
   const PHONE = '(pointer: coarse) and ((max-width: 739px) or (max-height: 500px))';
@@ -169,7 +172,7 @@
       // An upright JPEG cleanJPEG can follow is cleaned without decoding it; anything else is re-drawn.
       jpeg: !raw && (e.Orientation || 1) === 1 && F.cleanJPEG(bytes) ? bytes : null,
       name: file.name.replace(/\.[^.]+$/, '') || 'photo',
-      camera: F.fmtCamera(e), settings: F.fmtSettings(e), date, gps,
+      camera: F.fmtCamera(e), settings: F.fmtSettings(e), date, gps, artist: F.fmtArtist(e).slice(0, ARTIST_MAX).trim(),
       // What the file tells about you and how it was taken, for the Metadata tool: all of it goes with Remove metadata.
       found: [
         gps && ['map-pin', 'Location', gps.map((n) => n.toFixed(5)).join(', ')],
@@ -305,6 +308,7 @@
     const [photo, setPhoto] = useState(null);
     const [loading, setLoading] = useState('');
     const [place, setPlace] = useState('');
+    const [artistEdit, setArtistEdit] = useState(null); // Artist changed for this photo; null: its own name, else Settings'
     const [crop, setCrop] = useState({ ratio: 'orig', portrait: false, zoom: 1, cx: 0, cy: 0 });
     const [pose, setPose] = useState(UPRIGHT); // the photo turned q quarter turns clockwise, then mirrored
     const [look, setLook] = useState('frame'); // the Style Export makes: 'none' (the photo alone), 'frame' or 'slice'
@@ -425,7 +429,7 @@
         // preferences.
         setCrop({ ratio: 'orig', portrait: p.H > p.W, zoom: 1, cx: p.W / 2, cy: p.H / 2 });
         setPose(UPRIGHT);
-        setLook('frame'); setSlice(SLICE); setTab('crop'); setPlace('');
+        setLook('frame'); setSlice(SLICE); setTab('crop'); setPlace(''); setArtistEdit(null);
         setOpts((o) => Object.assign({}, o, { border: DEFAULTS.border, radius: DEFAULTS.radius, fit: DEFAULTS.fit, paper: DEFAULTS.paper }));
         looked.current = null; // even if this photo is never looked up (no GPS, Place off), the last one's answer can't land
       } catch (err) {
@@ -450,7 +454,7 @@
     // Back to the empty screen, as at the start; the next photo starts fresh (open, above).
     function close() {
       URL.revokeObjectURL(photo.url); photo.preview.width = 0; // iOS frees a canvas's memory late
-      setPhoto(null); setPreview(false); setPlace(''); setLocating(false);
+      setPhoto(null); setPreview(false); setPlace(''); setArtistEdit(null); setLocating(false);
       looked.current = null;
     }
     // Esc leaves the preview, as its Close button and a tap do.
@@ -472,11 +476,14 @@
     const rect = photo && F.cropRect(pic.W, pic.H, ratio, crop.zoom, crop.cx, crop.cy);
 
     const date = photo && photo.date;
+    // Who took it: the name the photo carries (its EXIF Artist, else its Copyright), else the one in Settings; changed in
+    // the Frame tool, for this photo alone.
+    const artist = artistEdit != null ? artistEdit : (photo && photo.artist) || opts.artist;
     const when = date ? [opts.show.date && F.fmtDate(date, opts.dateFormat), opts.show.time && F.fmtTime(date, opts.clock)].filter(Boolean).join(' · ') : '';
     const L = photo && (look === 'frame'
       ? F.layout(rect, opts.border, {
         camera: opts.show.camera ? photo.camera : '',
-        artist: opts.artist.trim(),
+        artist: artist.trim(),
         location: place.trim(),
         settings: opts.show.settings ? photo.settings : '',
         when,
@@ -495,6 +502,7 @@
 
     useEffect(() => { setReady(null); }, [key]);
     const live = useRef(''); // the key now: an export that finishes after a change isn't left waiting
+    const fontText = useRef(''); // the caption whose faces were last asked for, so a face that can't load is asked once
     live.current = key;
 
     // Live preview, drawn before the screen paints so a rotation never shows an empty canvas. The framed view uses the
@@ -503,6 +511,9 @@
       const cv = canvas.current;
       if (!cv || !L) return;
       if (!fontsLoaded) { fontsReady.then(() => setSize((n) => n + 1)); return; }
+      // New letters (Persian typed in) draw with what's loaded, then again once their face is in.
+      const text = captionText(L);
+      if (text !== fontText.current && !['400', '500'].every((w) => document.fonts.check(w + ' 20px ' + F.MONO, text))) { fontText.current = text; loadFonts(text).then(() => setSize((n) => n + 1)); }
       const box = stage.current, dpr = window.devicePixelRatio || 1;
       const ctx = cv.getContext('2d', { colorSpace: photo.colorSpace });
       if (!cropView) cv.style.cursor = ''; // a resize cursor left by the crop view
@@ -692,6 +703,7 @@
           files = [new File([bytes], photo.name + (opts.clean ? '-clean' : '') + '.jpg', { type: 'image/jpeg' })];
         } else {
           await fontsReady;
+          await loadFonts(captionText(L));
           const jobs = sliced ? parts.map((r) => F.layout(r, 0, {})) : [L];
           files = [];
           for (let i = 0; i < jobs.length; i++) {
@@ -755,16 +767,16 @@
         onChange: (v) => { easeNext(); if (opts.show[k] && v === opts[fk]) show(k, false); else { set(fk, v); show(k, true); } },
         options: ids.map((id) => ({ id, label: fmt(date, id) })),
       }));
-    // Words to print (the artist, the place): typed, at most `max` characters, and empty prints nothing. Clear sits in
-    // the field while it holds any; from the keyboard, focus goes back to the field.
+    // Words to print (the artist, the place): typed, at most `max` characters, and empty prints nothing; Persian runs
+    // right to left as it's typed. Clear sits in the field while it holds any; from the keyboard, focus goes back to it.
+    const typed = (name, label, value, onChange, max, placeholder) => h('div', { className: 'line__field clearable' },
+      h(G.Field, { label, name, placeholder, enterKeyHint: 'done', autoComplete: 'off', dir: 'auto', maxLength: max, value, onChange: (e) => onChange(e.target.value) }),
+      value && h('button', {
+        type: 'button', className: 'field-clear', 'aria-label': 'Clear ' + label.toLowerCase(),
+        onClick: (e) => { onChange(''); if (!e.detail) document.getElementById('gr-field-' + name).focus(); },
+      }, h(Ico, { name: 'close', size: 16 })));
     const words = (name, label, value, onChange, max, placeholder, after) => h('div', { key: name, className: 'line' }, title(label),
-      h('div', { className: 'line__field clearable' },
-        h(G.Field, { label, name, placeholder, enterKeyHint: 'done', autoComplete: 'off', maxLength: max, value, onChange: (e) => onChange(e.target.value) }),
-        value && h('button', {
-          type: 'button', className: 'field-clear', 'aria-label': 'Clear ' + label.toLowerCase(),
-          onClick: (e) => { onChange(''); if (!e.detail) document.getElementById('gr-field-' + name).focus(); },
-        }, h(Ico, { name: 'close', size: 16 }))),
-      after);
+      typed(name, label, value, onChange, max, placeholder), after);
     // The box's way round: a preset to its other orientation (4:5 to 5:4), a custom ratio's sides swapped (5:6 to 6:5);
     // the box re-centres and eases into its new shape. Original and 1:1 have no other way round.
     const turnable = isPreset || (crop.ratio === 'custom' && !customBad);
@@ -892,8 +904,8 @@
                 onChange: (v) => { easeNext(); setOpts((o) => Object.assign({}, o, { show: Object.assign({}, o.show, { camera: v !== 'off', settings: v === 'both' }) })); },
                 options: [{ id: 'off', label: 'Off' }, { id: 'camera', label: 'Camera only' }, { id: 'both', label: 'Camera & exposure' }],
               })),
-              // Who took it: kept from photo to photo, as it's the same person.
-              words('artist', 'Artist', opts.artist, (v) => set('artist', v), ARTIST_MAX, 'Your name or @handle'),
+              // Who took it: the photo's own name, else Settings'; a change here is this photo's alone.
+              words('artist', 'Artist', artist, setArtistEdit, ARTIST_MAX, 'Your name or @handle'),
               // The place to print: OpenStreetMap's name for a photo with GPS, or what is typed.
               words('place', 'Place', place, setPlace, PLACE_MAX, 'Type a place',
                 h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': photo.gps ? 'Name the place from the photo’s location' : 'No location in this photo', title: photo.gps ? 'Name the place from the photo’s location' : 'No location in this photo', 'aria-busy': locating || undefined, disabled: locating || !photo.gps, onClick: () => { easeNext(); locate(true); } },
@@ -996,6 +1008,14 @@
               h('span', { className: 'gr-row__title' }, 'Theme'),
               h(Seg, { label: 'Theme', value: opts.appTheme, onChange: setTheme, options: [{ id: 'auto', label: 'Auto' }, { id: 'dark', label: 'Dark' }, { id: 'light', label: 'Light' }] })),
             h(G.ListRow, { icon: 'stopwatch', title: 'Motion', subtitle: 'Animate changes on screen', trailing: toggle('Motion', opts.motion, (v) => set('motion', v)) })),
+          // Your name, set once: printed under any photo that doesn't carry an artist's name of its own.
+          h(G.SectionLabel, null, 'Print'),
+          h(G.ListGroup, null,
+            h('div', { className: 'gr-row' },
+              h('span', { className: 'gr-row__tile' }, h(Ico, { name: 'user', size: 20 })),
+              h('span', { className: 'gr-row__title' }, 'Artist'),
+              typed('your-artist', 'Artist', opts.artist, (v) => set('artist', v), ARTIST_MAX, 'Your name or @handle'))),
+          h('p', { className: 'gr-fineprint s-note' }, 'Printed under a photo that doesn’t name its artist.'),
           h(G.SectionLabel, null, 'About'),
           h(G.ListGroup, null,
             version && h(Row, { icon: 'tag', title: 'Version', value: version }),
@@ -1004,7 +1024,7 @@
             h(Row, { icon: 'bug', title: 'Report a problem', sub: 'GitHub issues', href: REPO + '/issues' })),
           h('p', { className: 'gr-fineprint s-note' }, 'Free and open source, provided as is, without warranty of any kind. Keep your originals.'),
           h('p', { className: 'gr-fineprint s-note' }, 'Place names ', h('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener' }, '© OpenStreetMap contributors'),
-            '. Built with React and exifr (MIT), set in Inter and JetBrains Mono (SIL OFL 1.1). Camera names are trademarks of their owners.'),
+            '. Built with React and exifr (MIT), set in Inter, JetBrains Mono and Vazirmatn (SIL OFL 1.1). Camera names are trademarks of their owners.'),
           h('p', { className: 'gr-fineprint s-foot' }, 'Frame keeps your photos on this device. Only a photo’s GPS position leaves it, sent to OpenStreetMap to name the place.'),
         ]))),
         // Export's actions, pinned under the list so they stay in reach however far the list scrolls. iOS shares (to

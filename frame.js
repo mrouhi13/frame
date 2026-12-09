@@ -11,6 +11,13 @@
     return make && !model.toLowerCase().includes(make.toLowerCase()) ? make + ' ' + model : model;
   }
 
+  // Who took the photo: its EXIF Artist, or else the name in its Copyright (where a camera such as the GR III writes
+  // its owner), without the ©, the year or "All rights reserved".
+  function fmtArtist(e) {
+    const str = (v) => (v == null ? '' : String(v).replace(/\0/g, '').trim());
+    return str(e.Artist) || str(e.Copyright).replace(/^(?:(?:©|\(c\)|copyright)\s*)+(?:\d{4}(?:\s*[-–]\s*\d{4})?\s*)?/i, '').replace(/[,.]?\s*all rights reserved\.?$/i, '').trim();
+  }
+
   function fmtSettings(e) {
     const parts = [];
     const focal = e.FocalLengthIn35mmFormat || e.FocalLength; // 35mm equivalent first: an 18.3mm lens on APS-C reads as 28mm
@@ -100,12 +107,14 @@
     paper: { bg: '#f4f0e6', ink: '#1a1815', muted: '#64605a' },
     blue: { bg: '#b7c9d3', ink: '#141b20', muted: '#45535c' },
   };
-  const MONO = '"JetBrains Mono", "SF Mono", ui-monospace, Menlo, monospace';
+  // Persian falls to Vazirmatn, whose faces cover only the Arabic script, before any system font.
+  const MONO = '"JetBrains Mono", Vazirmatn, "SF Mono", ui-monospace, Menlo, monospace';
 
   // A photo wider than 16:9 (a panorama) sizes its frame and caption as a 16:9 photo of its height would, so the
   // caption never grows as tall as the photo.
   const WIDEST = 16 / 9;
-  // JetBrains Mono advances every character 0.6 of its size, so a line's width is known without a canvas.
+  // JetBrains Mono advances every character 0.6 of its size, so a line's width is known without a canvas. Persian, in
+  // Vazirmatn, runs narrower (0.39 to 0.54 measured on real words), so 0.6 holds for it too.
   const ADVANCE = 0.6;
 
   // d: { camera, artist, settings, location, when }; empty strings are hidden and leave no gap.
@@ -150,6 +159,10 @@
     return { W, H, ox: (W - pw) >> 1, oy: (H - ph) >> 1, pw, ph, b, u, inset, r: b ? radius * u : 0, crop, lines };
   }
 
+  // A line written right to left (its first letter Persian, Arabic or Hebrew, as Unicode decides), so its punctuation
+  // lands where its reader expects.
+  const RTL = /^[^\p{L}]*[\p{Script=Arabic}\p{Script=Hebrew}]/u;
+
   function fit(ctx, text, maxW) {
     if (ctx.measureText(text).width <= maxW) return text;
     while (text && ctx.measureText(text + '…').width > maxW) text = text.slice(0, -1);
@@ -183,6 +196,7 @@
         ctx.fillStyle = ln.big ? c.ink : c.muted;
         ctx.textAlign = 'left';
         const t = fit(ctx, ln.left, xR - xL);
+        ctx.direction = RTL.test(t) ? 'rtl' : 'ltr';
         ctx.fillText(t, xL, ln.y);
         used = ctx.measureText(t).width + 2 * u;
       }
@@ -190,6 +204,7 @@
         ctx.font = '400 ' + K.meta * u + 'px ' + MONO;
         ctx.fillStyle = c.muted;
         ctx.textAlign = 'right';
+        ctx.direction = RTL.test(ln.right) ? 'rtl' : 'ltr';
         ctx.fillText(fit(ctx, ln.right, xR - xL - used), xR, ln.y);
       }
     }
@@ -403,5 +418,5 @@
     return out;
   }
 
-  root.Frame = { fmtCamera, fmtSettings, fmtDate, fmtTime, ratios, cropRect, clamp, turn, unturn, layout, draw, jpegICC, pngICC, iccName, cleanJPEG, rawPreview, withOrientation, crc32, encodePNG, exportImage, sliceRects, K, PAPERS };
+  root.Frame = { MONO, fmtCamera, fmtArtist, fmtSettings, fmtDate, fmtTime, ratios, cropRect, clamp, turn, unturn, layout, draw, jpegICC, pngICC, iccName, cleanJPEG, rawPreview, withOrientation, crc32, encodePNG, exportImage, sliceRects, K, PAPERS };
 })(typeof window !== 'undefined' ? window : globalThis);
