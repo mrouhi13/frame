@@ -92,8 +92,12 @@
     foot: 5.2, // last baseline to the bottom edge
     radius: 5.4,
   };
-  const THEMES = {
-    light: { bg: '#ffffff', ink: '#0c0c0d', muted: '#5d5d5b' },
+  // The paper's colours, each with its ink: the camera name in ink, the rest in muted (4.5:1 at least on its paper).
+  const PAPERS = {
+    white: { bg: '#ffffff', ink: '#0c0c0d', muted: '#5d5d5b' },
+    black: { bg: '#0c0c0d', ink: '#f2f2f0', muted: '#a3a3a0' },
+    beige: { bg: '#e4d7c1', ink: '#2a241b', muted: '#665b4a' },
+    paper: { bg: '#f4f0e6', ink: '#1a1815', muted: '#64605a' },
   };
   const MONO = '"JetBrains Mono", "SF Mono", ui-monospace, Menlo, monospace';
 
@@ -129,8 +133,8 @@
 
   // src may be a downscaled copy of the photo; sf = src width / photo width. Export uses sf = 1, a 1:1 pixel copy.
   // m: the photo turned or mirrored (turn() above); L.crop is a rect of the turned photo.
-  function draw(ctx, src, sf, L, theme, m = UPRIGHT) {
-    const c = THEMES[theme] || THEMES.light;
+  function draw(ctx, src, sf, L, paper, m = UPRIGHT) {
+    const c = PAPERS[paper] || PAPERS.white;
     const { crop, b, u } = L;
     ctx.fillStyle = c.bg;
     ctx.fillRect(0, 0, L.W, L.H);
@@ -332,7 +336,7 @@
 
   // Full-resolution export of L, drawn in strips (iOS caps a canvas near 16.7 MP; exports reach 35) and encoded as they come.
   // o: { format: 'png' | 'jpeg', quality, exif, m (the photo turned, as draw's), onProgress(done 0..1) }
-  async function exportImage(img, L, theme, colorSpace, icc, o = {}) {
+  async function exportImage(img, L, paper, colorSpace, icc, o = {}) {
     const STRIP = 512; // a multiple of 16, a JPEG's band
     const cv = document.createElement('canvas');
     cv.width = L.W;
@@ -344,7 +348,7 @@
     async function* strips() {
       for (let y = 0; y < L.H; y += STRIP) {
         ctx.setTransform(1, 0, 0, 1, 0, -y);
-        draw(ctx, img, 1, L, theme, o.m);
+        draw(ctx, img, 1, L, paper, o.m);
         const rgba = ctx.getImageData(0, 0, L.W, Math.min(STRIP, L.H - y), { colorSpace }).data;
         // To the encoder 64 rows at a time: a whole strip held the page still for over 100ms (the progress ring stalled).
         for (let s = 0, n = 64 * 4 * L.W; s < rgba.length; s += n) {
@@ -374,5 +378,5 @@
     return out;
   }
 
-  root.Frame = { fmtCamera, fmtSettings, fmtDate, fmtTime, ratios, cropRect, clamp, turn, unturn, layout, draw, jpegICC, pngICC, iccName, cleanJPEG, rawPreview, withOrientation, crc32, encodePNG, exportImage, sliceRects, K };
+  root.Frame = { fmtCamera, fmtSettings, fmtDate, fmtTime, ratios, cropRect, clamp, turn, unturn, layout, draw, jpegICC, pngICC, iccName, cleanJPEG, rawPreview, withOrientation, crc32, encodePNG, exportImage, sliceRects, K, PAPERS };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -234,12 +234,15 @@ The palette is monochrome: warm off-white on near-black, the two swapping places
 - **Hairline** (line): the 1px edge on every layer and between rows. A 1px ring of it outlines the photo in the preview.
 - **Control Grey** (control): the edge of floating chrome and the sheet, the selected segment and the chosen shape tile, a toggle that's off and the sheet's grabber.
 - **Muted Ink** (ink-muted): subtitles, values, the readout, unselected tabs and tile names, the crop's size, and section labels.
-- **Faint Ink** (ink-faint): graphics only, never text, such as the empty state's corner marks, and on Light the edge of an off switch.
+- **Faint Ink** (ink-faint): graphics only, never text, such as the empty state's corner marks, and on Light the edge of an off switch (in the sheets).
 - **Signal Red** (danger): error words in the readout and in a tool, and the edge of the field at fault. It always comes with words.
 
 ### Print colours
-The frame Frame exports has its own fixed colours, set in `THEMES` in `frame.js`. The interface's theme never changes them.
-- **The print is light, always:** paper `{colors.print-paper-light}`, the camera name in `{colors.print-ink-light}`, the details in `{colors.print-muted-light}`.
+The frame Frame exports has its own fixed colours, set in `PAPERS` in `frame.js`. The interface's theme never changes them; Colour in the Frame tool chooses the paper, and each paper brings its ink (the camera name) and muted ink (the details, at least 4.5:1 on its paper).
+- **White** (the default): paper `{colors.print-paper-light}`, the camera name in `{colors.print-ink-light}`, the details in `{colors.print-muted-light}`.
+- **Black:** paper #0c0c0d, ink #f2f2f0, muted #a3a3a0.
+- **Beige:** paper #e4d7c1, ink #2a241b, muted #665b4a.
+- **Paper:** an off-white, #f4f0e6, ink #1a1815, muted #64605a.
 
 ### Named Rules
 **The Hue Means Trouble Rule.** The interface carries no hue except Signal Red on a failure. Selected and primary are the inverse fill, never a colour.
@@ -279,7 +282,7 @@ On the frame, every size is a percentage of the photo's width (`K` in `frame.js`
 ## Layout
 
 The screen is one editor stacked top to bottom, after Porter's pushed page and tab bar. Its actions are placed by what they act on: the photo at the top, the picture's shape and the way out at the bottom, the app in Settings.
-- the top band: the photo's name, then Original (what the original carries) and Close on the trailing edge
+- the top band: the photo's name, then Photo info (what the original carries) and Close on the trailing edge
 - the readout, as the title's mono meta line
 - the photo, as large as the room allows; a tap on the framed print shows it alone
 - the current tool
@@ -359,8 +362,8 @@ Frame has no chips. A choice of shape is shown as the shape.
 - **Style:** a 40px `surface-2` track at 12px radius, with options in Muted Ink.
 - **Selected:** a single `control`-grey marker springs to the chosen option (420ms, ease-spring) with Ink text at 600. Segments are equal widths. At 36px:
   - Style (None, Frame, Slice), Border (None, Thin, Medium, Wide) and Corners (Square, Small, Medium, Large), each after its title. Medium is the measured value, the default; Thin and Small are half of it, Wide and Large half as much again.
-  - the date and the time, full width: Off, then each format written as the print will show it (Oct 16, 2026 · Oct 2026 · October 16; 6 AM · 06:59 · 6:59 AM). The one exception to equal widths: Off takes only its word and the formats keep 4px from their edges, so the longest date (September 30, 84px) sits on one line at 375px.
-  - Camera (Off, Camera only, Camera & Exposure), after its title. Its segments take what their words need (Camera & Exposure is 116px) and share the rest, so the three sit on one line in the 270px a 375px phone leaves.
+  - the date's and the time's formats, after their titles, each written as the print will show it (Oct 16, 2026 · Oct 2026 · October 16; 6 AM · 06:59 · 6:59 AM). The chosen one tapped again leaves it off: no segment is chosen, the marker fades out and the title dims to Muted Ink; any format prints it again. The formats take what their words need, 4px from their edges, and share the rest, so a long month's (Sep 30, 2026 · Sep 2026 · September 30) fit the 270px a 375px phone leaves.
+  - Camera (Off, Camera only, Camera & exposure), after its title, sized the same way (Camera & exposure is 112px).
   - Slice's Columns (2, 3, 4, 5), after its title
   - Crop's Portrait and Landscape, 96px at the crop bar's end, each the shape drawn upright or lying
   - Settings choices, filling the rest of the row after its title.
@@ -376,19 +379,19 @@ Frame has no chips. A choice of shape is shown as the shape.
 
 ### Tools
 The tools are bare lines on the canvas, with no cards, subtitles or section labels.
-- **Lines:** 44px, a Body title of at least 4.5em (so every control starts in line), then its control; Place's switch at the end. Fine print sits 8px under its control.
+- **Lines:** 44px, a Body title of at least 4.5em (so every control starts in line), then its control. The tools have no switches: Place prints what its field holds, and a chosen date or time format tapped again leaves it off. Fine print sits 8px under its control.
 - **Crop** (where a photo opens): a bar, then the ratio tiles. The bar holds what acts on the photo at its start, Rotate and Flip as 36px round icon buttons; the box's way round at its end, Portrait and Landscape; and between them the box's size in the photo's pixels, in mono and Muted Ink (2000 × 1600), or with Custom its two fields around a mono colon. Rotate is a quarter turn to the left, as Photos' is, the box turning with the photo; Flip mirrors left to right. Rotate shows the photo turning a quarter round from where it was, and Flip shows it mirroring, 420ms on the ease-out. Moving the box brings the Reset crop pill onto the photo's top edge; the hint pill teaches the drag until it has been made once.
 - **Frame:** one list, in the owner's order.
   - Style: None (the photo alone, as cropped), Frame or Slice.
-  - For a frame, the paper: Border and Corners in steps, then the Fit tiles. Fit's paper grows to exactly its shape, the print centred and the tight side keeping its border; it adds paper, never crops.
-  - Then what it prints: Camera (Off, Camera only, Camera & Exposure); Place, its name in a field and its switch (on to start; the field dims with it); then the date and the time, each Off or one of its formats. These two keep the full width and take no title: the first format is the date itself, and a title would leave September's dates no room at 375px. A photo with no date reads "Not in this photo" in their place.
+  - For a frame, the paper: the Fit tiles, then Border, Colour (White, Black, Beige, Paper, each name after a 10px swatch of the paper edged in Faint Ink; dimmed while nothing surrounds the photo) and Corners. Fit's paper grows to exactly its shape, the print centred and the tight side keeping its border; it adds paper, never crops.
+  - Then what it prints: Camera (Off, Camera only, Camera & exposure); Place, its name in a field (empty prints nothing), filled from OpenStreetMap as a photo with GPS opens, with a locate button after it that names the place again (dimmed for a photo without GPS); then Date and Time, each its title and its formats. A photo with no date reads "No date in this photo" in their place.
   - Slice shows Columns (three to start) and what it will export.
 - A pinch or drag on the framed print changes the crop; the Reset crop pill then sits at the print's top edge. What the file carries is not a tool: removing it lives in the Export sheet, and what the original carries in its own sheet.
 
 ### Inputs / Fields
 - **Style:** `surface-2`, a hairline, 12px radius, body type; 36px as a line's control (Place, the custom ratio). The custom ratio fields set JetBrains Mono and centre their text around a mono colon. An empty or bad number edges only its own field in Signal Red (and marks it `aria-invalid`), with the error words under the line.
 - **Focus:** a 2px Ink ring, 2px out, on `:focus-visible` alone, so a keyboard sees it and a finger never does. A text field shows its caret instead; a link row's ring sits inside its group. In the crop view the photo takes focus: arrows move the box (Shift for bigger steps), plus and minus resize it. Cmd, Ctrl and Alt combinations stay the browser's.
-- **Toggle:** a 52 × 32 pill, `control` grey when off (on Light, edged inside in Faint Ink so it can be found on a white row) and the ink fill when on. Its knob slides in 0.2s. It takes taps out to its row's 56px height, or its tool line's 44px (Place).
+- **Toggle:** a 52 × 32 pill, `control` grey when off (on Light, edged inside in Faint Ink so it can be found on a white row) and the ink fill when on. Its knob slides in 0.2s. It takes taps out to its row's 56px height. Only the sheets have toggles.
 - **No sliders.** A setting with a few good values is a segmented control of them; a drag to an exact percentage was more choice than a print needs.
 
 ### Navigation
@@ -397,7 +400,7 @@ Porter's tab bar and top band.
 - **The current tab:** opens into an inverse pill with its name beside the icon; the old one folds back as the new one opens (320ms). A pressed tab takes a light ink wash. A finger sliding across the bar switches as it goes.
 - **Export:** a 56px floating pill at the trailing edge, its share glyph and its name in Control type at 600, so it reads as the way out and not as another tab. It opens the Export sheet.
 - **Placement:** the tab bar never moves, whatever the tool.
-- **The top band:** the title in Display type 4px inside the gutter (20px from the edge on a phone, 36px from 740px, 68px on a desk): the photo's name, or Frame with none open. It is centred on a 52px band with its readout under it. On the trailing edge, where Porter keeps Settings: Original (an info glyph; the original's metadata and file, in the sheet) and Close (back to the empty screen) once a photo is open, Settings with none. All are 36px `surface-2` icon buttons, 8px apart, each with a 44px hit area.
+- **The top band:** the title in Display type 4px inside the gutter (20px from the edge on a phone, 36px from 740px, 68px on a desk): the photo's name, or Frame with none open. It is centred on a 52px band with its readout under it. On the trailing edge, where Porter keeps Settings: Photo info (an info glyph; the original's metadata and file, in the sheet) and Close (back to the empty screen) once a photo is open, Settings with none. All are 36px `surface-2` icon buttons, 8px apart, each with a 44px hit area.
 - **Preview:** a tap on the framed print (Enter or Space from the keyboard) shows the output alone, filling the screen inside the safe areas, with one line under it in Muted Ink, 12px at 500: "Tap anywhere to close" ("Click" with a mouse), centred over the home indicator. It fades in once the print has landed. A tap anywhere or Esc leaves it; the line is a button, so a keyboard and VoiceOver have a way out. Going in, the print travels and grows to the middle (350ms, the iOS curve) while the editor fades around it (220ms, ease-out); coming out reverses it. A view transition, so it cuts where they don't exist, and with Motion off. A finger that moves less than 6px is a tap and moves nothing; past that it drags the photo, as before. The crop view takes no tap.
 
 ### Export button (signature)
@@ -410,11 +413,11 @@ The primary pill opens the Export sheet, then shows the progress of the work the
 - **Style:** Porter's: a floating-chrome card (20px corners) with a 20px ink icon, a title in body-strong ("Shared.") and a muted note. A failure sets its title and glyph in Signal Red ("Couldn’t open this photo.").
 - **Motion:** it springs in from above, 8px under the status bar (320ms, ease-spring), stays 3.2s and leaves upward (240ms); a tap sends it away sooner. A failure stays until tapped, with a close glyph at its end. Hidden live regions read every notice out: a failure at once as an alert, the rest politely. It is absolutely placed, never fixed, so iOS never colours the status bar from it.
 
-### Sheet: Export, Original and Settings
+### Sheet: Export, Photo info and Settings
 - **Style:** Porter's phone sheet: a `surface` dialog with a `control` edge and 38px corners, floating 8px from the sides and the bottom, a 56 × 5 grabber, then a 52px head row (the title in Headline type, a Close icon button). On a phone the grabber shows and Close is kept for VoiceOver only; from 740px, or with a mouse, there is no grabber and Close shows. Pharos's body: a plain block 16px in from the sheet's sides that scrolls under the fixed grabber and head (its groups never shrink). Each section label sits 6px in, in a 32px row 12px above its group, 24px between sections. Groups of 56px rows with 32px `surface-3` icon tiles; a choice fills the rest of its row after a 4.5em title, so the controls in a group start in line. Notes sit 8px under their group.
-- **One dialog, three faces.** Export opens from the Export button, Original from the info button, Settings from the gear; each sets the title, and the same body, detents and motion serve all three.
+- **One dialog, three faces.** Export opens from the Export button, Photo info from the info button, Settings from the gear; each sets the title, and the same body, detents and motion serve all three.
 - **Export contents:** the readout in mono under its title, following every choice below; Metadata (Remove metadata, first, so it is in sight at the sheet's first height); File (Format: JPEG or PNG; Quality: High q92, Medium q80, Low q60, dimmed for PNG), with its note. Under the list, clear of the home indicator, one primary block button: Share where the browser can share files (the iOS share sheet), Save where it can't (a download). It closes the sheet and starts the export.
-- **Original contents:** Metadata (place, altitude, when, camera and lens with their serials, exposure, mode, software, artist, copyright, description: whichever it has), with a note on whether the export keeps it; File (type and size, pixels, colour profile).
+- **Photo info contents:** Metadata (location, altitude, when, camera and lens with their serials, exposure, mode, software, artist, copyright, description: whichever it has), with a note on whether the export keeps it; File (type and size, pixels, colour profile).
 - **Settings contents:** Appearance (Theme, Motion), About (Version, from the service worker's cache name; Source code, License and Report a problem, each a link out to GitHub with an arrow), then the legal notes (no warranty; OpenStreetMap attribution; the libraries' and fonts' licences; camera names as their owners' trademarks) and a muted line on privacy.
 - **Placement:** upright under 740px, Porter's detents: it opens at medium (its top 48% down) and drags up to large (10px under the status bar); between them it follows the finger and settles on the nearer one, and pulled down from medium it closes. Export is short, so it opens as tall as its content, whole at once, and only drags down, to close. From 740px, and on its side from 560px, Porter's right-hand panel, 400px, 16px from the right edge and `--float-y` from the top and bottom (16px past the larger of the top and bottom insets), 20px corners. A phone on its side gets the panel, with its grabber and no detents.
 - **Backdrop:** the canvas at 70% with a 6px blur on a phone; the wide scrim (no blur) wherever the sheet is the 400px right-hand panel.
@@ -467,7 +470,7 @@ The box moves when dragged from inside and resizes from a dragged corner, and a 
 - **Don't** add hue to the chrome. Signal Red, with words, is the only colour the interface carries.
 - **Don't** put drop shadows or glass on chrome. Blur belongs only behind overlays and over the photo.
 - **Don't** use theme tokens over the photo. Use the media set.
-- **Don't** let print colours or measurements follow the interface. They live in `THEMES` and `K` in `frame.js`.
+- **Don't** let print colours or measurements follow the interface. They live in `PAPERS` and `K` in `frame.js`.
 - **Don't** make the mono face bold, or set uppercase outside section labels.
 - **Don't** let the document scroll or zoom, or let controls stretch past 560px on an iPad.
 - **Don't** show a focus ring to a finger: draw it on `:focus-visible` only.
