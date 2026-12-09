@@ -227,14 +227,14 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 .crop-bar > .gr-icon-btn { position: relative; }
 .crop-bar > .gr-icon-btn::after { content: ""; position: absolute; inset: -4px; }
 
-/* The date's formats, Camera's three and the paper's colours take what their words need, 4px from their edges rather than 12px, and share
+/* The date's formats and Camera's three take what their words need, 4px from their edges rather than 12px, and share
    the rest: a long month's (Sep 30, 2026 · Sep 2026 · September 30) fit the 270px a 375px phone leaves, as do
    Camera's (Camera & exposure is 112px). Camera's Off keeps 12px. */
-:is(.stamp, .fitted, .swatches) .gr-seg { grid-auto-columns: auto; }
-:is(.stamp, .fitted, .swatches) .gr-seg__opt { padding: 0 var(--space-4); white-space: nowrap; overflow: hidden; }
-/* Each paper colour's swatch before its name, edged in Faint Ink so White and Black show on either track. */
-.swatch { display: inline-block; flex: none; width: 10px; height: 10px; margin-right: var(--space-6); border-radius: var(--radius-full);
-  vertical-align: -1px; box-shadow: inset 0 0 0 1px var(--ink-faint); }
+:is(.stamp, .fitted) .gr-seg { grid-auto-columns: auto; }
+:is(.stamp, .fitted) .gr-seg__opt { padding: 0 var(--space-4); white-space: nowrap; overflow: hidden; }
+/* A paper colour's tile picture: its swatch, 24px in Fit's 28px glyph box, edged in Faint Ink so White and Black
+   show on the canvas and on the marker. */
+.swatch { display: block; width: 24px; height: 24px; margin: 2px; border-radius: var(--radius-full); box-shadow: inset 0 0 0 1px var(--ink-faint); }
 .fitted .gr-seg__opt:first-child { padding: 0 var(--space-12); }
 
 /* The tab bar, as Porter's: a floating 56px pill that hugs the tools, each its icon alone, the current one opened into
@@ -296,14 +296,12 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 .notice__close { margin: -6px -6px -6px auto; border: 0; background: none; color: var(--ink-muted); }
 /* Words for a screen reader alone. */
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-/* Focus: an ink ring for the keyboard alone (:focus-visible never matches a tap), following each control's shape. It
-   overrides GR III's outline: none. A text field matches on every tap, so it shows its caret instead. */
-:root :focus-visible:not(.gr-field__input) { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* Focus draws no ring, from a tap or the keyboard, as GR III's components (the owner's choice); some phone browsers
+   ring a tapped control or a sheet's first button. */
+:root :focus { outline: none; }
 /* The browser's own marks carry no hue either: iOS draws the caret and a selection in its blue. */
 :root { caret-color: var(--ink); }
 ::selection { background: color-mix(in srgb, var(--ink) 24%, transparent); }
-/* A link row fills its group, which clips: its ring sits inside, on the group's curve. */
-.s-body a.gr-row:focus-visible { outline-offset: -2px; border-radius: var(--radius-lg); }
 
 /* Settings: Pharos's sheet (Porter's, in plain CSS). On a phone it floats 8px from the sides and the bottom, all four
    corners concentric with the screen's, over a screen frosted toward the canvas. Its grabber and head row hold still and
@@ -367,7 +365,7 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 /* Segmented control: equal segments, the selected one a marker that springs to the new choice. */
 .gr-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
 .seg { position: relative; isolation: isolate; }
-.seg[inert] { opacity: .4; }
+:is(.seg, .tiles)[inert] { opacity: .4; }
 .seg-thumb {
   position: absolute; top: 0; left: 0; z-index: 1; pointer-events: none;
   border-radius: calc(var(--radius-md) - var(--space-4)); background: var(--control);

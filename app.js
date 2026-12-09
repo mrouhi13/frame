@@ -39,7 +39,7 @@
   const SLICE = { cols: 3, rows: 1 };
   const UPRIGHT = { q: 0, flip: false };
   // The paper's colours (F.PAPERS), in order.
-  const PAPERS = [['white', 'White'], ['black', 'Black'], ['beige', 'Beige'], ['paper', 'Paper']];
+  const PAPERS = [['white', 'White'], ['black', 'Black'], ['beige', 'Beige'], ['paper', 'Paper'], ['blue', 'Blue']];
   // Border and Corners in four steps: none, half the measured, the measured (the default, Medium), half as much again.
   const steps = (v, names) => [0, 0.5, 1, 1.5].map((f, i) => ({ id: String(+(v * f).toFixed(2)), label: names[i] }));
   const REPO = 'https://github.com/mrouhi13/frame';
@@ -227,12 +227,12 @@
       h('rect', { x: 14 - w / 2, y: 14 - ht / 2, width: w, height: ht, rx: 2, fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeDasharray: dashed ? '3 2.5' : undefined }),
       inner && h('rect', { x: 14 - iw / 2, y: 14 - ih / 2, width: iw, height: ih, rx: 1, fill: 'currentColor' }));
   }
-  // Shapes to choose from (a crop ratio, a Fit): each its glyph over its name, the chosen one on a marker that springs
-  // to it, as Seg's does.
-  function Tiles({ label, value, onChange, items }) {
+  // Shapes to choose from (a crop ratio, a Fit, a paper colour): each its glyph over its name, the chosen one on a marker
+  // that springs to it, as Seg's does; `off` dims it and takes no taps.
+  function Tiles({ label, value, onChange, items, off }) {
     const ref = useRef(null);
     useMarker(ref, value, '.tile.is-active');
-    return h('div', { ref, className: 'tiles', role: 'radiogroup', 'aria-label': label },
+    return h('div', { ref, className: 'tiles', role: 'radiogroup', 'aria-label': label, inert: off ? '' : undefined },
       h('span', { className: 'marker tile-thumb', 'aria-hidden': true }),
       items.map((it) => h('button', {
         key: it.id, type: 'button', role: 'radio', 'aria-checked': it.id === value, className: 'tile' + (it.id === value ? ' is-active' : ''), onClick: () => onChange(it.id),
@@ -860,10 +860,10 @@
                 items: FITS.map((id) => ({ id, label: id === 'off' ? 'Off' : id, glyph: h(Glyph, { ratio: id === 'off' ? rect.w / rect.h : id.split(':').reduce((a, b) => a / b), inner: rect.w / rect.h }) })),
               })),
               stepLine('border', 'Border', steps(DEFAULTS.border, ['None', 'Thin', 'Medium', 'Wide'])),
-              // The paper's colour, each with a swatch; nothing to colour while the photo has nothing around it.
-              h('div', { className: 'line swatches' }, title('Colour'), h(Seg, {
+              // The paper's colour, a swatch over each name; nothing to colour while the photo has nothing around it.
+              h('div', { className: 'line' }, title('Colour'), h(Tiles, {
                 label: 'Paper colour', off: bare, value: opts.paper, onChange: (v) => set('paper', v),
-                options: PAPERS.map(([id, name]) => ({ id, label: h(React.Fragment, null, h('span', { className: 'swatch', style: { background: F.PAPERS[id].bg }, 'aria-hidden': true }), name) })),
+                items: PAPERS.map(([id, name]) => ({ id, label: name, glyph: h('span', { className: 'swatch', style: { background: F.PAPERS[id].bg }, 'aria-hidden': true }) })),
               })),
               // Without a border the photo's corners stay square (layout() in frame.js), so Corners doesn't apply.
               stepLine('radius', 'Corners', steps(DEFAULTS.radius, ['Square', 'Small', 'Medium', 'Large']), !opts.border)),

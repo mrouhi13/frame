@@ -98,6 +98,7 @@
     black: { bg: '#0c0c0d', ink: '#f2f2f0', muted: '#a3a3a0' },
     beige: { bg: '#e4d7c1', ink: '#2a241b', muted: '#665b4a' },
     paper: { bg: '#f4f0e6', ink: '#1a1815', muted: '#64605a' },
+    blue: { bg: '#b7c9d3', ink: '#141b20', muted: '#45535c' },
   };
   const MONO = '"JetBrains Mono", "SF Mono", ui-monospace, Menlo, monospace';
 
