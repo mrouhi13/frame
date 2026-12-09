@@ -50,7 +50,12 @@ Each of our files is an IIFE that assigns to the global object, so `test.js` and
   - **Preview redraws** happen in `useLayoutEffect` keyed on a JSON `key` of everything that affects the drawing. Keep progress and other UI state out of that key: redrawing on every export-progress render made exports several times slower.
   - **Smoothing while moving:** high-quality smoothing costs a redraw about 23 ms (4 ms plain), so while the photo moves (a finger down, redraws under 150 ms apart, or an ease's frames) it draws with `imageSmoothingQuality = 'low'`, then once more at high 150 ms after it stops.
   - **Rotation**: a ResizeObserver calls `ReactDOM.flushSync` so the canvas repaints in the same frame (this avoids a blink).
-  - **Shell**: the layout follows Porter (a sibling app on the same design system; its contract is `~/Projects/teras/porter/docs/design-system.md`): a top band with the tool's name as the display title, the readout as its mono meta line, and Close (back to the empty screen), New (open a photo), Preview (the output alone, full screen; a tap, Close or Esc leaves it) and Settings as icon buttons on the trailing edge; Porter's tab bar at the bottom (at most four tools, the current one an inverse pill with its name) with Export as the round button beside it; a Settings sheet (opening at Porter's medium detent and dragging up to large; a right-hand panel from 740px, or from 560px on its side); and Porter's notice under the status bar.
+  - **Shell**: the layout follows Porter (a sibling app on the same design system; its contract is `~/Projects/teras/porter/docs/design-system.md`): actions sit by what they act on.
+    - **Top band** (the photo's, as Porter's pushed page): Close (back to the empty screen) on the leading edge, the photo's name as the display title (Frame with none open), the readout as its mono meta line, and Open another and Settings as icon buttons on the trailing edge.
+    - **Preview:** a tap on the framed photo (Enter or Space from the keyboard) shows the output alone, full screen; a tap, Close or Esc leaves it. A finger that moves under 6px is a tap and moves nothing (the `tap` ref in `onPointer`); the crop view takes no tap.
+    - **Bottom:** Porter's tab bar (Crop, Frame, Slice: the tools that shape the picture; the current one an inverse pill with its name) and Export beside it, a labelled pill that opens the Export sheet. While a file waits for iOS's fresh tap it reads Share and shares at once.
+    - **One sheet, two faces** (`sheetFor`): Export (the readout, Remove metadata, Format and Quality, what the photo carries, the original file, and Share or Save pinned at its foot, which closes the sheet and starts the export) and Settings (Appearance, About). It opens at Porter's medium detent and drags up to large; a right-hand panel from 740px, or from 560px on its side.
+    - Porter's notice sits under the status bar.
   - **Tools** are built as Porter's Settings are: groups of 56px rows, each its title and a 36px control (segmented, toggle, slider, field). Choices too many for a row sit as chips under its title (`gr-row--stack`). The frame's details live in the Frame tool.
 
 ## Export rules (the user's hard requirements)
@@ -66,7 +71,7 @@ Each of our files is an IIFE that assigns to the global object, so `test.js` and
   - Each strip goes to the encoder 64 rows at a time, with a pause after each piece, so the page keeps painting (a whole strip held it still for over 100 ms and the progress ring stalled).
   - The pause uses `MessageChannel`, not `setTimeout`, which Chrome throttles to one call a second in an unfocused page.
 - **Lossless path:** when nothing drawn changes (frame off, no slices, the full JPEG uncropped) and Quality is High, the export reuses the original JPEG bytes, put through `cleanJPEG` when Remove metadata is on. Medium and Low re-encode, since they are asked for to make the file smaller.
-- **Format:** JPEG at q92 by default (Quality in Settings: High q92, Medium q80, Low q60, `QUALITY` in `app.js`); PNG is an option in Settings.
+- **Format:** JPEG at q92 by default (Quality in the Export sheet: High q92, Medium q80, Low q60, `QUALITY` in `app.js`); PNG is an option there too.
 
 ## UI rules
 

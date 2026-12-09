@@ -58,8 +58,10 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 }
 
 /* The top band, as Porter's top-level page: the display title 4px inside the gutter (20px from the edge on a phone, 36px wide), centred on the 52px band,
-   and the icon buttons on the trailing edge (Porter's Settings button, with New beside it). */
+   and the icon buttons on the trailing edge (Porter's Settings button, with Open another beside it). With a photo it is
+   a pushed page's: Close leads, on the gutter as Porter's Back, and the photo's name follows it. */
 .top { grid-area: top; display: flex; align-items: center; gap: var(--space-12); height: 52px; padding: 0 var(--gutter) 0 calc(var(--gutter) + var(--space-4)); }
+.top > .gr-icon-btn { flex: none; margin-left: calc(-1 * var(--space-4)); }
 .top h1 { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 28px/34px var(--font-sans); letter-spacing: -.02em; }
 .top__actions { display: flex; gap: var(--space-8); }
 /* The meta line under the title: the export's readout in mono. */
@@ -227,9 +229,7 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 /* Floating chrome: opaque surface-float edged with the firmer control line; no blur and no shadow. */
 .float { background-color: var(--surface-float); border: 1px solid var(--control); }
 .tabbar { display: flex; gap: var(--space-4); flex: none; min-width: 0; height: var(--size-row); box-sizing: border-box; padding: 7px; border-radius: var(--radius-full); touch-action: none; }
-/* "Metadata" is wider than Porter's widest name: on a 375px phone the tabs sit 2px apart so Export keeps its 16px. */
-@media (max-width: 380px) { .tabbar { gap: 2px; } }
-/* Under 375px (Display Zoom, a small Android) no name fits beside Export: the current tab keeps its pill, as an icon. */
+/* Under 375px (Display Zoom, a small Android) no tab name fits beside Export's: the current tab keeps its pill, as an icon. */
 @media (max-width: 374px) {
   .tabbar > [data-on] { padding: 0 12px; }
   [data-on] > .tab-name { display: none; }
@@ -250,17 +250,18 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
   transition: grid-template-columns var(--dur-panel) var(--ease-out), margin var(--dur-panel) var(--ease-out), opacity 120ms var(--ease-out); }
 .tab-name > span { min-width: 0; overflow: hidden; white-space: nowrap; }
 [data-on] > .tab-name { grid-template-columns: 1fr; margin-left: var(--space-8); opacity: 1; transition-duration: var(--dur-panel), var(--dur-panel), var(--dur-base); }
-.round {
-  appearance: none; position: relative; display: grid; place-items: center; flex: none; width: var(--size-row); height: var(--size-row);
-  box-sizing: border-box; padding: 0; border-radius: var(--radius-full); color: var(--ink); cursor: pointer;
+/* Export, the one way out: a pill as tall as the bar, its icon and its name, so it reads as an action and not a tab.
+   While it works its fill sweeps across with the progress and the name gives way to the percentage; it keeps one width
+   throughout, so the dock never moves. */
+.export-btn {
+  appearance: none; position: relative; display: flex; align-items: center; justify-content: center; gap: var(--space-8); flex: none;
+  min-width: 112px; height: var(--size-row); box-sizing: border-box; padding: 0 var(--space-20) 0 var(--space-16);
+  border-radius: var(--radius-full); color: var(--ink); font: 600 12px/16px var(--font-sans); cursor: pointer;
 }
-.round:disabled:not(.is-busy) { opacity: .4; cursor: default; }
-.round__pct { font: 500 11px/1 var(--font-mono); font-variant-numeric: tabular-nums; }
-.ring { position: absolute; inset: 0; rotate: -90deg; fill: none; stroke-width: 2.5; pointer-events: none; }
-.ring circle { stroke: color-mix(in srgb, currentColor 22%, transparent); }
-.ring .ring__done { stroke: currentColor; stroke-linecap: round; transition: stroke-dashoffset var(--dur-base) linear; }
-/* Ready to share again (iOS needs a fresh tap): Porter's lamp, pulsing until it is tapped. */
-.lamp { position: absolute; top: 10px; right: 10px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: pulse 1.6s ease-in-out infinite; }
+.export-btn:disabled:not(.is-busy) { opacity: .4; cursor: default; }
+.export-btn.is-busy { cursor: default; background-image: linear-gradient(90deg, color-mix(in srgb, var(--ink) 14%, transparent) calc(var(--p) * 100%), transparent 0); }
+.export-btn__pct { font: 500 11px/1 var(--font-mono); font-variant-numeric: tabular-nums; }
+.lamp { position: absolute; top: 8px; right: 12px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: pulse 1.6s ease-in-out infinite; }
 
 /* A notice, as Porter's: one floating banner under the status bar, its icon, a title and a note. Absolute, not fixed
    (the document never scrolls), so iOS never colours the status bar from it. */
@@ -331,14 +332,19 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 .s-note { padding: var(--space-8) var(--space-6) 0; }
 .s-note + .s-note { padding-top: var(--space-6); }
 .s-foot { padding: var(--space-24) var(--space-6) 0; }
+/* Export's head: what it will make, in mono under the title, as the top band's meta line. */
+.s-meta { flex: none; margin: calc(-1 * var(--space-8)) 0 0; padding: 0 var(--space-20) var(--space-12); font: 400 11px/16px var(--font-mono); color: var(--ink-muted); text-wrap: balance; }
+/* Export's action, pinned under the list behind a hairline, clear of the home indicator; the list above keeps 16px. */
+.s-action { flex: none; padding: var(--space-12) var(--space-16) max(16px, var(--sa-b)); border-top: 1px solid var(--line); }
+.s-body:has(+ .s-action) { padding-bottom: var(--space-16); }
 .s-note a, .s-foot a { color: inherit; }
 
 /* Pressed: a control presses in to 0.97 and its fill darkens a step. */
-.gr-btn, .gr-icon-btn, .gr-chip, .gr-seg__opt, .round {
+.gr-btn, .gr-icon-btn, .gr-chip, .gr-seg__opt, .export-btn {
   transition: scale 150ms var(--ease-out), background-color 150ms var(--ease-out), border-color 150ms var(--ease-out),
     color 150ms var(--ease-out), opacity 150ms var(--ease-out);
 }
-.gr-btn:active:not(:disabled), .gr-icon-btn:active, .gr-chip:active:not(:disabled), .round:active:not(:disabled) { scale: .97; background-image: linear-gradient(var(--press), var(--press)); }
+.gr-btn:active:not(:disabled), .gr-icon-btn:active, .gr-chip:active:not(:disabled), .export-btn:active:not(:disabled) { scale: .97; background-image: linear-gradient(var(--press), var(--press)); }
 
 /* Segmented control: equal segments, the selected one a marker that springs to the new choice. */
 .gr-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
@@ -385,6 +391,7 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
   .sheet.closing { animation: panel-out 220ms var(--ease-out) forwards; }
   .sheet::backdrop { background: var(--scrim); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .s-body { padding-bottom: var(--space-12); }
+  .s-action { padding-bottom: var(--space-16); }
 }
 /* A desk (a mouse and room to spare): Frame has no sidebar to push its content in as Porter's and Pharos's do,
    so the gutter doubles and the top band sits 16px lower. An iPad keeps the 32px gutter. */

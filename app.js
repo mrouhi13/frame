@@ -91,12 +91,12 @@
     value && h('span', { className: 'gr-row__value' }, value),
     href && h(Ico, { name: 'external', size: 18 }));
 
-  // At most four, as Porter's tab bar: the frame's details live with the frame.
+  // The tools that shape the picture, at most four as Porter's tab bar: the frame's details live with the frame, and
+  // what the file carries lives with Export.
   const TOOLS = [
     { id: 'crop', label: 'Crop', icon: 'crop' },
     { id: 'frame', label: 'Frame', icon: 'frame' },
     { id: 'slice', label: 'Slice', icon: 'slice' },
-    { id: 'clean', label: 'Metadata', icon: 'shield' },
   ];
 
   async function readPhoto(file) {
@@ -246,11 +246,13 @@
     const [tab, setTab] = useState('crop'); // a photo opens in Crop
     const [preview, setPreview] = useState(false); // the output alone, filling the screen
     const [, setSheetOpen] = useState(false); // a render once it shows, so its segment markers measure
+    const [sheetFor, setSheetFor] = useState('settings'); // the one sheet holds Settings or Export
     // This copy's version: the service worker's cache is named after it (sw.js), so it needs no second place to bump.
     const [version, setVersion] = useState('');
     useEffect(() => { if (window.caches) caches.keys().then((k) => setVersion((k.filter((n) => n.startsWith('frame-')).pop() || '').slice(6))).catch(() => {}); }, []);
     const input = useRef(null), canvas = useRef(null), stage = useRef(null), sheet = useRef(null);
     const pointers = useRef(new Map()), grab = useRef(null);
+    const tap = useRef(null); // where a lone finger went down on the framed photo: lifted there, it opens the preview
     const shown = useRef(null); // the latest file picked: an earlier pick that answers later is dropped
     const looked = useRef(null); // the photo whose place is being looked up: an answer for any other is dropped
     const busy = progress >= 0;
@@ -268,7 +270,7 @@
     // Upright, between the medium and large detents it follows the finger and settles on the nearer one; down past 120px
     // (or 40px with a flick) from medium it closes, dropping from where the finger left it; less springs it back.
     useEffect(() => {
-      const d = sheet.current, list = d.querySelector('.s-body');
+      const d = sheet.current, list = d.querySelector('.s-body'); // the same element for both sheets
       let y0 = null, t0 = 0, dy = 0, tall = false;
       // Down moves the face; up, from the medium detent, raises its top edge.
       const drag = (y) => { d.style.setProperty('--drag', Math.max(0, y) + 'px'); d.style.setProperty('--lift', Math.min(0, y) + 'px'); };
@@ -296,7 +298,7 @@
           if (dy > gap + 120 || (flick && dy > gap)) close = true;
           else if (dy > gap / 2 || (flick && dy > 40)) d.dataset.detent = 'medium';
         } else close = dy > 120 || (flick && dy > 40);
-        if (close) closeSettings(); else drag(0);
+        if (close) closeSheet(); else drag(0);
       };
       d.addEventListener('touchstart', start, { passive: true });
       d.addEventListener('touchmove', move, { passive: false });
@@ -490,9 +492,10 @@
         e.currentTarget.setPointerCapture(e.pointerId);
         m.set(e.pointerId, { x: e.clientX, y: e.clientY });
         grab.current = cropView && m.size === 1 ? cornerAt(e) : null;
+        tap.current = !cropView && m.size === 1 ? { x: e.clientX, y: e.clientY } : null;
         return;
       }
-      if (e.type !== 'pointermove') { m.delete(e.pointerId); grab.current = null; return; }
+      if (e.type !== 'pointermove') { m.delete(e.pointerId); grab.current = null; if (e.type === 'pointercancel') tap.current = null; return; }
       if (!L) return;
       if (!m.has(e.pointerId)) {
         // A mouse over a corner shows that it resizes.
@@ -502,6 +505,9 @@
         }
         return;
       }
+      // A tap's jitter moves nothing, so it can't leave a Reset crop behind; past 6px it is a drag, and its first move
+      // covers the whole way from where the finger went down.
+      if (tap.current) { if (Math.hypot(e.clientX - tap.current.x, e.clientY - tap.current.y) < 6) return; tap.current = null; }
       if (cropView && !opts.hinted) set('hinted', true);
       if (grab.current && m.size === 1) {
         const [px, py] = toPhoto(e), [ax, ay] = grab.current, base = F.cropRect(photo.W, photo.H, ratio, 1, 0, 0);
@@ -520,6 +526,9 @@
       const pinch = after.length > 1 ? dist(after) / dist(before) : 1;
       setCrop((c) => zoomTo(c, F.clamp(cropView ? c.zoom / pinch : c.zoom * pinch, 1, 8), c.cx + dir * (m1.x - m0.x) / k, c.cy + dir * (m1.y - m0.y) / k));
     }
+    // On the framed photo a tap, Enter or Space shows the output alone (a click with no pointer is a key's or VoiceOver's).
+    const onTap = (e) => { if (tap.current || e.detail === 0) setPreview(true); tap.current = null; };
+    const onFramedKey = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPreview(true); } };
     // A mouse wheel or a trackpad zooms in and out, where there are no two fingers.
     const onWheel = (e) => setCrop((c) => zoomTo(c, F.clamp(c.zoom * Math.exp(-e.deltaY / 400), 1, 8), c.cx, c.cy));
     // In the crop view, keys do what a drag does: arrows move the box (2% of the photo, 10% with Shift), plus and minus
@@ -555,7 +564,7 @@
           // its settings changed meanwhile.
           if (made !== live.current) return say({ icon: 'alert', title: 'The photo changed while exporting.', note: 'Tap Export to make it again.' });
           setReady(files);
-          say({ icon: 'share', title: 'Ready to share.', note: what + '. Tap Export again.' });
+          say({ icon: 'share', title: 'Ready to share.', note: what + '. Tap Share again.' });
         }
       } else {
         for (const f of files) {
@@ -602,8 +611,12 @@
     }
 
     const pick = () => input.current.click();
-    const openSettings = () => { sheet.current.dataset.detent = 'medium'; sheet.current.showModal(); setSheetOpen(true); };
-    const closeSettings = () => {
+    // The sheet holds Settings or Export: its content switches before it shows, so it never opens on the other's.
+    const openSheet = (which) => {
+      ReactDOM.flushSync(() => setSheetFor(which));
+      sheet.current.dataset.detent = 'medium'; sheet.current.showModal(); setSheetOpen(true);
+    };
+    const closeSheet = () => {
       const d = sheet.current;
       const shut = () => { d.classList.remove('closing'); d.close(); d.style.removeProperty('--drag'); d.style.removeProperty('--lift'); };
       setSheetOpen(false);
@@ -621,9 +634,8 @@
       : lossless ? 'JPEG · original image data · ' + meta
       : sliced ? parts.length + ' × ' + fmt + ' · ' + parts[0].w + ' × ' + parts[0].h + ' each · ' + meta
       : fmt + ' · ' + L.W + ' × ' + L.H + ' · ' + meta;
-    const current = TOOLS.find((t) => t.id === tab);
+    const forExport = sheetFor === 'export' && !!photo; // the sheet shows Export (only ever opened with a photo)
     const tool = (id, ...children) => h('section', { key: id, className: 'tool' + (tab === id ? ' is-current' : ''), 'aria-label': TOOLS.find((t) => t.id === id).label }, ...children);
-    const ring = 2 * Math.PI * 26;
     // Rows, as Porter's Settings: the title, then the control at the end.
     const toggle = (label, checked, onChange, disabled) => h(G.Toggle, { label, checked, onChange, disabled });
     // A choice: its title, then the segmented control filling the rest of the row.
@@ -657,14 +669,14 @@
 
     return h('div', { className: 'app' + (photo ? '' : ' is-empty') + (preview ? ' is-preview' : '') + (dragging ? ' is-dragging' : '') },
       h('input', { ref: input, type: 'file', accept: 'image/jpeg,image/png,image/x-adobe-dng,.dng', hidden: true, onChange: choose }),
-      // The top band: the tool's name; New and Settings on the trailing edge.
+      // The top band is the photo's, as a pushed page in Porter: Close (back to the empty screen) leading, the photo's name,
+      // then Open another and Settings on the trailing edge. With no photo, Frame and Settings.
       h('header', { className: 'top' },
-        h('h1', null, photo ? current.label : 'Frame'),
+        photo && h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': 'Close photo', disabled: busy, onClick: close }, h(Ico, { name: 'close' })),
+        h('h1', null, photo ? photo.name : 'Frame'),
         h('div', { className: 'top__actions' },
-          photo && h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': 'Close photo', disabled: busy, onClick: close }, h(Ico, { name: 'close' })),
           photo && h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': 'Open another photo', onClick: pick }, h(Ico, { name: 'open' })),
-          photo && h(G.IconButton, { icon: 'maximize', label: 'Preview', onClick: () => setPreview(true) }),
-          h(G.IconButton, { icon: 'settings', label: 'Settings', 'aria-haspopup': 'dialog', onClick: openSettings }))),
+          h(G.IconButton, { icon: 'settings', label: 'Settings', 'aria-haspopup': 'dialog', onClick: () => openSheet('settings') }))),
       h('p', { className: 'meta' }, readout || ' '),
 
       // In the preview a tap anywhere closes it; the photo takes no drags there.
@@ -673,10 +685,13 @@
         photo && h('div', { className: 'shot' },
           h('canvas', {
             key: photo.id, ref: canvas, className: cropView ? 'is-crop' : '',
-            // The crop view takes keys, so a screen reader passes them on to it; the framed view is a picture.
-            role: cropView ? 'application' : 'img', tabIndex: cropView ? 0 : undefined, onKeyDown: cropView ? onKey : undefined,
+            // The crop view takes keys, so a screen reader passes them on to it; the framed view opens the preview, where
+            // it is a picture.
+            role: cropView ? 'application' : preview ? 'img' : 'button', tabIndex: preview ? undefined : 0,
+            onKeyDown: cropView ? onKey : preview ? undefined : onFramedKey, onClick: cropView || preview ? undefined : onTap,
             onPointerDown: onPointer, onPointerMove: onPointer, onPointerUp: onPointer, onPointerCancel: onPointer, onLostPointerCapture: onPointer, onWheel,
-            'aria-label': cropView ? 'Crop box. Drag a corner to resize it, drag inside to move it. Arrow keys move it; plus and minus resize it.' : 'Framed photo. Drag to move the photo, pinch to zoom.',
+            'aria-label': cropView ? 'Crop box. Drag a corner to resize it, drag inside to move it. Arrow keys move it; plus and minus resize it.'
+              : preview ? 'Framed photo.' : 'Framed photo. Tap to see it alone; drag to move the photo, pinch to zoom.',
           }),
           cropView && !opts.hinted && h('div', { className: 'hint-pill', 'aria-hidden': true }, h(Ico, { name: 'move', size: 18 }),
             // Two halves, so a narrow photo breaks the line at the dot.
@@ -757,26 +772,11 @@
               choice('Columns', h(Seg, { label: 'Columns', value: String(slice.cols), onChange: (v) => setSlice((s) => ({ cols: +v, rows: s.rows })), options: ['1', '2', '3', '4', '5'].map((n) => ({ id: n, label: n })) })),
               choice('Rows', h(Seg, { label: 'Rows', value: String(slice.rows), onChange: (v) => setSlice((s) => ({ cols: s.cols, rows: +v })), options: ['1', '2', '3'].map((n) => ({ id: n, label: n })) }))),
             h('p', { key: 'foot', className: 'gr-fineprint' }, sliced ? 'Exports ' + parts.length + ' files, in reading order, and shares them at once.' : 'Pick columns or rows to cut the photo into parts.'),
-          ])),
-
-        tool('clean',
-          h(G.ListGroup, null, h(G.ListRow, {
-            icon: 'shield', title: 'Remove metadata',
-            subtitle: opts.clean ? 'The file itself carries no place, camera or date' : 'The file keeps what is listed below',
-            trailing: toggle('Remove metadata', opts.clean, (v) => set('clean', v)),
-          })),
-          ...(photo.found.length ? [
-            h(G.SectionLabel, { key: 'label' }, 'In this photo'),
-            h(G.ListGroup, { key: 'found', className: 'found' }, photo.found.map(([icon, title, sub]) => h(Row, { key: title, icon, title, sub }))),
-          ] : [
-            h('p', { key: 'none', className: 'note' }, 'This photo carries no camera, date or place data.'),
-          ]),
-          h(G.SectionLabel, { key: 'file-label' }, 'File'),
-          h(G.ListGroup, { key: 'file', className: 'found' }, photo.file.map(([icon, title, sub]) => h(Row, { key: title, icon, title, sub }))),
-          h('p', { key: 'file-note', className: 'gr-fineprint' }, 'The colour profile always stays, so colours look the same everywhere.'))),
+          ]))),
 
       // The tab bar, as Porter's: the tools in a floating pill, the current one an inverse pill with its name; then
-      // Export, which rings with its progress.
+      // Export, the one way out: it opens the Export sheet and sweeps with its progress; once iOS wants a fresh tap, it
+      // shares the files waiting at once.
       // Only with a photo: until then the empty state's button is the one way in.
       photo && h('div', { className: 'dock' },
         h('nav', { className: 'tabbar float', 'aria-label': 'Tools', onPointerDown: scrub, onPointerMove: scrub },
@@ -785,13 +785,12 @@
             'aria-label': t.label, 'aria-current': tab === t.id ? 'page' : undefined, onClick: () => setTab(t.id),
           }, h(Ico, { name: t.icon }), h('span', { className: 'tab-name', 'aria-hidden': true }, h('span', null, t.label))))),
         h('button', {
-          type: 'button', className: 'round float' + (busy ? ' is-busy' : ''), 'aria-label': ready ? 'Share' : busy ? 'Exporting' : 'Export',
-          disabled: busy || customBad, onClick: exportFrame,
+          type: 'button', className: 'export-btn float' + (busy ? ' is-busy' : ''), style: busy ? { '--p': progress } : undefined,
+          'aria-label': busy ? 'Exporting' : undefined, 'aria-haspopup': ready ? undefined : 'dialog',
+          disabled: busy || customBad, onClick: ready ? exportFrame : () => openSheet('export'),
         },
-          busy ? h('span', { className: 'round__pct' }, Math.round(progress * 100) + '%') : h(G.Icon, { name: 'share', size: 22 }),
-          busy && h('svg', { className: 'ring', viewBox: '0 0 56 56', 'aria-hidden': true },
-            h('circle', { cx: 28, cy: 28, r: 26 }),
-            h('circle', { cx: 28, cy: 28, r: 26, className: 'ring__done', strokeDasharray: ring, strokeDashoffset: ring * (1 - progress) })),
+          h(G.Icon, { name: 'share', size: 22 }),
+          busy ? h('span', { className: 'export-btn__pct' }, Math.round(progress * 100) + '%') : h('span', null, ready ? 'Share' : 'Export'),
           ready && h('i', { className: 'lamp', 'aria-hidden': true }))),
 
       // Read out from the live regions below, which are always there; a region mounted with its words is often missed.
@@ -805,18 +804,30 @@
       // A failure interrupts. Blank while exporting, so the same failure again is read again.
       h('p', { className: 'sr-only', role: 'alert' }, !busy && notice && notice.danger ? notice.title + ' ' + (notice.note || '') : ''),
 
+      // One sheet, two faces: Export (everything about the file that leaves, and the one button that sends it) or
+      // Settings (the app's own). The body stays one element, so the drag above always finds it.
       h('dialog', {
-        ref: sheet, className: 'sheet', 'aria-labelledby': 'settings-title',
-        onCancel: (e) => { e.preventDefault(); closeSettings(); },
+        ref: sheet, className: 'sheet', 'aria-labelledby': 'sheet-title',
+        onCancel: (e) => { e.preventDefault(); closeSheet(); },
         // A tap on the backdrop closes it; a key's click (at 0, 0) on a control inside never does.
-        onClick: (e) => { const r = sheet.current.getBoundingClientRect(); if (e.target === sheet.current && (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right)) closeSettings(); },
+        onClick: (e) => { const r = sheet.current.getBoundingClientRect(); if (e.target === sheet.current && (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right)) closeSheet(); },
       },
         h('div', { className: 'grab', 'data-grab': '', 'aria-hidden': true }),
         h('div', { className: 's-head', 'data-grab': '' },
-          h('h2', { id: 'settings-title' }, 'Settings'),
-          h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': 'Close Settings', onClick: closeSettings }, h(Ico, { name: 'close' }))),
-        h('div', { className: 's-body' },
-          h(G.SectionLabel, null, 'Export'),
+          h('h2', { id: 'sheet-title' }, forExport ? 'Export' : 'Settings'),
+          h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': forExport ? 'Close Export' : 'Close Settings', onClick: closeSheet }, h(Ico, { name: 'close' }))),
+        // What Export will make, as the top band's readout says it, following the choices below.
+        forExport && h('p', { className: 's-meta', 'data-grab': '' }, readout),
+        h('div', { className: 's-body' }, h(React.Fragment, { key: forExport ? 'export' : 'settings' }, ...(forExport ? [
+          // Private by default: what the file will carry comes first, in sight at the sheet's first height.
+          h(G.SectionLabel, null, 'Metadata'),
+          h(G.ListGroup, null, h(G.ListRow, {
+            icon: 'shield', title: 'Remove metadata',
+            subtitle: opts.clean ? 'The file itself carries no place, camera or date' : 'The file keeps what is listed below',
+            trailing: toggle('Remove metadata', opts.clean, (v) => set('clean', v)),
+          })),
+          !photo.found.length && h('p', { className: 'gr-fineprint s-note' }, 'This photo carries no camera, date or place data.'),
+          h(G.SectionLabel, null, 'File'),
           h(G.ListGroup, null,
             h('div', { className: 'gr-row' },
               h('span', { className: 'gr-row__tile' }, h(G.Icon, { name: 'photo', size: 20 })),
@@ -829,6 +840,15 @@
           h('p', { className: 'gr-fineprint s-note' }, opts.format === 'png'
             ? 'PNG keeps every pixel as drawn, at several times the size of a JPEG.'
             : 'High keeps the most detail. Medium is about half its size, and Low smaller still, for sharing.'),
+          // What Remove metadata takes out, after the file's choices: up to 13 rows.
+          ...(photo.found.length ? [
+            h(G.SectionLabel, null, 'In this photo'),
+            h(G.ListGroup, { className: 'found' }, photo.found.map(([icon, title, sub]) => h(Row, { key: title, icon, title, sub }))),
+          ] : []),
+          h(G.SectionLabel, null, 'Original'),
+          h(G.ListGroup, { className: 'found' }, photo.file.map(([icon, title, sub]) => h(Row, { key: title, icon, title, sub }))),
+          h('p', { className: 'gr-fineprint s-note' }, 'The colour profile always stays, so colours look the same everywhere.'),
+        ] : [
           h(G.SectionLabel, null, 'Appearance'),
           h(G.ListGroup, null,
             // Theme: the segmented control fills the row, as Porter's.
@@ -846,7 +866,12 @@
           h('p', { className: 'gr-fineprint s-note' }, 'Free and open source, provided as is, without warranty of any kind. Keep your originals.'),
           h('p', { className: 'gr-fineprint s-note' }, 'Place names ', h('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener' }, '© OpenStreetMap contributors'),
             '. Built with React and exifr (MIT), set in Inter and JetBrains Mono (SIL OFL 1.1). Camera names are trademarks of their owners.'),
-          h('p', { className: 'gr-fineprint s-foot' }, 'Frame keeps your photos on this device. Only while Place is on is a photo’s GPS position sent, to OpenStreetMap, to name its place.'))));
+          h('p', { className: 'gr-fineprint s-foot' }, 'Frame keeps your photos on this device. Only while Place is on is a photo’s GPS position sent, to OpenStreetMap, to name its place.'),
+        ]))),
+        // Export's one action, pinned under the list so it stays in reach however far the list scrolls. iOS shares
+        // (to Photos and anywhere else); a browser without sharing saves the file.
+        forExport && h('div', { className: 's-action' },
+          h(G.Button, { variant: 'primary', block: true, icon: 'share', disabled: busy || customBad, onClick: () => { closeSheet(); exportFrame(); } }, navigator.canShare ? 'Share' : 'Save'))));
   }
 
   ReactDOM.createRoot(document.getElementById('root')).render(h(App));

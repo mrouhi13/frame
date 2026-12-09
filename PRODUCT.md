@@ -41,7 +41,7 @@ Three things together set Frame apart:
 - **Fit:** the frame's paper grows to exactly Instagram's 1:1, 4:5, 3:4 or 9:16, with the print centred on it, so Instagram shows it whole. It adds paper only and never crops the photo.
 - **Details:** camera, settings, place, and date and time, each of which can be turned off. The place starts off; turned on, it is looked up from the photo's GPS and can be edited. The date reads Dec 02, 2026, Dec 2026 or December 02; the time shows the hour alone, 24-hour or 12-hour.
 - **Slice:** a grid of up to 5 × 3. It is available only with the frame off.
-- **Metadata:** remove it (on by default), with a list of what the photo carries.
+- **Metadata:** remove it (on by default), with a list of what the photo carries. It sits in the Export sheet, beside Format and Quality, since it is about the file that leaves.
 
 **Export:** JPEG by default, at High, Medium or Low quality (High unless changed), with PNG as an option. When nothing drawn changes and quality is High, the original JPEG data is kept byte for byte.
 
