@@ -295,7 +295,8 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
   translate: 0 var(--drag, 0px); transition: translate var(--dur-push) var(--ease-ios), top var(--dur-push) var(--ease-ios);
 }
 /* Porter's detents, upright: it opens at medium (from 48% down) and drags up to large (10px under the status bar).
-   Matches DETENTS in app.js; a phone on its side gets the panel. */
+   Export opens at "fit", which sets no top: the sheet is as tall as its content. Matches DETENTS in app.js; a phone on
+   its side gets the panel. */
 @media (max-width: 559px), (max-width: 739px) and (orientation: portrait) {
   .sheet[data-detent="medium"] { top: calc(48% + var(--lift, 0px)); }
   .sheet[data-detent="large"] { top: calc(var(--sa-t) + 10px); }
@@ -329,7 +330,7 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 /* Export's head: what it will make, in mono under the title, as the top band's meta line. */
 .s-meta { flex: none; margin: calc(-1 * var(--space-8)) 0 0; padding: 0 var(--space-20) var(--space-12); font: 400 11px/16px var(--font-mono); color: var(--ink-muted); text-wrap: balance; }
 /* Export's action, pinned under the list behind a hairline, clear of the home indicator; the list above keeps 16px. */
-.s-action { flex: none; padding: var(--space-12) var(--space-16) max(16px, var(--sa-b)); border-top: 1px solid var(--line); }
+.s-action { flex: none; padding: var(--space-12) var(--space-16) max(16px, var(--sa-b)); }
 .s-body:has(+ .s-action) { padding-bottom: var(--space-16); }
 .s-note a, .s-foot a { color: inherit; }
 
@@ -417,11 +418,16 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 .stage canvas { view-transition-name: print; }
 ::view-transition-group(print) { animation-duration: var(--dur-push); animation-timing-function: var(--ease-ios); }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--dur-base); animation-timing-function: var(--ease-out); }
-.app.is-preview { grid-template: "stage" minmax(0, 1fr) / minmax(0, 1fr); max-width: none; padding-bottom: var(--sa-b); }
+.app.is-preview { grid-template: "stage" minmax(0, 1fr) "hint" auto / minmax(0, 1fr); max-width: none; padding-bottom: var(--sa-b); cursor: zoom-out; }
 .is-preview > :is(.top, .meta, .panel, .dock) { display: none; }
-.is-preview .stage { margin: var(--space-16); cursor: zoom-out; }
+.is-preview .stage { margin: var(--space-16) var(--space-16) 0; }
 .is-preview .stage canvas { pointer-events: none; }
-.preview-close { place-self: start end; z-index: 1; }
+/* The way out: one muted line under the print, there once the print has landed. */
+.preview-hint { grid-area: hint; justify-self: center; height: 44px; margin: 0; padding: 0 var(--space-16); border: 0; border-radius: var(--radius-full); background: none;
+  color: var(--ink-muted); font: 500 12px/16px var(--font-sans); cursor: inherit; animation: fade-in var(--dur-base) var(--ease-out) var(--dur-push) both; }
+/* With Motion off or Reduce Motion the print doesn't travel, so its way out is there at once (the global rule keeps delays). */
+:root[data-motion="off"] .preview-hint { animation: none; }
+@media (prefers-reduced-motion: reduce) { .preview-hint { animation: none; } }
 .gr-icon-btn:disabled { opacity: .4; cursor: default; scale: 1; background-image: none; }
 /* A phone, upright or on its side (Porter's `phone`): the sheet shows its grabber and pulls down to close; Close is
    left to VoiceOver. Matches PHONE in app.js. */

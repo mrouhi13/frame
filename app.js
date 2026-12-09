@@ -624,10 +624,11 @@
     }
 
     const pick = () => input.current.click();
-    // The sheet holds Settings or Export: its content switches before it shows, so it never opens on the other's.
+    // The sheet holds Settings, Export or the Original: its content switches before it shows, so it never opens on
+    // another's. Export is short, so it fits its content ('fit' has no top in app.css) and drags only down, to close.
     const openSheet = (which) => {
       ReactDOM.flushSync(() => setSheetFor(which));
-      sheet.current.dataset.detent = 'medium'; sheet.current.showModal(); setSheetOpen(true);
+      sheet.current.dataset.detent = which === 'export' ? 'fit' : 'medium'; sheet.current.showModal(); setSheetOpen(true);
     };
     const closeSheet = () => {
       const d = sheet.current;
@@ -680,7 +681,8 @@
       if (b && b.dataset.tab !== tab) setTab(b.dataset.tab);
     };
 
-    return h('div', { className: 'app' + (photo ? '' : ' is-empty') + (preview ? ' is-preview' : '') + (dragging ? ' is-dragging' : '') },
+    // In the preview a tap anywhere closes it, the margins and the hint included.
+    return h('div', { className: 'app' + (photo ? '' : ' is-empty') + (preview ? ' is-preview' : '') + (dragging ? ' is-dragging' : ''), onClick: preview ? () => showPreview(false) : undefined },
       h('input', { ref: input, type: 'file', accept: 'image/jpeg,image/png,image/x-adobe-dng,.dng', hidden: true, onChange: choose }),
       // The top band: the photo's name, with what the original carries (its own sheet) and Close, back to the empty
       // screen, on the trailing edge. With no photo, Frame and Settings: the app's own choices wait there.
@@ -693,8 +695,8 @@
             : h(G.IconButton, { icon: 'settings', label: 'Settings', 'aria-haspopup': 'dialog', onClick: () => openSheet('settings') }))),
       h('p', { className: 'meta' }, readout || ' '),
 
-      // In the preview a tap anywhere closes it; the photo takes no drags there.
-      h('div', { className: 'stage', ref: stage, onClick: preview ? () => showPreview(false) : undefined },
+      // In the preview the photo takes no drags.
+      h('div', { className: 'stage', ref: stage },
         // The hint rides on the photo itself, so it points at what moves.
         photo && h('div', { className: 'shot' },
           h('canvas', {
@@ -712,7 +714,6 @@
             h('span', null, h('span', null, 'Drag a corner to resize ·'), ' ', h('span', null, 'inside to move'))),
           !cropView && !preview && crop.framed && moved && h('button', { type: 'button', className: 'hint-pill crop-pill', onClick: () => setCropTo(centre()) },
             h(Ico, { name: 'crop', size: 18 }), 'Reset crop')),
-        preview && h('button', { type: 'button', className: 'gr-icon-btn preview-close', 'aria-label': 'Close preview', autoFocus: true }, h(Ico, { name: 'close' })),
         !photo && h('div', { className: 'empty' },
           // The icon's two corner marks around the way in: an empty frame waiting for a photo.
           h(Mark), h(Mark),
@@ -721,6 +722,8 @@
           h(G.Button, { variant: 'primary', onClick: pick }, 'Choose a photo')),
         loading && h('div', { className: 'loading', role: 'status' }, h(G.Spinner, { size: 28, label: 'Opening' }), h('span', null, 'Opening ' + loading + '…')),
         dragging && h('div', { className: 'drop' }, h(Ico, { name: 'open', size: 28 }), 'Drop to open')),
+      // Under the print, a quiet line says how out; it is a button, so a keyboard and VoiceOver have a way out too.
+      preview && h('button', { type: 'button', className: 'preview-hint', autoFocus: true }, (matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click') + ' anywhere to close'),
 
       photo && h('div', { className: 'panel' },
         tool('crop',
@@ -753,7 +756,7 @@
         tool('frame',
           h(Seg, {
             label: 'Output', value: look, onChange: setLook,
-            options: [{ id: 'none', label: 'None' }, { id: 'frame', label: 'Frame' }, { id: 'slice', label: 'Slice' }],
+            options: [{ id: 'frame', label: 'Frame' }, { id: 'slice', label: 'Slice' }, { id: 'none', label: 'None' }],
           }),
           ...(look === 'frame' ? [
             h(G.ListGroup, { key: 'look' },
