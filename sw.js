@@ -1,5 +1,5 @@
 // Offline: the app's own files are cached on install. Bump VERSION on every deploy.
-const VERSION = 'frame-v25';
+const VERSION = 'frame-v26';
 const FILES = [
   './', 'index.html', 'app.css', 'app.js', 'frame.js', 'jpeg.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',

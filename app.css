@@ -21,8 +21,9 @@
   --gutter: 16px;
   /* Porter's and Pharos's floating side panels: one gap above and below, clear of the status bar and home indicator. */
   --float-y: calc(16px + max(var(--sa-t), var(--sa-b)));
-  /* The phone's tool panel holds still as tabs change, so the photo above never jumps. */
-  --tool-h: clamp(198px, 30dvh, 300px);
+  /* The phone's tool panel holds still as tabs change, so the photo above never jumps: as tall as the tallest face
+     (Details, 229px), or 30% of a shorter screen, where that face scrolls a little. */
+  --tool-h: clamp(181px, 30dvh, 229px);
 }
 /* The edge a white knob needs to be found on a white surface (3:1, WCAG 1.4.11): Faint Ink on Light. On Dark the white
    knob is its own contrast, so the edge stays Control Grey there. Follows the theme as tokens.css does. */
@@ -68,13 +69,12 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 /* Icon buttons are 36px; their taps are 44px. */
 .gr-icon-btn { position: relative; }
 .gr-icon-btn::after { content: ""; position: absolute; inset: -5px; }
-/* The other controls under 44px get the same: a small button (34px) and a chip (32px) reach 44px, splitting the gap
-   between chips (each inset counts from inside their 1px border); a switch reaches its 56px row (::before, as its knob
-   is ::after). */
-.gr-btn--sm, .gr-chip { position: relative; }
+/* The other controls under 44px get the same: a small button (34px) reaches 44px; a switch reaches its 56px row
+   (::before, as its knob is ::after), or its 44px line in a tool. */
+.gr-btn--sm { position: relative; }
 .gr-btn--sm::after { content: ""; position: absolute; inset: -6px -1px; }
-.gr-chip::after { content: ""; position: absolute; inset: -7px -5px; }
 .gr-toggle::before { content: ""; position: absolute; inset: -12px -8px; }
+.line .gr-toggle::before { inset: -6px -8px; }
 /* An off switch is a light pill holding a white knob: on Light it takes the knob's edge, so it can be found on a white row. */
 .gr-toggle[aria-checked="false"] { box-shadow: inset 0 0 0 1px var(--knob-edge); }
 
@@ -139,7 +139,7 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 }
 
 /* The tool, under the photo: at most a phone's column (Porter's 560px), so an upright iPad's photo grows but its
-   controls don't stretch. Built as Porter's Settings are: groups of 56px rows, each its title and its control. */
+   controls don't stretch. Bare lines on the canvas, no cards: each a title and its control, or a control alone. */
 .panel { grid-area: panel; display: grid; width: 100%; max-width: calc(528px + 2 * var(--gutter)); justify-self: center; box-sizing: border-box; padding: 0 var(--gutter); }
 .tool {
   display: flex; flex-direction: column; gap: var(--space-12); min-width: 0;
@@ -154,17 +154,13 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 .tool:not(.is-current) { display: none; }
 .tool.is-current { animation: tool-in var(--dur-base) var(--ease-out); }
 .tool > * { flex: none; }
-/* A section label sits 24px under the group above it and 12px over its own. */
-.tool > .gr-section-label { margin-top: var(--space-12); }
-/* A footnote under a group, 8px under it. */
-.tool > .gr-fineprint { margin-top: calc(-1 * var(--space-4)); }
+/* A footnote under its control, 8px under it, in line with the titles. */
+.tool .gr-fineprint { margin-top: calc(-1 * var(--space-4)); padding: 0; }
 /* No lone word on a fine print's last line. */
 .gr-fineprint { text-wrap: pretty; }
-.note { align-self: center; max-width: 44ch; margin: 0; padding: 0 var(--space-20); font: 400 12px/16px var(--font-sans); letter-spacing: .01em; color: var(--ink-muted); text-align: center; text-wrap: balance; }
-.note-action { display: flex; justify-content: center; }
 .error { color: var(--danger); animation: fade-in var(--dur-base) var(--ease-out); }
 
-/* Rows, as Porter's: 10px, a 36px control, 10px. The title keeps at least 6 characters. */
+/* Rows, as Porter's (in the sheets): 10px, a 36px control, 10px. The title keeps at least 6 characters. */
 .gr-row { padding: 10px var(--space-14); }
 /* At least 4.5em (Pharos's Settings title), so the controls in a group start in line. */
 .gr-row__title { flex: none; min-width: 4.5em; }
@@ -173,16 +169,21 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 .gr-row .gr-seg { height: var(--size-control); }
 /* What the camera or the file reports is set in mono, as the readout and the print are. */
 .mono, .found .gr-row__sub { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0; }
-/* A row whose choices don't fit beside its title: the title line, then the chips under it, running to the group's edges. */
-.gr-row--stack { flex-direction: column; align-items: stretch; gap: var(--space-8); padding: 10px 0 var(--space-12); }
-.gr-row__line { display: flex; align-items: center; gap: var(--space-14); min-height: var(--size-chip); padding: 0 var(--space-14); }
-/* 6px above and below, taken back by the margin, so the strip's scrolling cuts neither a chip's 44px tap nor its focus ring. */
-.gr-row--stack .gr-chips { margin: calc(-1 * var(--space-6)) 0; padding: var(--space-6) var(--space-14); }
-/* A row holding a field: the field is the row's 36px control and takes the room left. */
-.gr-row > .row-field { flex: 1; min-width: 0; }
-.gr-row .gr-field { min-height: var(--size-control); padding: 0; }
-.gr-row .gr-field__input { min-height: 34px; padding: 8px var(--space-12); }
-.ratio { flex: 1; display: grid; grid-template-columns: 1fr auto 1fr auto; align-items: center; gap: var(--space-8); }
+/* A tool's line: 44px, its title (at least 4.5em, so the controls of every face start in line), then its control; a
+   switch at the end. No dividers: the lines sit on the canvas. */
+.line { display: flex; align-items: center; gap: var(--space-14); min-height: 44px; }
+.line__title { flex: none; min-width: 4.5em; font: 400 13px/18px var(--font-sans); letter-spacing: .01em; }
+/* What a detail will print, or why it can't: muted, cut short rather than wrapped. */
+.line__value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 12px/16px var(--font-sans); letter-spacing: .01em; color: var(--ink-muted); }
+.line__value.mono { font: 400 11px/16px var(--font-mono); letter-spacing: 0; }
+.line > .gr-toggle:last-child { margin-left: auto; }
+.line .gr-seg { height: var(--size-control); }
+.line > .seg { flex: 1; min-width: 0; }
+/* A field is the line's 36px control and takes the room left. */
+.line__field { flex: 1; min-width: 0; }
+:is(.gr-row, .line) .gr-field { min-height: var(--size-control); padding: 0; }
+:is(.gr-row, .line) .gr-field__input { min-height: 34px; padding: 8px var(--space-12); }
+.ratio { flex: 1; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--space-8); }
 .ratio__colon { font: 400 13px/1 var(--font-mono); color: var(--ink-muted); }
 .ratio .gr-field__input { font-family: var(--font-mono); text-align: center; }
 .is-bad .gr-field { border-color: var(--danger); }
@@ -191,8 +192,8 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 /* The measured value: a dot under the track, still in sight with the knob on it. */
 .slide .gr-slider { position: relative; }
 .slide__mark { position: absolute; top: 100%; left: calc(10px + (100% - 20px) * var(--at)); width: 4px; height: 4px; margin: 2px 0 0 -2px; border-radius: 50%; background: var(--ink-muted); pointer-events: none; }
-/* A slider that doesn't apply keeps its row, its track and value dimmed (Corners without a border). */
-.slide[inert] > :not(.gr-row__title) { opacity: .4; }
+/* A slider that doesn't apply keeps its line, its track and value dimmed (Corners without a border). */
+.slide[inert] > :not(.line__title) { opacity: .4; }
 .slide__value { min-width: 40px; font: 400 11px/16px var(--font-mono); color: var(--ink-muted); text-align: right; }
 /* iOS moves a range only from its knob, so the knob takes a 44px tap: GR III's 20px white circle, with the edge it needs
    on a light surface and its shadow, drawn inside a 44px box. The input reaches 12px past the track at each end and
@@ -214,7 +215,45 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
     radial-gradient(circle closest-side at 50% 23px, #00000029 8px, transparent 12px);
 }
 .found .gr-row__sub { overflow-wrap: anywhere; }
-.gr-chip:disabled { opacity: .4; cursor: default; }
+
+/* Shapes to choose from (crop ratios, Fit): equal columns, each a glyph drawn in its own proportions over its name, in
+   Muted Ink; the chosen one in Ink on a control-grey marker that springs to it, as a segment's does. No track: six
+   shapes and Turn share a 343px line. */
+.ratio-line { gap: var(--space-8); }
+.tiles { position: relative; isolation: isolate; flex: 1; min-width: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.tile {
+  appearance: none; position: relative; z-index: 2; display: grid; justify-items: center; gap: var(--space-4); min-width: 0; margin: 0;
+  padding: var(--space-6) 0 var(--space-8); border: 0; border-radius: var(--radius-md); background: none; color: var(--ink-muted);
+  font: 500 12px/16px var(--font-sans); letter-spacing: .01em; white-space: nowrap; cursor: pointer;
+}
+.tile svg { display: block; }
+.tile.is-active { color: var(--ink); font-weight: 600; }
+.tile-thumb { position: absolute; top: 0; left: 0; z-index: 1; pointer-events: none; border-radius: var(--radius-md); background: var(--control);
+  transition: transform 420ms var(--ease-spring), width 420ms var(--ease-spring); }
+
+/* The Frame tool's settings, one at a time: their names spread across the column on a hairline, the chosen one in Ink
+   over a 2px Ink rule that springs to it. Each name takes a 44px tap. */
+.picker { position: relative; display: flex; justify-content: space-between; height: 32px; border-bottom: 1px solid var(--line); }
+.picker > button {
+  appearance: none; position: relative; z-index: 1; margin: 0; padding: 0; border: 0; background: none; color: var(--ink-muted);
+  font: 500 12px/16px var(--font-sans); letter-spacing: .01em; cursor: pointer; transition: color 150ms var(--ease-out);
+}
+.picker > button::after { content: ""; position: absolute; inset: -6px -8px; border-radius: var(--radius-sm); }
+/* The keyboard's ring goes round that tap, not tight round the word. */
+:root .picker > button:focus-visible { outline: none; }
+.picker > button:focus-visible::after { outline: 2px solid var(--ink); }
+.picker > [aria-selected="true"] { color: var(--ink); font-weight: 600; }
+/* On the hairline, not over it. */
+.picker-rule { position: absolute; top: 1px; left: 0; pointer-events: none; box-sizing: border-box; border-bottom: 2px solid var(--ink);
+  transition: transform 420ms var(--ease-spring), width 420ms var(--ease-spring); }
+/* The chosen setting's control comes in under the picker. */
+.face { display: flex; flex-direction: column; animation: fade-in var(--dur-base) var(--ease-out); }
+
+/* Slice: Columns and Rows on one grid. Rows' track is 3 of Columns' 5 segments wide (1px edge, 4px padding and 4px
+   gaps either side), so 1, 2 and 3 line up in columns. */
+.slice-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-8) var(--space-14); }
+.slice-grid .gr-seg { height: var(--size-control); }
+.slice-rows { width: calc((100% - 26px) * 3 / 5 + 18px); }
 
 /* The tab bar, as Porter's: a floating 56px pill that hugs the tools, each its icon alone, the current one opened into
    an inverse pill with its name; then Export, a circle as tall as the bar, at the trailing edge. It never moves. */
@@ -335,11 +374,13 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 .s-note a, .s-foot a { color: inherit; }
 
 /* Pressed: a control presses in to 0.97 and its fill darkens a step. */
-.gr-btn, .gr-icon-btn, .gr-chip, .gr-seg__opt, .export-btn {
+.gr-btn, .gr-icon-btn, .tile, .gr-seg__opt, .export-btn {
   transition: scale 150ms var(--ease-out), background-color 150ms var(--ease-out), border-color 150ms var(--ease-out),
     color 150ms var(--ease-out), opacity 150ms var(--ease-out);
 }
-.gr-btn:active:not(:disabled), .gr-icon-btn:active, .gr-chip:active:not(:disabled), .export-btn:active:not(:disabled) { scale: .97; background-image: linear-gradient(var(--press), var(--press)); }
+.gr-btn:active:not(:disabled), .gr-icon-btn:active, .export-btn:active:not(:disabled) { scale: .97; background-image: linear-gradient(var(--press), var(--press)); }
+/* A tile has no fill of its own to darken: it presses in. */
+.tile:active { scale: .97; }
 
 /* Segmented control: equal segments, the selected one a marker that springs to the new choice. */
 .gr-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
@@ -357,6 +398,7 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 /* A segment takes taps across its track's padding and, in a row, out to the row's edges: a 26px segment, a 56px target. */
 .seg .gr-seg__opt::after { content: ""; position: absolute; inset: -5px -2px; }
 .gr-row .seg .gr-seg__opt::after { inset: -15px -2px; }
+.line .seg .gr-seg__opt::after { inset: -9px -2px; }
 
 @keyframes stage-in { from { opacity: 0; scale: .985; } }
 @keyframes tool-in { from { opacity: 0; translate: 0 6px; } }
@@ -408,8 +450,6 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
   .is-empty .stage { margin-right: var(--gutter); }
   .panel { max-width: none; min-height: 0; padding: var(--space-16) var(--gutter) 0 0; }
   .tool { height: auto; max-height: 100%; margin: 0; padding: 0 0 var(--space-24); }
-  /* In the side column every chip shows at once, instead of a row that scrolls off the screen. */
-  .gr-row--stack .gr-chips { flex-wrap: wrap; overflow: visible; }
   .dock { max-width: none; padding-left: 0; }
 }
 /* Preview: the output alone, as large as the screen allows inside the safe areas. A tap anywhere, Close or Esc leaves it.
