@@ -32,6 +32,9 @@
   const FITS = ['off', '1:1', '2:3', '4:5', '9:16'];
   // JPEG quality for each choice in Settings. The lossless path only runs at High.
   const QUALITY = { high: 92, medium: 80, low: 60 };
+  // iOS's share sheet saves to Photos, and a download only reaches Files; elsewhere (Android, desktops) a share sheet
+  // may offer no save, and a download lands in Downloads, which the gallery shows: there Export offers Save too.
+  const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   // A new photo's slice, once Slice is picked: three columns, a carousel's usual cut.
   const SLICE = { cols: 3, rows: 1 };
   const UPRIGHT = { q: 0, flip: false };
@@ -635,14 +638,15 @@
       setCrop((c) => zoomTo(c, F.clamp(c.zoom / grow, 1, 8), c.cx + move[0] * step, c.cy + move[1] * step));
     }
 
-    // Shares the files (iOS: the share sheet, to Photos and anywhere else), or downloads them elsewhere.
-    async function share(files, made) {
+    // Shares the files (iOS: the share sheet, to Photos and anywhere else), or downloads them when asked to save or
+    // the browser can't share.
+    async function share(files, made, save) {
       const size = MB(files.reduce((n, f) => n + f.size, 0));
       const what = files.length > 1 ? files.length + ' images · ' + size : size;
       // What the file kept, as the readout says it: its size in pixels, the colour profile, the metadata.
       const done = (files.length > 1 ? files.length + ' images · ' + parts[0].w + ' × ' + parts[0].h + ' each' : L.W + ' × ' + L.H)
         + ' · colour profile kept · ' + meta + ' · ' + size;
-      if (navigator.canShare && navigator.canShare({ files })) {
+      if (!save && navigator.canShare && navigator.canShare({ files })) {
         try {
           await navigator.share({ files });
           setReady(null);
@@ -668,7 +672,7 @@
       }
     }
 
-    async function exportFrame() {
+    async function exportFrame(save) {
       if (ready) return share(ready, key).catch(() => fail('Couldn’t share.', 'Try again.'));
       setProgress(0);
       try {
@@ -691,7 +695,7 @@
           }
         }
         setProgress(1);
-        await share(files, key);
+        await share(files, key, save);
       } catch (err) {
         console.error(err);
         fail('Couldn’t export.', 'Nothing was saved. Try again.');
@@ -984,10 +988,11 @@
             '. Built with React and exifr (MIT), set in Inter and JetBrains Mono (SIL OFL 1.1). Camera names are trademarks of their owners.'),
           h('p', { className: 'gr-fineprint s-foot' }, 'Frame keeps your photos on this device. Only a photo’s GPS position leaves it, sent to OpenStreetMap to name the place.'),
         ]))),
-        // Export's one action, pinned under the list so it stays in reach however far the list scrolls. iOS shares
-        // (to Photos and anywhere else); a browser without sharing saves the file.
+        // Export's actions, pinned under the list so they stay in reach however far the list scrolls. iOS shares (to
+        // Photos and anywhere else); elsewhere Save downloads, beside Share where the browser can share.
         forExport && h('div', { className: 's-action' },
-          h(G.Button, { variant: 'primary', block: true, icon: 'share', disabled: busy || customBad, onClick: () => { closeSheet(); exportFrame(); } }, navigator.canShare ? 'Share' : 'Save'))));
+          navigator.canShare && h(G.Button, { variant: IOS ? 'primary' : 'secondary', size: 'lg', block: true, icon: 'share', disabled: busy || customBad, onClick: () => { closeSheet(); exportFrame(); } }, 'Share'),
+          (!IOS || !navigator.canShare) && h(G.Button, { variant: 'primary', block: true, icon: 'album', disabled: busy || customBad, onClick: () => { closeSheet(); exportFrame(true); } }, 'Save'))));
   }
 
   ReactDOM.createRoot(document.getElementById('root')).render(h(App));

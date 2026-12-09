@@ -182,7 +182,7 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 /* What a detail will print, or why it can't: muted, cut short rather than wrapped. */
 .line__value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 12px/16px var(--font-sans); letter-spacing: .01em; color: var(--ink-muted); }
 .line .gr-seg { height: var(--size-control); }
-.line > .seg { flex: 1; min-width: 0; }
+.line > :is(.seg, .tiles) { flex: 1; min-width: 0; }
 /* A field is the line's 36px control and takes the room left; Place's locate button sits after it. */
 .line__field { flex: 1; min-width: 0; }
 .line > .gr-icon-btn { position: relative; }
@@ -201,7 +201,7 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 
 /* Shapes to choose from (a crop ratio, a Fit): equal columns, each its picture over its name, in Muted Ink; the
    chosen one in Ink on a control-grey marker that springs to it, as a segment's does. No track. */
-.tiles { position: relative; isolation: isolate; flex: 1; min-width: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.tiles { position: relative; isolation: isolate; min-width: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .tile {
   appearance: none; position: relative; z-index: 2; display: grid; justify-items: center; gap: var(--space-4); min-width: 0; margin: 0;
   padding: var(--space-6) 0 var(--space-8); border: 0; border-radius: var(--radius-md); background: none; color: var(--ink-muted);
@@ -351,7 +351,7 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 /* Export's head: what it will make, in mono under the title, as the top band's meta line. */
 .s-meta { flex: none; margin: calc(-1 * var(--space-8)) 0 0; padding: 0 var(--space-20) var(--space-12); font: 400 11px/16px var(--font-mono); color: var(--ink-muted); text-wrap: balance; }
 /* Export's action, pinned under the list behind a hairline, clear of the home indicator; the list above keeps 16px. */
-.s-action { flex: none; padding: var(--space-12) var(--space-16) max(16px, var(--sa-b)); }
+.s-action { flex: none; display: flex; gap: var(--space-12); padding: var(--space-12) var(--space-16) max(16px, var(--sa-b)); }
 .s-body:has(+ .s-action) { padding-bottom: var(--space-16); }
 .s-note a, .s-foot a { color: inherit; }
 
