@@ -283,7 +283,7 @@ On the frame, every size is a percentage of the photo's width (`K` in `frame.js`
 ## Layout
 
 The screen is one editor stacked top to bottom, after Porter's top-level page and tab bar:
-- the top band: the current tool's name, with New and Settings on its trailing edge
+- the top band: the current tool's name, with Close, New, Preview and Settings on its trailing edge
 - the readout, as the title's mono meta line
 - the photo, as large as the room allows
 - the current tool
@@ -383,7 +383,7 @@ Porter's tab bar and top band.
 - **The current tab:** opens into an inverse pill with its name beside the icon; the old one folds back as the new one opens (320ms). A pressed tab takes a light ink wash. A finger sliding across the bar switches as it goes. Under 375px wide (Display Zoom) no name fits beside Export, so the current tab is its icon in the inverse pill.
 - **Export:** a 56px floating circle at the trailing edge, as Porter's Ask button.
 - **Placement:** the tab bar never moves, whatever the tool.
-- **The top band:** the current tool's name in Display type 4px inside the gutter (20px from the edge on a phone, 36px from 740px, 68px on a desk), centred on a 52px band, its readout under it; New (open another photo, once one is open) and Settings as 36px `surface-2` icon buttons on the trailing edge, 8px apart, each with a 44px hit area.
+- **The top band:** the current tool's name in Display type 4px inside the gutter (20px from the edge on a phone, 36px from 740px, 68px on a desk), centred on a 52px band, its readout under it; Close (back to the empty screen), New (open another photo) and Preview (the output alone, filling the screen inside the safe areas, with a Close button at its corner; a tap or Esc also leaves it), once a photo is open, and Settings as 36px `surface-2` icon buttons on the trailing edge, 8px apart, each with a 44px hit area.
 
 ### Export button (signature)
 The primary round button shows the progress of the work it started.

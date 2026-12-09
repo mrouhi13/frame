@@ -244,6 +244,7 @@
     const [dragging, setDragging] = useState(false);
     const [size, setSize] = useState(0);
     const [tab, setTab] = useState('crop'); // a photo opens in Crop
+    const [preview, setPreview] = useState(false); // the output alone, filling the screen
     const [, setSheetOpen] = useState(false); // a render once it shows, so its segment markers measure
     // This copy's version: the service worker's cache is named after it (sw.js), so it needs no second place to bump.
     const [version, setVersion] = useState('');
@@ -364,6 +365,19 @@
       placeName(photo.gps).then((name) => { if (looked.current === photo) setPlace((cur) => cur || name); })
         .catch(() => { if (looked.current === photo) looked.current = null; }); // offline: the next switch-on tries again
     }, [photo, opts.show.location]);
+    // Back to the empty screen, as at the start: the next photo opens in Crop. The crop ratio stays, as a new photo keeps it.
+    function close() {
+      URL.revokeObjectURL(photo.url); photo.preview.width = 0; // iOS frees a canvas's memory late
+      setPhoto(null); setPreview(false); setTab('crop'); setSlice({ cols: 1, rows: 1 }); setPlace('');
+      looked.current = null;
+    }
+    // Esc leaves the preview, as its Close button and a tap do.
+    useEffect(() => {
+      if (!preview) return;
+      const esc = (e) => { if (e.key === 'Escape') setPreview(false); };
+      addEventListener('keydown', esc);
+      return () => removeEventListener('keydown', esc);
+    }, [preview]);
     const choose = (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; open(f); };
 
     // Crop ratio: Original, a preset in the chosen orientation, or the custom W:H.
@@ -389,7 +403,7 @@
     const sliced = !!parts && parts.length > 1;
     // Frame off, whole photo, upright JPEG: the original file (minus its metadata), not a re-drawn copy.
     const lossless = !!(photo && !opts.frame && !sliced && photo.jpeg && rect.w === photo.W && rect.h === photo.H && (opts.format === 'png' || opts.quality === 'high'));
-    const cropView = tab === 'crop';
+    const cropView = tab === 'crop' && !preview;
     const key = L ? JSON.stringify([L.W, L.H, L.ox, L.oy, L.b, L.crop, L.lines, L.r, opts.theme, opts.frame, opts.clean, opts.format, opts.quality, slice, photo.id]) : '';
 
     useEffect(() => { setReady(null); }, [key]);
@@ -641,17 +655,20 @@
       if (b && b.dataset.tab !== tab) setTab(b.dataset.tab);
     };
 
-    return h('div', { className: 'app' + (photo ? '' : ' is-empty') + (dragging ? ' is-dragging' : '') },
+    return h('div', { className: 'app' + (photo ? '' : ' is-empty') + (preview ? ' is-preview' : '') + (dragging ? ' is-dragging' : '') },
       h('input', { ref: input, type: 'file', accept: 'image/jpeg,image/png,image/x-adobe-dng,.dng', hidden: true, onChange: choose }),
       // The top band: the tool's name; New and Settings on the trailing edge.
       h('header', { className: 'top' },
         h('h1', null, photo ? current.label : 'Frame'),
         h('div', { className: 'top__actions' },
+          photo && h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': 'Close photo', disabled: busy, onClick: close }, h(Ico, { name: 'close' })),
           photo && h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': 'Open another photo', onClick: pick }, h(Ico, { name: 'open' })),
+          photo && h(G.IconButton, { icon: 'maximize', label: 'Preview', onClick: () => setPreview(true) }),
           h(G.IconButton, { icon: 'settings', label: 'Settings', 'aria-haspopup': 'dialog', onClick: openSettings }))),
       h('p', { className: 'meta' }, readout || ' '),
 
-      h('div', { className: 'stage', ref: stage },
+      // In the preview a tap anywhere closes it; the photo takes no drags there.
+      h('div', { className: 'stage', ref: stage, onClick: preview ? () => setPreview(false) : undefined },
         // The hint rides on the photo itself, so it points at what moves.
         photo && h('div', { className: 'shot' },
           h('canvas', {
@@ -664,8 +681,9 @@
           cropView && !opts.hinted && h('div', { className: 'hint-pill', 'aria-hidden': true }, h(Ico, { name: 'move', size: 18 }),
             // Two halves, so a narrow photo breaks the line at the dot.
             h('span', null, h('span', null, 'Drag a corner to resize ·'), ' ', h('span', null, 'inside to move'))),
-          !cropView && crop.framed && moved && h('button', { type: 'button', className: 'hint-pill crop-pill', onClick: () => setCropTo(centre()) },
+          !cropView && !preview && crop.framed && moved && h('button', { type: 'button', className: 'hint-pill crop-pill', onClick: () => setCropTo(centre()) },
             h(Ico, { name: 'crop', size: 18 }), 'Reset crop')),
+        preview && h('button', { type: 'button', className: 'gr-icon-btn preview-close', 'aria-label': 'Close preview', autoFocus: true }, h(Ico, { name: 'close' })),
         !photo && h('div', { className: 'empty' },
           // The icon's two corner marks around the way in: an empty frame waiting for a photo.
           h(Mark), h(Mark),

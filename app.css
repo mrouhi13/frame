@@ -410,6 +410,13 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
   .gr-row--stack .gr-chips { flex-wrap: wrap; overflow: visible; }
   .dock { max-width: none; padding-left: 0; }
 }
+/* Preview: the output alone, as large as the screen allows inside the safe areas. A tap anywhere, Close or Esc leaves it. */
+.app.is-preview { grid-template: "stage" minmax(0, 1fr) / minmax(0, 1fr); max-width: none; padding-bottom: var(--sa-b); }
+.is-preview > :is(.top, .meta, .panel, .dock) { display: none; }
+.is-preview .stage { margin: var(--space-16); cursor: zoom-out; }
+.is-preview .stage canvas { pointer-events: none; }
+.preview-close { place-self: start end; z-index: 1; }
+.gr-icon-btn:disabled { opacity: .4; cursor: default; scale: 1; background-image: none; }
 /* A phone, upright or on its side (Porter's `phone`): the sheet shows its grabber and pulls down to close; Close is
    left to VoiceOver. Matches PHONE in app.js. */
 @media (pointer: coarse) and ((max-width: 739px) or (max-height: 500px)) {
