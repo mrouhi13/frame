@@ -46,7 +46,7 @@ Each of our files is an IIFE that assigns to the global object, so `test.js` and
   Every frame size is a percentage of the photo's width, set in `K`. Those values were measured from the owner's reference frames: change them only to match the references better.
 - **`jpeg.js`** is a baseline JPEG encoder (4:2:0) that takes RGBA strips, plus `exifFrom()`, which rebuilds an EXIF block. The APP1 (EXIF) segment is written before the APP2 (ICC) segments, and `test-jpeg.js` checks that order.
 - **`app.js`** is the single screen.
-  - **Photo loading** (`readPhoto`): the file is decoded once. The preview draws a copy at most 2048 px on its long side, and `sf` scales `L` (the `layout()` result) to that copy.
+  - **Photo loading** (`readPhoto`): the file is decoded once. The preview draws a copy at most 2048 px on its long side, and `sf` scales `L` (the `layout()` result) to that copy. If the browser can't decode a JPEG (some phones reject Lightroom for Android exports that desktops read), it tries once more with `cleanJPEG`'s metadata-free copy, its orientation put back. A failure's notice quotes the browser's own error.
   - **Preview redraws** happen in `useLayoutEffect` keyed on a JSON `key` of everything that affects the drawing. Keep progress and other UI state out of that key: redrawing on every export-progress render made exports several times slower.
   - **Smoothing while moving:** high-quality smoothing costs a redraw about 23 ms (4 ms plain), so while the photo moves (a finger down, redraws under 150 ms apart, or an ease's frames) it draws with `imageSmoothingQuality = 'low'`, then once more at high 150 ms after it stops.
   - **Rotation**: a ResizeObserver calls `ReactDOM.flushSync` so the canvas repaints in the same frame (this avoids a blink).

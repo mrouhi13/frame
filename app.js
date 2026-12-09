@@ -121,10 +121,19 @@
     const icc = F.jpegICC(bytes) || await F.pngICC(bytes);
     const p3 = !!icc && /P3/i.test(e.ProfileDescription || F.iccName(icc));
     const colorSpace = p3 ? 'display-p3' : 'srgb';
-    const url = URL.createObjectURL(image);
-    const img = new Image();
+    let url = URL.createObjectURL(image), img = new Image();
     img.src = url;
-    await img.decode();
+    try { await img.decode(); } catch (err) {
+      // Some phones' decoders reject a JPEG that desktops read (a Lightroom for Android export, say). Try once more
+      // without its metadata (EXIF, thumbnail, XMP): the pixels and colour profile stay, the orientation is put back.
+      const bare = !raw && F.cleanJPEG(bytes);
+      if (!bare) throw err;
+      URL.revokeObjectURL(url);
+      url = URL.createObjectURL(new Blob([F.withOrientation(bare, e.Orientation)], { type: 'image/jpeg' }));
+      img = new Image();
+      img.src = url;
+      await img.decode().catch(() => { URL.revokeObjectURL(url); throw err; }); // the original's error says more
+    }
     const W = img.naturalWidth, H = img.naturalHeight;
     // A small copy for the live preview, so dragging never redraws the full photo.
     const scale = Math.min(1, 2048 / Math.max(W, H));
@@ -361,7 +370,9 @@
         setOpts((o) => Object.assign({}, o, { border: DEFAULTS.border, radius: DEFAULTS.radius, fit: DEFAULTS.fit, show: Object.assign({}, o.show, { location: false }) }));
         looked.current = null; // even if this photo is never looked up (no GPS, Place off), the last one's answer can't land
       } catch (err) {
-        if (shown.current === file) fail('Couldn’t open this photo.', 'Frame opens JPEG, PNG and DNG.');
+        // The browser's own words, so a failure on a phone can be told apart from a file Frame doesn't open.
+        const why = err && err.message ? ' The browser said: ' + String(err.message).slice(0, 140) : '';
+        if (shown.current === file) fail('Couldn’t open this photo.', 'Frame opens JPEG, PNG and DNG.' + why);
       } finally {
         if (shown.current === file) setLoading('');
       }
