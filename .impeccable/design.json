@@ -407,7 +407,7 @@
       },
       "headline": {
         "displayName": "Headline",
-        "purpose": "The sheet's title (\"Settings\"), as Porter's."
+        "purpose": "The sheet's title (\"Export\", \"Photo info\" or \"Settings\"), as Porter's."
       },
       "body": {
         "displayName": "Body",
@@ -415,19 +415,19 @@
       },
       "control": {
         "displayName": "Control",
-        "purpose": "Buttons, chips and segments; a selected segment and the current tab's name set 600."
+        "purpose": "Buttons, segments and shape tiles' names, and the hints over the photo and under the preview; a selected segment or tile and the current tab's name set 600."
       },
       "sub": {
         "displayName": "Sub",
-        "purpose": "Row subtitles, values, the loading line, the hints and the fine print."
+        "purpose": "Row subtitles, values, the loading line and the fine print."
       },
       "label": {
         "displayName": "Label",
-        "purpose": "Section labels in Settings and in the tools; uppercase from CSS."
+        "purpose": "Section labels in the sheets; uppercase from CSS."
       },
       "mono": {
         "displayName": "Mono",
-        "purpose": "The readout under the title and the metadata values."
+        "purpose": "The output's size under the title, the readout under Export's title, and the metadata values."
       },
       "mono-count": {
         "displayName": "Mono count",
@@ -470,7 +470,7 @@
       {
         "name": "dur-base",
         "value": "220ms",
-        "purpose": "Fades, a tool coming in, the sheet dropping out, the export ring advancing."
+        "purpose": "Fades, a tool coming in, the sheet dropping out."
       },
       {
         "name": "dur-panel",
@@ -505,12 +505,8 @@
     ],
     "breakpoints": [
       {
-        "name": "narrow-phone",
-        "value": "(max-width: 380px)"
-      },
-      {
         "name": "phone-detents",
-        "value": "(max-width: 739px)"
+        "value": "(max-width: 559px), (max-width: 739px) and (orientation: portrait)"
       },
       {
         "name": "wide",
@@ -518,7 +514,7 @@
       },
       {
         "name": "wide-landscape",
-        "value": "(min-width: 740px) and (orientation: landscape)"
+        "value": "(min-width: 560px) and (orientation: landscape)"
       },
       {
         "name": "desk",
@@ -559,8 +555,8 @@
       "name": "Top band",
       "kind": "nav",
       "refersTo": "icon-button-top",
-      "description": "The photo's band: the photo's name in Display type over its mono readout, then Photo info and Close as 36px surface-2 icon buttons, 8px apart, on the trailing edge, where Porter keeps Settings. With no photo: Frame and Settings.",
-      "html": "<header class=\"ds-top\"><div class=\"ds-top__band\"><h1>R0002862</h1><div class=\"ds-top__actions\"><button type=\"button\" class=\"ds-icon-btn\" aria-label=\"Photo info\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0\"/><path d=\"M12 8h.01\"/><path d=\"M11 12h1v4h1\"/></svg></button><button type=\"button\" class=\"ds-icon-btn\" aria-label=\"Close photo\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M18 6 6 18\"/><path d=\"M6 6l12 12\"/></svg></button></div></div><p class=\"ds-meta\">JPEG q92 · 4480 × 6940 · no metadata</p></header>",
+      "description": "The photo's band: the photo's name in Display type over the output's size in mono, then Photo info and Close as 36px surface-2 icon buttons, 8px apart, on the trailing edge, where Porter keeps Settings. With no photo: Frame and Settings.",
+      "html": "<header class=\"ds-top\"><div class=\"ds-top__band\"><h1>R0002862</h1><div class=\"ds-top__actions\"><button type=\"button\" class=\"ds-icon-btn\" aria-label=\"Photo info\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0\"/><path d=\"M12 8h.01\"/><path d=\"M11 12h1v4h1\"/></svg></button><button type=\"button\" class=\"ds-icon-btn\" aria-label=\"Close photo\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M18 6 6 18\"/><path d=\"M6 6l12 12\"/></svg></button></div></div><p class=\"ds-meta\">4480 × 6940</p></header>",
       "css": ".ds-top { color: var(--ink); } .ds-top__band { display: flex; align-items: center; gap: var(--space-12); height: 52px; padding: 0 16px 0 20px; } .ds-top__band > .ds-icon-btn { flex: none; margin-left: -4px; } .ds-top h1 { flex: 1; min-width: 0; margin: 0; font: 700 28px/34px var(--font-sans); letter-spacing: -.02em; } .ds-top__actions { display: flex; gap: var(--space-8); } .ds-meta { margin: 4px 0 0; padding: 0 20px; font: 400 11px/16px var(--font-mono); color: var(--ink-muted); white-space: nowrap; } .ds-icon-btn { appearance: none; position: relative; display: inline-grid; place-items: center; width: var(--size-control); height: var(--size-control); padding: 0; box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--radius-full); background-color: var(--surface-2); color: var(--ink); cursor: pointer; transition: scale 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-icon-btn::after { content: \"\"; position: absolute; inset: -5px; } .ds-icon-btn:active { scale: .97; background-image: linear-gradient(var(--press, #0000001f), var(--press, #0000001f)); } .ds-icon-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }"
     },
     {
@@ -575,9 +571,9 @@
       "name": "Segmented control",
       "kind": "custom",
       "refersTo": "segmented",
-      "description": "Equal segments on a surface-2 track at 12px; the selected one a control-grey marker (8px, 4px in) that springs to the new choice, and fades out when nothing is chosen. 36px as a line's control: Style (None, Frame, Slice), Border and Corners (four steps, Medium the measured), Camera (Off, Camera only, Camera & exposure) and Colour (the papers' names), the date's and time's formats (the chosen one tapped again leaves it off), each as wide as its words, Slice's Columns (2 to 5), Crop's Portrait and Landscape (drawn shapes), and a row's in Settings.",
+      "description": "Equal segments on a surface-2 track at 12px; the selected one a control-grey marker (7px, 5px in, concentric) that springs to the new choice, and fades out when nothing is chosen. 36px as a line's control: Style (None, Frame), Border (None, Thin, Medium, Thick) and Corners (four steps, Medium the measured), Camera (Off, Model, Model and exposure) and Colour (the papers' names), the date's and time's formats (the chosen one tapped again leaves it off), each as wide as its words, Slices (Off, 2 to 5), Crop's Portrait and Landscape (drawn shapes), and a row's in Settings.",
       "html": "<div class=\"ds-group\"><div class=\"ds-row\"><span class=\"ds-row__title\">Theme</span><div class=\"ds-seg\" role=\"radiogroup\" aria-label=\"Theme\"><button type=\"button\" class=\"ds-seg__opt is-active\" role=\"radio\" aria-checked=\"true\">Auto</button><button type=\"button\" class=\"ds-seg__opt\" role=\"radio\" aria-checked=\"false\">Dark</button></div></div></div>",
-      "css": ".ds-group { overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); color: var(--ink); } .ds-row { position: relative; display: flex; align-items: center; gap: var(--space-14); min-height: var(--size-row); box-sizing: border-box; padding: 10px var(--space-14); } .ds-row + .ds-row::before { content: \"\"; position: absolute; top: 0; left: var(--space-14); right: 0; border-top: 1px solid var(--line); } .ds-row__title { flex: none; min-width: 6ch; font: 400 13px/18px var(--font-sans); letter-spacing: .01em; } .ds-row__text { display: grid; gap: 2px; flex: 1; min-width: 0; } .ds-row__text .ds-row__title { min-width: 0; } .ds-row__sub { font: 400 12px/16px var(--font-sans); letter-spacing: .01em; color: var(--ink-muted); } .ds-row .ds-seg { margin-left: auto; } .ds-seg { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; height: var(--size-control); box-sizing: border-box; padding: 4px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-2); } .ds-seg__opt { appearance: none; padding: 0 var(--space-12); border: 0; border-radius: calc(var(--radius-md) - 4px); background: none; color: var(--ink-muted); font: 500 12px/16px var(--font-sans); letter-spacing: .01em; cursor: pointer; transition: background-color 420ms cubic-bezier(0.32, 1.25, 0.5, 1), color 150ms; } .ds-seg__opt.is-active { background: var(--control); color: var(--ink); font-weight: 600; } .ds-seg__opt:hover:not(.is-active) { color: var(--ink); } .ds-seg__opt:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }"
+      "css": ".ds-group { overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); color: var(--ink); } .ds-row { position: relative; display: flex; align-items: center; gap: var(--space-14); min-height: var(--size-row); box-sizing: border-box; padding: 10px var(--space-14); } .ds-row + .ds-row::before { content: \"\"; position: absolute; top: 0; left: var(--space-14); right: 0; border-top: 1px solid var(--line); } .ds-row__title { flex: none; min-width: 6ch; font: 400 13px/18px var(--font-sans); letter-spacing: .01em; } .ds-row__text { display: grid; gap: 2px; flex: 1; min-width: 0; } .ds-row__text .ds-row__title { min-width: 0; } .ds-row__sub { font: 400 12px/16px var(--font-sans); letter-spacing: .01em; color: var(--ink-muted); } .ds-row .ds-seg { margin-left: auto; } .ds-seg { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; height: var(--size-control); box-sizing: border-box; padding: 4px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-2); } .ds-seg__opt { appearance: none; padding: 0 var(--space-12); border: 0; border-radius: calc(var(--radius-md) - 5px); background: none; color: var(--ink-muted); font: 500 12px/16px var(--font-sans); letter-spacing: .01em; cursor: pointer; transition: background-color 420ms cubic-bezier(0.32, 1.25, 0.5, 1), color 150ms; } .ds-seg__opt.is-active { background: var(--control); color: var(--ink); font-weight: 600; } .ds-seg__opt:hover:not(.is-active) { color: var(--ink); } .ds-seg__opt:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }"
     },
     {
       "name": "Toggle row",
@@ -607,8 +603,8 @@
       "name": "Secondary button",
       "kind": "button",
       "refersTo": "button-secondary",
-      "description": "The 34px surface-2 pill with a hairline: Reset, Take the frame off, Choose a photo.",
-      "html": "<button type=\"button\" class=\"ds-btn ds-btn--secondary\">Reset</button> <button type=\"button\" class=\"ds-btn ds-btn--secondary\" disabled>Reset</button>",
+      "description": "The 34px surface-2 pill with a hairline: Install, on the Home Screen invitation.",
+      "html": "<button type=\"button\" class=\"ds-btn ds-btn--secondary\">Install</button> <button type=\"button\" class=\"ds-btn ds-btn--secondary\" disabled>Install</button>",
       "css": ".ds-btn { appearance: none; display: inline-flex; align-items: center; justify-content: center; height: var(--size-button-sm); box-sizing: border-box; padding: 0 var(--space-14); border: 1px solid transparent; border-radius: var(--radius-full); font: 500 12px/16px var(--font-sans); letter-spacing: .01em; white-space: nowrap; cursor: pointer; transition: scale 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-btn--secondary { background-color: var(--surface-2); border-color: var(--line); color: var(--ink); } .ds-btn:active:not(:disabled) { scale: .97; background-image: linear-gradient(var(--press, #0000001f), var(--press, #0000001f)); } .ds-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; } .ds-btn:disabled { opacity: .4; cursor: default; }"
     },
     {
@@ -625,14 +621,14 @@
       "refersTo": "group",
       "description": "A Settings section: its uppercase label 6px in, 12px over a 20px surface group of 56px rows with 32px surface-3 icon tiles; a choice fills the row after a 4.5em title; a value sits at the end in mono.",
       "html": "<div class=\"ds-sheet-body\"><p class=\"ds-label\">Export</p><div class=\"ds-group\"><div class=\"ds-row\"><span class=\"ds-tile\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0\"/><path d=\"M12 13m-1 0a1 1 0 1 0 2 0a1 1 0 1 0-2 0\"/><path d=\"M13.41 11.59 16 9\"/><path d=\"M7 12a5 5 0 0 1 5-5\"/></svg></span><span class=\"ds-row__title ds-row__title--fixed\">Quality</span><div class=\"ds-seg\"><button type=\"button\" class=\"ds-seg__opt is-active\">High</button><button type=\"button\" class=\"ds-seg__opt\">Medium</button><button type=\"button\" class=\"ds-seg__opt\">Low</button></div></div><div class=\"ds-row\"><span class=\"ds-tile\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M7.5 7.5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0-2 0\"/><path d=\"M3 6v5.172a2 2 0 0 0 .586 1.414l7.71 7.71a2.41 2.41 0 0 0 3.408 0l5.592-5.592a2.41 2.41 0 0 0 0-3.408l-7.71-7.71A2 2 0 0 0 11.172 3H6a3 3 0 0 0-3 3z\"/></svg></span><span class=\"ds-row__title\">Version</span><span class=\"ds-row__value\">frame-v42</span></div></div><p class=\"ds-note\">High keeps the most detail. Medium is about half its size, and Low smaller still, for sharing.</p></div>",
-      "css": ".ds-group { overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); color: var(--ink); } .ds-row { position: relative; display: flex; align-items: center; gap: var(--space-14); min-height: var(--size-row); box-sizing: border-box; padding: 10px var(--space-14); } .ds-row + .ds-row::before { content: \"\"; position: absolute; top: 0; left: var(--space-14); right: 0; border-top: 1px solid var(--line); } .ds-row__title { flex: none; min-width: 6ch; font: 400 13px/18px var(--font-sans); letter-spacing: .01em; } .ds-row__text { display: grid; gap: 2px; flex: 1; min-width: 0; } .ds-row__text .ds-row__title { min-width: 0; } .ds-row__sub { font: 400 12px/16px var(--font-sans); letter-spacing: .01em; color: var(--ink-muted); } .ds-seg { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; height: var(--size-control); box-sizing: border-box; padding: 4px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-2); } .ds-seg__opt { appearance: none; padding: 0 var(--space-12); border: 0; border-radius: calc(var(--radius-md) - 4px); background: none; color: var(--ink-muted); font: 500 12px/16px var(--font-sans); letter-spacing: .01em; cursor: pointer; transition: background-color 420ms cubic-bezier(0.32, 1.25, 0.5, 1), color 150ms; } .ds-seg__opt.is-active { background: var(--control); color: var(--ink); font-weight: 600; } .ds-seg__opt:hover:not(.is-active) { color: var(--ink); } .ds-seg__opt:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; } .ds-sheet-body { padding: 0 var(--space-16); } .ds-label { display: flex; align-items: center; min-height: 32px; box-sizing: border-box; margin: 0; padding: 0 var(--space-6) var(--space-12); font: 600 11px/14px var(--font-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-muted); } .ds-tile { display: grid; place-items: center; flex: none; width: var(--size-icon-tile); height: var(--size-icon-tile); border-radius: var(--radius-sm); background: var(--surface-3); color: var(--ink); } .ds-row__title--fixed { width: 4.5em; } .ds-row .ds-seg { flex: 1; } .ds-row__value { flex: none; margin-left: auto; font: 400 11px/16px var(--font-mono); color: var(--ink-muted); } .ds-note { margin: 0; padding: var(--space-8) var(--space-6) 0; font: 400 12px/16px var(--font-sans); color: var(--ink-muted); }"
+      "css": ".ds-group { overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); color: var(--ink); } .ds-row { position: relative; display: flex; align-items: center; gap: var(--space-14); min-height: var(--size-row); box-sizing: border-box; padding: 10px var(--space-14); } .ds-row + .ds-row::before { content: \"\"; position: absolute; top: 0; left: var(--space-14); right: 0; border-top: 1px solid var(--line); } .ds-row__title { flex: none; min-width: 6ch; font: 400 13px/18px var(--font-sans); letter-spacing: .01em; } .ds-row__text { display: grid; gap: 2px; flex: 1; min-width: 0; } .ds-row__text .ds-row__title { min-width: 0; } .ds-row__sub { font: 400 12px/16px var(--font-sans); letter-spacing: .01em; color: var(--ink-muted); } .ds-seg { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; height: var(--size-control); box-sizing: border-box; padding: 4px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-2); } .ds-seg__opt { appearance: none; padding: 0 var(--space-12); border: 0; border-radius: calc(var(--radius-md) - 5px); background: none; color: var(--ink-muted); font: 500 12px/16px var(--font-sans); letter-spacing: .01em; cursor: pointer; transition: background-color 420ms cubic-bezier(0.32, 1.25, 0.5, 1), color 150ms; } .ds-seg__opt.is-active { background: var(--control); color: var(--ink); font-weight: 600; } .ds-seg__opt:hover:not(.is-active) { color: var(--ink); } .ds-seg__opt:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; } .ds-sheet-body { padding: 0 var(--space-16); } .ds-label { display: flex; align-items: center; min-height: 32px; box-sizing: border-box; margin: 0; padding: 0 var(--space-6) var(--space-12); font: 600 11px/14px var(--font-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-muted); } .ds-tile { display: grid; place-items: center; flex: none; width: var(--size-icon-tile); height: var(--size-icon-tile); border-radius: var(--radius-sm); background: var(--surface-3); color: var(--ink); } .ds-row__title--fixed { width: 4.5em; } .ds-row .ds-seg { flex: 1; } .ds-row__value { flex: none; margin-left: auto; font: 400 11px/16px var(--font-mono); color: var(--ink-muted); } .ds-note { margin: 0; padding: var(--space-8) var(--space-6) 0; font: 400 12px/16px var(--font-sans); color: var(--ink-muted); }"
     },
     {
       "name": "Hint pill",
       "kind": "custom",
       "refersTo": "hint-pill",
       "description": "Over the photo's centre in the media set until the first drag, its arrows nudging the way a finger would. Wrapped on a narrow photo, the icon takes its own line above the words.",
-      "html": "<div class=\"ds-photo\"><div class=\"ds-hint\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M18 9l3 3l-3 3\"/><path d=\"M15 12h6\"/><path d=\"M6 9l-3 3l3 3\"/><path d=\"M3 12h6\"/><path d=\"M9 18l3 3l3-3\"/><path d=\"M12 15v6\"/><path d=\"M15 6l-3-3l-3 3\"/><path d=\"M12 3v6\"/></svg><span>Drag a corner to resize · inside to move</span></div></div>",
+      "html": "<div class=\"ds-photo\"><div class=\"ds-hint\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M18 9l3 3l-3 3\"/><path d=\"M15 12h6\"/><path d=\"M6 9l-3 3l3 3\"/><path d=\"M3 12h6\"/><path d=\"M9 18l3 3l3-3\"/><path d=\"M12 15v6\"/><path d=\"M15 6l-3-3l-3 3\"/><path d=\"M12 3v6\"/></svg><span><span>Drag a corner to resize,</span> <span>or inside to move</span></span></div></div>",
       "css": ".ds-photo { display: grid; place-items: center; height: 160px; border-radius: 4px; background: linear-gradient(135deg, #6b7a6a, #c9b48f 55%, #3e4a5a); } .ds-hint { display: inline-flex; align-items: center; gap: var(--space-8); padding: var(--space-8) var(--space-14) var(--space-8) var(--space-12); border-radius: var(--radius-full); background: var(--media-scrim); color: var(--on-media); font: 500 12px/16px var(--font-sans); letter-spacing: .01em; white-space: nowrap; animation: ds-pill-in 350ms cubic-bezier(0.32, 1.25, 0.5, 1) 300ms backwards; } .ds-hint svg { flex: none; animation: ds-nudge 1.6s cubic-bezier(0.22, 1, 0.36, 1) 700ms infinite; } @keyframes ds-pill-in { from { opacity: 0; translate: 0 8px; scale: .9; } } @keyframes ds-nudge { 0%, 55%, 100% { translate: 0 0; } 20% { translate: -3px 0; } 38% { translate: 3px 0; } } @media (prefers-reduced-motion: reduce) { .ds-hint, .ds-hint svg { animation: none; } }"
     }
   ],
@@ -682,9 +678,9 @@
       "Do build from the GR III components (window.GR3) and tokens. Frame's own CSS is for layout, the tab bar, the sheet, the notice, the overlays and motion.",
       "Do keep the photo the largest thing on screen. The phone's tool panel holds a fixed height so the photo never jumps as tabs change.",
       "Do set every readout in JetBrains Mono, with spaced middle dots between values: \"JPEG · 6720 × 5598 · no metadata\". A readout that wraps breaks after a dot, never inside a value.",
-      "Do make what a finger presses a pill or circle that presses in to 0.97 (buttons, chips, icon buttons, Export); tabs take an ink wash instead.",
+      "Do make what a finger presses a pill or circle that presses in to 0.97 (buttons, icon buttons, Export); shape tiles press in too; tabs take an ink wash instead.",
       "Do spring selection markers (420ms, cubic-bezier(0.32, 1.25, 0.5, 1)), and run sheets on the iOS curve (cubic-bezier(0.32, 0.72, 0, 1)).",
-      "Do keep a row's place when its control doesn't apply (dim it to 40%), and show a row's extra control (the place field, the date and time formats) only while its switch is on.",
+      "Do keep a row's place when its control doesn't apply (dim it to 40%), and keep a control that only serves another in its place too, dimmed while that one has nothing to act on (Colour while nothing surrounds the photo, the locate button for a photo without GPS, Credit's button while Settings holds no name).",
       "Do show progress on the control that started the work, and confirm the result with the notice.",
       "Do let Motion off and Reduce Motion land everything at once; only the spinner keeps turning, slowed to 2.4s."
     ],

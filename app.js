@@ -21,7 +21,7 @@
   addEventListener('resize', pin);
 
   let fontsLoaded = false;
-  // The caption's faces for its text: JetBrains Mono, and Vazirmatn only once a line holds Persian. A font that fails to
+  // The caption's faces for its text: JetBrains Mono, and Jomhuria only once a line holds Persian. A font that fails to
   // load leaves MONO's fallbacks, rather than no preview and no export.
   const loadFonts = (text) => Promise.all(['400', '500'].map((w) => document.fonts.load(w + ' 20px ' + F.MONO, text))).catch(() => {});
   const fontsReady = loadFonts('Aƒß').then(() => { fontsLoaded = true; });
@@ -44,12 +44,11 @@
   // The date and time formats offered, in order: the date in full, its month, or its month and day; the hour alone, 24-hour or 12-hour.
   const FORMATS = ['mdy', 'my', 'md'], CLOCKS = ['h', '24', '12'];
   // Fit: the shapes a post takes. The paper grows to the shape; the photo is never cropped.
-  const FITS = ['off', '1:1', '2:3', '4:5', '9:16'];
-  // JPEG quality for each choice in Settings. The lossless path only runs at High.
+  const FITS = ['off', '1:1', '4:5', '2:3', '9:16'];
+  // JPEG quality for each choice in the Export sheet. The lossless path runs at High, or with PNG.
   const QUALITY = { high: 92, medium: 80, low: 60 };
-  // iOS's share sheet saves to Photos, and a download reaches Files, so there Share leads and Save follows; elsewhere
-  // (Android, desktops) a share sheet may offer no save, and a download lands in Downloads, which the gallery shows, so
-  // Save leads.
+  // iOS's share sheet saves to Photos, and a download only reaches Files; elsewhere (Android, desktops) a share sheet
+  // may offer no save, and a download lands in Downloads, which the gallery shows: there Export offers Save too.
   const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const UPRIGHT = { q: 0, flip: false };
   // Already an app: iOS's Home Screen app, or any manifest display mode (iOS can report fullscreen for one); a tab is 'browser'.
@@ -58,19 +57,18 @@
   // way there by hand, as each browser words it (from iOS 26 the UA's OS version is frozen, so Safari's own is read).
   function homeHint() {
     if (INSTALLED) return null;
-    if (installer) return { icon: 'plus', title: 'Install Frame', note: 'It opens as an app, and works offline.', action: 'Install' };
+    if (installer) return { icon: 'plus', title: 'Install Frame', note: 'It opens as an app and works offline.', action: 'Install' };
     if (!IOS) return null;
     const ua = navigator.userAgent, safari = +(ua.match(/Version\/(\d+)/) || [])[1] || 0, title = 'Add Frame to your Home Screen';
     // An app's own browser (Instagram, Facebook…) can't add to the Home Screen; the Google app says Safari but isn't.
-    if (!/Safari\//.test(ua) || /GSA\//.test(ua)) return { icon: 'share', title: 'Open Frame in Safari', note: 'Then add it to your Home Screen.' };
+    if (!/Safari\//.test(ua) || /GSA\//.test(ua)) return { icon: 'compass', title: 'Open Frame in Safari', note: 'Then add it to your Home Screen.' };
     if (/CriOS/.test(ua)) return { icon: 'share', title, note: 'Tap Share › Add to Home Screen.' };
     if (/EdgiOS|FxiOS|OPiOS|OPT\/|DuckDuckGo/.test(ua)) return { icon: 'share', title, note: 'Open the menu › Share › Add to Home Screen.' };
     if (!/iPhone|iPod/.test(ua)) return { icon: 'share', title, note: safari >= 27 ? 'Tap Share › View More › Add to Home Screen.' : safari === 26 ? 'Tap Share › More › Add to Home Screen.' : 'Tap Share › Add to Home Screen.' };
     return { icon: 'share', title, note: safari >= 26 ? 'Tap ••• › Share › Add to Home Screen.' : 'Tap Share › Add to Home Screen.' };
   }
-  // The paper's colours (F.PAPERS), in order.
-  // The papers' names, short enough for their tiles: White, then four of the world's colours (the keys are older names,
-  // kept so saved choices still match).
+  // The papers' names (F.PAPERS), in order, short enough for Colour's segments: White, then four of the world's colours
+  // (the keys are older names, kept so saved choices still match).
   const PAPERS = [['white', 'White'], ['black', 'Slate'], ['paper', 'Frost'], ['blue', 'Sky'], ['mist', 'Mist']];
   // Border and Corners in four steps: none, half the measured, the measured (the default, Medium), half as much again.
   const steps = (v, names) => [0, 0.5, 1, 1.5].map((f, i) => ({ id: String(+(v * f).toFixed(2)), label: names[i] }));
@@ -86,7 +84,7 @@
       if (!FITS.includes(s.fit)) delete s.fit;
       if (!F.PAPERS[s.paper]) delete s.paper;
       s.artist = String(s.artist || '').slice(0, ARTIST_MAX);
-      delete s.frame; delete s.theme; // now chosen per photo, and the print is always light
+      delete s.frame; delete s.theme; // old keys: the frame is now chosen per photo (Style), the print's colour by its paper
       return Object.assign({}, DEFAULTS, s, { show: Object.assign({}, DEFAULTS.show, s.show) });
     } catch (e) { return DEFAULTS; }
   }
@@ -125,7 +123,12 @@
     pixels: 'M3 5h11|M12 7l2-2l-2-2|M5 3 3 5l2 2|M19 10v11|M17 19l2 2l2-2|M21 12l-2-2l-2 2|M5 10h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z',
     rotate: 'M12 9h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z|M14 4h-2a7 7 0 0 0-7 7v1.5|M2.5 10l2.5 2.5l2.5-2.5',
     flip: 'M12 3v18|M16 7v10h5l-5-10z|M8 7v10H3l5-10z',
-    locate: 'M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0|M12 12m-8 0a8 8 0 1 0 16 0a8 8 0 1 0-16 0|M12 2v2|M12 20v2|M20 12h2|M2 12h2',
+    download: 'M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2|M7 11l5 5l5-5|M12 4v12',
+    compass: 'M8 16l2-6l6-2l-2 6l-6 2|M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0|M12 3v2|M12 19v2|M3 12h2|M19 12h2',
+    adjustments: 'M12 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0|M4 6h8|M16 6h4|M6 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0|M4 12h2|M10 12h10|M15 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0|M4 18h11|M19 18h1',
+    app: 'M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z|M6 8h.01|M9 8h.01',
+    contrast: 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0|M12 17a5 5 0 0 0 0-10v10',
+    wave: 'M21 12h-2c-.894 0-1.662-.857-1.761-2c-.296-3.45-.749-6-2.749-6s-2.5 3.582-2.5 8s-.5 8-2.5 8s-2.452-2.547-2.749-6c-.1-1.147-.867-2-1.763-2h-2',
     alert: 'M12 9v4|M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636-2.87L13.637 3.59a1.914 1.914 0 0 0-3.274 0z|M12 16h.01',
   };
   const Ico = ({ name, size = 22 }) => PATHS[name]
@@ -140,10 +143,10 @@
     h('span', { className: 'gr-row__tile' }, h(Ico, { name: icon, size: 20 })),
     h('span', { className: 'gr-row__text' }, h('span', { className: 'gr-row__title' }, title), sub && h('span', { className: 'gr-row__sub' }, sub)),
     value && h('span', { className: 'gr-row__value' }, value),
-    href && h(Ico, { name: 'external', size: 18 }));
+    href && h(Ico, { name: 'external', size: 16 }));
 
   // The tools that shape the picture, as Porter's tab bar: Frame also picks the photo alone or in slices, the frame's
-  // details live with the frame, and what the file carries lives with Export and the Original sheet.
+  // details live with the frame, and what the file carries lives with Export and Photo info.
   const TOOLS = [
     { id: 'crop', label: 'Crop', icon: 'crop' },
     { id: 'frame', label: 'Frame', icon: 'frame' },
@@ -201,7 +204,7 @@
       jpeg: !raw && (e.Orientation || 1) === 1 && F.cleanJPEG(bytes) ? bytes : null,
       name: file.name.replace(/\.[^.]+$/, '') || 'photo',
       camera: F.fmtCamera(e), settings: F.fmtSettings(e), date, gps, artist: F.fmtArtist(e).slice(0, ARTIST_MAX).trim(),
-      // What the file tells about you and how it was taken, for the Metadata tool: all of it goes with Remove metadata.
+      // What the file tells about you and how it was taken, for Photo info: all of it goes with Remove metadata.
       found: [
         gps && ['map-pin', 'Location', gps.map((n) => n.toFixed(5)).join(', ')],
         alt != null && ['mountain', 'Altitude', alt + ' m'],
@@ -210,18 +213,18 @@
         str(e.BodySerialNumber || e.SerialNumber) && ['hash', 'Camera serial', str(e.BodySerialNumber || e.SerialNumber)],
         str(e.LensModel) && ['aperture', 'Lens', str(e.LensModel)],
         str(e.LensSerialNumber) && ['hash', 'Lens serial', str(e.LensSerialNumber)],
-        F.fmtSettings(e) && ['exposure', 'Exposure', F.fmtSettings(e)],
-        mode && ['stopwatch', 'Mode', mode],
-        str(e.Software) && ['settings', 'Software', str(e.Software)],
+        F.fmtSettings(e) && ['exposure', 'Exposure', dots(...F.fmtSettings(e).split('   '))],
+        mode && ['adjustments', 'Mode', mode],
+        str(e.Software) && ['app', 'Software', str(e.Software)],
         str(e.Artist) && ['user', 'Artist', str(e.Artist)],
         str(e.Copyright) && ['copyright', 'Copyright', str(e.Copyright)],
         str(e.ImageDescription) && ['notes', 'Description', str(e.ImageDescription)],
       ].filter(Boolean),
       // The file itself, which every export has.
       file: [
-        ['file', 'File', (raw ? 'DNG' : (file.type.split('/')[1] || 'image').toUpperCase()) + ' · ' + MB(buf.byteLength)],
+        ['file', 'Format', (raw ? 'DNG' : (file.type.split('/')[1] || 'image').toUpperCase()) + ' · ' + MB(buf.byteLength)],
         ['pixels', 'Pixels', W + ' × ' + H + ' · ' + (W * H / 1e6).toFixed(1) + ' MP'],
-        ['palette', 'Colour', str(e.ProfileDescription) || (p3 ? 'Display P3' : 'sRGB')],
+        ['palette', 'Colour profile', str(e.ProfileDescription) || (p3 ? 'Display P3' : 'sRGB')],
       ],
     };
   }
@@ -268,11 +271,11 @@
       inner && h('rect', { x: 14 - iw / 2, y: 14 - ih / 2, width: iw, height: ih, rx: 1, fill: 'currentColor' }));
   }
   // Shapes to choose from (a crop ratio, a Fit): each its glyph over its name, the chosen one on a marker
-  // that springs to it, as Seg's does; `off` dims it and takes no taps.
-  function Tiles({ label, value, onChange, items, off }) {
+  // that springs to it, as Seg's does.
+  function Tiles({ label, value, onChange, items }) {
     const ref = useRef(null);
     useMarker(ref, value, '.tile.is-active');
-    return h('div', { ref, className: 'tiles', role: 'radiogroup', 'aria-label': label, inert: off ? '' : undefined },
+    return h('div', { ref, className: 'tiles', role: 'radiogroup', 'aria-label': label },
       h('span', { className: 'marker tile-thumb', 'aria-hidden': true }),
       items.map((it) => h('button', {
         key: it.id, type: 'button', role: 'radio', 'aria-checked': it.id === value, className: 'tile' + (it.id === value ? ' is-active' : ''), onClick: () => onChange(it.id),
@@ -328,10 +331,7 @@
     ctx.restore();
   }
   // The inner edges of the slices of rect, as [x0, y0, x1, y1], offset by (ox, oy).
-  const cutsOf = (r, cols, rows, ox = 0, oy = 0) => [
-    ...Array.from({ length: cols - 1 }, (_, i) => { const x = ox + Math.round(r.w * (i + 1) / cols); return [x, oy, x, oy + r.h]; }),
-    ...Array.from({ length: rows - 1 }, (_, j) => { const y = oy + Math.round(r.h * (j + 1) / rows); return [ox, y, ox + r.w, y]; }),
-  ];
+  const cutsOf = (r, cols, ox = 0, oy = 0) => Array.from({ length: cols - 1 }, (_, i) => { const x = ox + Math.round(r.w * (i + 1) / cols); return [x, oy, x, oy + r.h]; });
 
   function App() {
     const [opts, setOpts] = useState(loadSettings);
@@ -342,7 +342,7 @@
     const [crop, setCrop] = useState({ ratio: 'orig', portrait: false, zoom: 1, cx: 0, cy: 0 });
     const [pose, setPose] = useState(UPRIGHT); // the photo turned q quarter turns clockwise, then mirrored
     const [look, setLook] = useState('frame'); // what Export makes: 'frame', or the photo alone ('none'), or sliced ('slice')
-    const [slice, setSlice] = useState({ cols: 3, rows: 1 }); // Slice's columns, while look is 'slice'
+    const [slice, setSlice] = useState({ cols: 3 }); // Slices' columns, while look is 'slice'
     const [progress, setProgress] = useState(-1); // 0..1 while exporting
     const [ready, setReady] = useState(null); // exported files waiting for a tap to share
     const [notice, setNotice] = useState(null);
@@ -351,7 +351,7 @@
     const [tab, setTab] = useState('crop'); // a photo opens in Crop
     const [preview, setPreview] = useState(false); // the output alone, filling the screen
     const [, setSheetOpen] = useState(false); // a render once it shows, so its segment markers measure
-    const [sheetFor, setSheetFor] = useState('settings'); // the one sheet holds Settings, Export or the Original
+    const [sheetFor, setSheetFor] = useState('settings'); // the one sheet holds Settings, Export or Photo info
     // This copy's version: the service worker's cache is named after it (sw.js), so it needs no second place to bump.
     const [version, setVersion] = useState('');
     useEffect(() => { if (window.caches) caches.keys().then((k) => setVersion((k.filter((n) => n.startsWith('frame-')).pop() || '').slice(6))).catch(() => {}); }, []);
@@ -371,12 +371,11 @@
       ro.observe(stage.current);
       return () => ro.disconnect();
     }, []);
-    // A notice stays 3.2s, as Porter's (its way out is in app.css).
-    // Settings drags as Porter's sheet (useSheetDrag): from the grabber or its head, or anywhere while its list is at the top.
+    // The sheet drags as Porter's (useSheetDrag): from the grabber or its head, or anywhere while its list is at the top.
     // Upright, between the medium and large detents it follows the finger and settles on the nearer one; down past 120px
     // (or 40px with a flick) from medium it closes, dropping from where the finger left it; less springs it back.
     useEffect(() => {
-      const d = sheet.current, list = d.querySelector('.s-body'); // the same element for both sheets
+      const d = sheet.current, list = d.querySelector('.s-body'); // the same element for every face
       let y0 = null, t0 = 0, dy = 0, tall = false;
       // Down moves the face; up, from the medium detent, raises its top edge.
       const drag = (y) => { d.style.setProperty('--drag', Math.max(0, y) + 'px'); d.style.setProperty('--lift', Math.min(0, y) + 'px'); };
@@ -412,6 +411,7 @@
       d.addEventListener('touchcancel', end);
       return () => { d.removeEventListener('touchstart', start); d.removeEventListener('touchmove', move); d.removeEventListener('touchend', end); d.removeEventListener('touchcancel', end); };
     }, []);
+    // A notice stays 3.2s, as Porter's (its way out is in app.css).
     useEffect(() => {
       if (!notice || notice.danger) return; // a failure stays until it is tapped away
       const t = setTimeout(() => setNotice(null), 3200);
@@ -433,7 +433,8 @@
       return () => { removeEventListener('dragover', over); removeEventListener('dragleave', leave); removeEventListener('drop', drop); };
     });
     const set = (k, v) => setOpts((o) => Object.assign({}, o, { [k]: v }));
-    // The invitation shows once: dismissed, followed or installed, it never comes back. Chromium's prompt redraws it.
+    // The invitation stays until dismissed, or installed through Chromium's prompt (Safari can't tell when the steps were
+    // followed, so there it stays until dismissed). Chromium's prompt redraws it.
     const [, setInstallable] = useState(0);
     useEffect(() => {
       const on = () => setInstallable((n) => n + 1), done = () => set('homeHinted', true);
@@ -471,7 +472,7 @@
         setPose(UPRIGHT);
         setLook('frame'); setTab('crop'); setPlace(''); setArtistEdit(null);
         setOpts((o) => Object.assign({}, o, { border: DEFAULTS.border, radius: DEFAULTS.radius, fit: DEFAULTS.fit, paper: DEFAULTS.paper }));
-        looked.current = null; // even if this photo is never looked up (no GPS, Place off), the last one's answer can't land
+        looked.current = null; // even if this photo is never looked up (no GPS), the last one's answer can't land
       } catch (err) {
         // The browser's own words, so a failure on a phone can be told apart from a file Frame doesn't open.
         const why = err && err.message ? ' The browser said: ' + String(err.message).slice(0, 140) : '';
@@ -488,10 +489,11 @@
       looked.current = p; setLocating(true);
       placeName(p.gps).then((name) => {
         if (looked.current !== p) return;
-        if (name) setPlace((cur) => (again || !cur ? name : cur));
+        // Eased as the name lands, not at the tap: the answer comes long after the frame easeNext() covers.
+        if (name) { if (again) easeNext(); setPlace((cur) => (again || !cur ? name : cur)); }
         else if (again) fail('Couldn’t name this place.', 'OpenStreetMap has no name for this location. Type the place in.');
       })
-        .catch(() => { if (looked.current === p && again) fail('Couldn’t find this place.', 'Check the connection, or type the place in.'); })
+        .catch(() => { if (looked.current === p && again) fail('Couldn’t reach OpenStreetMap.', 'Check the connection, or type the place in.'); })
         .finally(() => { if (looked.current === p) setLocating(false); });
     };
     useEffect(() => { if (photo && photo.gps && looked.current !== photo) locate(false); }, [photo]);
@@ -501,7 +503,7 @@
       setPhoto(null); setPreview(false); setPlace(''); setArtistEdit(null); setLocating(false);
       looked.current = null;
     }
-    // Esc leaves the preview, as its Close button and a tap do.
+    // Esc leaves the preview, as a tap anywhere (its hint line included) does.
     useEffect(() => {
       if (!preview) return;
       const esc = (e) => { if (e.key === 'Escape') showPreview(false); };
@@ -533,9 +535,9 @@
         when,
       }, opts.radius, opts.fit === 'off' ? null : opts.fit.split(':').map(Number))
       : F.layout(rect, 0, {}));
-    // Slice cuts the photo alone into columns.
-    const parts = photo && look === 'slice' ? F.sliceRects(rect, slice.cols, slice.rows) : null;
-    const sliced = !!parts && parts.length > 1;
+    // Slices cut the photo alone into columns.
+    const parts = photo && look === 'slice' ? F.sliceRects(rect, slice.cols, 1) : null;
+    const sliced = !!parts;
     // Nothing around the photo (Style None, or a frame with no border, details or Fit): the output is the photo alone.
     const bare = !!L && !sliced && L.W === rect.w && L.H === rect.h;
     // The photo alone, whole, from an upright JPEG neither rotated nor flipped: the original file (minus its metadata),
@@ -572,10 +574,10 @@
         cv.height = Math.round(H * k * dpr);
         ctx.setTransform(k * dpr, 0, 0, k * dpr, 0, 0);
         ctx.imageSmoothingQuality = quality;
-        if (cropView) drawCropView(ctx, photo, pic, g, 1 / k, sliced ? cutsOf(g, slice.cols, slice.rows, g.x, g.y) : []);
+        if (cropView) drawCropView(ctx, photo, pic, g, 1 / k, sliced ? cutsOf(g, slice.cols, g.x, g.y) : []);
         else {
           F.draw(ctx, photo.preview, photo.sf, g === to ? L : Object.assign({}, L, { W, H, ox: Math.floor((W - L.pw) / 2), oy: Math.floor((H - L.ph) / 2) }), opts.paper, pic.m);
-          if (sliced) drawCuts(ctx, cutsOf(rect, slice.cols, slice.rows), 1 / k);
+          if (sliced) drawCuts(ctx, cutsOf(rect, slice.cols), 1 / k);
         }
         onScreen.current = { cropView, g };
       };
@@ -683,15 +685,25 @@
       if (document.startViewTransition && !still()) document.startViewTransition(go); else go();
     };
     // Crop ↔ Frame, None ↔ Frame: the print moves and reshapes into its new place instead of jumping there, while the
-    // rest changes at once and still takes taps (the 'print' type in app.css). Without View Transitions' types, or with
-    // Motion off, it all changes at once.
+    // rest changes at once. The canvas animates itself (FLIP: drawn in its new place, then sent back to the old box and
+    // let go), not a view transition: WebKit snapped the controls changed inside one (the Style marker, the tab bar's
+    // pill) instead of sliding them. One scale for both sides, so a new shape is never squashed. With Motion off it cuts.
     const travel = (update) => {
-      const go = () => ReactDOM.flushSync(update);
-      if (window.ViewTransition && 'types' in ViewTransition.prototype && !still()) document.startViewTransition({ update: go, types: ['print'] });
-      else go();
+      const a = !still() && canvas.current && canvas.current.getBoundingClientRect();
+      ReactDOM.flushSync(update);
+      const c = canvas.current;
+      // A travel or spin still running is let go, so the new box is measured without its transform (`a`, taken before,
+      // keeps where the print is now); stage-in, a CSS animation, stays.
+      if (a && c) c.getAnimations().forEach((x) => x instanceof CSSAnimation || x.cancel());
+      const b = a && c && c.getBoundingClientRect();
+      if (!b || !b.width || !b.height) return;
+      const k = Math.min(a.width / b.width, a.height / b.height), x = a.x + a.width / 2 - b.x - b.width / 2, y = a.y + a.height / 2 - b.y - b.height / 2;
+      if (Math.abs(x) < 1 && Math.abs(y) < 1 && Math.abs(k - 1) < 0.005) return;
+      const css = getComputedStyle(document.documentElement);
+      c.animate([{ transform: 'translate(' + x + 'px,' + y + 'px) scale(' + k + ')' }, { transform: 'none' }],
+        { duration: parseFloat(css.getPropertyValue('--dur-push')) || 350, easing: css.getPropertyValue('--ease-ios').trim() || 'ease-out' });
     };
-    // The tab asked for last: a transition changes `tab` a frame later, once it has its picture of the old view, so a
-    // finger scrubbing back before then is measured against this.
+    // The tab asked for last, so a finger scrubbing across the tab bar asks for each tab once.
     const asked = useRef(tab);
     useLayoutEffect(() => { asked.current = tab; }, [tab]);
     const toTab = (id) => { if (id !== asked.current) { asked.current = id; travel(() => setTab(id)); } };
@@ -733,7 +745,7 @@
           if (err.name !== 'NotAllowedError') throw err;
           // iOS only shares right after a tap; a long export loses that, so the next tap shares, unless the photo or
           // its settings changed meanwhile.
-          if (made !== live.current) return say({ icon: 'alert', title: 'The photo changed during the export.', note: 'Tap Export to make it again.' });
+          if (made !== live.current) return say({ icon: 'alert', title: 'The photo changed during the export.', note: 'Tap Export again.' });
           setReady(files);
           say({ icon: 'share', title: 'Ready to share.', note: what + '. Tap Share again.' });
         }
@@ -789,7 +801,7 @@
     }
 
     const pick = () => input.current.click();
-    // The sheet holds Settings, Export or the Original: its content switches before it shows, so it never opens on
+    // The sheet holds Settings, Export or Photo info: its content switches before it shows, so it never opens on
     // another's. Export is short, so it fits its content ('fit' has no top in app.css) and drags only down, to close.
     const openSheet = (which) => {
       ReactDOM.flushSync(() => setSheetFor(which));
@@ -807,23 +819,22 @@
     const def = photo && F.cropRect(pic.W, pic.H, ratio, 1, pic.W / 2, pic.H / 2);
     const moved = !!(rect && (rect.x !== def.x || rect.y !== def.y || rect.w !== def.w));
     const isPreset = crop.ratio !== 'orig' && crop.ratio !== 'custom' && crop.ratio !== '1:1';
-    const has = photo && { camera: !!photo.camera, settings: !!photo.settings, date: !!date, time: !!date };
+    const has = photo && { camera: !!photo.camera, settings: !!photo.settings };
     const fmt = opts.format === 'png' ? 'PNG' : 'JPEG q' + QUALITY[opts.quality], meta = opts.clean ? 'no metadata' : 'metadata kept';
     const readout = !photo ? ''
       : lossless ? dots('JPEG', 'original image data', meta)
-      : sliced ? dots(parts.length + ' × ' + fmt, parts[0].w + ' × ' + parts[0].h + ' each', meta)
+      : sliced ? dots(parts.length + ' images', fmt, parts[0].w + ' × ' + parts[0].h + ' each', meta)
       : dots(fmt, L.W + ' × ' + L.H, meta);
     // Under the title, only what comes out: its size in pixels (each image's, sliced). Export's sheet says the rest.
     const outSize = !photo ? '' : sliced ? parts[0].w + ' × ' + parts[0].h + ' each' : L.W + ' × ' + L.H;
-    const face = photo ? sheetFor : 'settings', forExport = face === 'export'; // Export and the Original need a photo
+    const face = photo ? sheetFor : 'settings', forExport = face === 'export'; // Export and Photo info need a photo
     const tool = (id, ...children) => h('section', { key: id, className: 'tool tool--' + id + (tab === id ? ' is-current' : ''), 'aria-label': TOOLS.find((t) => t.id === id).label }, ...children);
-    const toggle = (label, checked, onChange, disabled) => h(G.Toggle, { label, checked, onChange, disabled });
+    const toggle = (label, checked, onChange) => h(G.Toggle, { label, checked, onChange });
     // The tools are bare lines on the canvas: a title, then its control.
     const title = (t) => h('span', { className: 'line__title' }, t);
     // A setting in steps, after its title; the print eases into its new shape. `off` dims it and takes no taps.
     const stepLine = (k, t, options, off) => h('div', { key: k, className: 'line' }, title(t),
       h(Seg, { label: t, off, value: String(opts[k]), onChange: (v) => { easeNext(); set(k, +v); }, options }));
-    // The date or the time: Off, or a format written the way the frame will print it.
     // The date or the time: its label, then its formats as the frame will print them. The chosen one tapped again leaves
     // it off (no segment chosen, the label dimmed): an Off segment left a long month (September 30) no room beside a
     // label at 375px.
@@ -831,7 +842,7 @@
       h(Seg, {
         label: label + ' (tap the chosen format again to leave it off)', value: opts.show[k] ? opts[fk] : '',
         onChange: (v) => { easeNext(); if (opts.show[k] && v === opts[fk]) show(k, false); else { set(fk, v); show(k, true); } },
-        options: ids.map((id) => ({ id, label: fmt(date, id) })),
+        options: ids.map((id) => ({ id, label: h('span', { className: 'seg-text' }, fmt(date, id)) })),
       }));
     // Words to print (the artist, the place): typed, at most `max` characters, and empty prints nothing; Persian runs
     // right to left as it's typed. Clear sits in the field while it holds any; from the keyboard, focus goes back to it.
@@ -868,8 +879,8 @@
     };
     // Scrubbing across the tab bar switches as the finger goes, as Porter's does.
     const scrub = (e) => {
-      if (!photo || (e.type === 'pointermove' && !e.buttons)) return;
-      // By the buttons' boxes: while the print travels, elementFromPoint finds only the page.
+      if (e.type === 'pointermove' && !e.buttons) return;
+      // The tab under the finger, by the buttons' boxes.
       const b = [...e.currentTarget.querySelectorAll('[data-tab]')].find((t) => {
         const r = t.getBoundingClientRect();
         return e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom;
@@ -877,9 +888,10 @@
       if (b) toTab(b.dataset.tab);
     };
 
+    // Held while the first photo opens, so the empty frame doesn't move; the photo's own dock takes its place.
+    const invite = !photo && !opts.homeHinted ? homeHint() : null;
     // In the preview a tap anywhere closes it, the margins and the hint included.
-    const invite = !photo && !loading && !dragging && !opts.homeHinted ? homeHint() : null;
-    return h('div', { className: 'app' + (photo ? '' : ' is-empty') + (preview ? ' is-preview' : '') + (dragging ? ' is-dragging' : ''), onClick: preview ? () => showPreview(false) : undefined },
+    return h('div', { className: 'app' + (photo ? '' : ' is-empty') + (preview ? ' is-preview' : ''), onClick: preview ? () => showPreview(false) : undefined },
       h('input', { ref: input, type: 'file', accept: 'image/jpeg,image/png,image/x-adobe-dng,.dng', hidden: true, onChange: choose }),
       // The top band: the photo's name, with what the original carries (its own sheet) and Close, back to the empty
       // screen, on the trailing edge. With no photo, Frame and Settings: the app's own choices wait there.
@@ -904,11 +916,11 @@
             onKeyDown: cropView ? onKey : preview ? undefined : onFramedKey, onClick: cropView || preview ? undefined : onTap,
             onPointerDown: onPointer, onPointerMove: onPointer, onPointerUp: onPointer, onPointerCancel: onPointer, onLostPointerCapture: onPointer, onWheel,
             'aria-label': cropView ? 'Crop box. Drag a corner to resize it, drag inside to move it. Arrow keys move it; plus and minus resize it.'
-              : preview ? 'Framed photo.' : 'Framed photo. Tap to see it alone; drag to move the photo, pinch to zoom.',
+              : (look === 'frame' ? 'Framed photo.' : 'Photo.') + (preview ? '' : ' Tap to see it alone; drag to move the photo, pinch to zoom.'),
           }),
           cropView && !opts.hinted && h('div', { className: 'hint-pill', 'aria-hidden': true }, h(Ico, { name: 'move', size: 18 }),
-            // Two halves, so a narrow photo breaks the line at the dot.
-            h('span', null, h('span', null, 'Drag a corner to resize ·'), ' ', h('span', null, 'inside to move'))),
+            // Two halves, so a narrow photo breaks the line after the comma.
+            h('span', null, h('span', null, 'Drag a corner to resize,'), ' ', h('span', null, 'or inside to move'))),
           // The way back to the whole shape: in the crop view once the box moved, on the print once a pinch or a drag there did.
           !preview && moved && (cropView || crop.framed) && h('button', { type: 'button', className: 'hint-pill crop-pill', onClick: () => setCropTo(centre()) },
             h(Ico, { name: 'crop', size: 18 }), 'Reset crop')),
@@ -928,8 +940,8 @@
           // What acts on the photo (Rotate, Flip) at the start; the box's way round at the end; with Custom, its two
           // sides between them.
           h('div', { className: 'line crop-bar' },
-            h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': 'Rotate left', title: 'Rotate left', onClick: rotate }, h(Ico, { name: 'rotate', size: 20 })),
-            h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': 'Flip horizontally', title: 'Flip horizontally', onClick: flip }, h(Ico, { name: 'flip', size: 20 })),
+            h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': 'Rotate left', title: 'Rotate left', onClick: rotate }, h(Ico, { name: 'rotate', size: 22 })),
+            h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': 'Flip horizontally', title: 'Flip horizontally', onClick: flip }, h(Ico, { name: 'flip', size: 22 })),
             crop.ratio === 'custom' ? h('div', { className: 'ratio' },
               h(G.Field, { label: 'Ratio width', name: 'ratio-w', inputMode: 'decimal', enterKeyHint: 'done', placeholder: '4', value: opts.custom[0], className: bad[0] ? 'is-bad' : undefined, 'aria-invalid': bad[0] || undefined, 'aria-describedby': bad[0] ? 'ratio-error' : undefined, onChange: (e) => set('custom', [e.target.value, opts.custom[1]]) }),
               h('span', { className: 'ratio__colon', 'aria-hidden': true }, ':'),
@@ -944,10 +956,10 @@
               .concat(presets.map((r) => ({ id: r.id, label: r.label, glyph: thumb(r.id, r.value) })),
                 [{ id: 'custom', label: 'Custom', glyph: customBad ? h('span', { className: 'thumb-box' }, h(Glyph, { ratio: 4 / 3, dashed: true })) : thumb('custom', cw / ch) }]),
           }),
-          customBad && h('p', { id: 'ratio-error', className: 'gr-fineprint error', role: 'alert' }, 'Use two numbers above 0, like 7 and 5.')),
+          customBad && h('p', { id: 'ratio-error', className: 'gr-fineprint error', role: 'alert' }, 'Use two numbers above 0, like 4 and 3.')),
 
-        // What Export makes, then, for a frame, its settings in one list: the paper (Border, Corners, Fit), then what it
-        // prints (Camera, Place, the date and the time). The print is always the light one.
+        // What Export makes, then, for a frame, its settings in one list: the paper (Fit, Border, Colour, Corners), then
+        // what it prints (Camera, the date and the time, Place, Credit).
         tool('frame',
           h('div', { key: 'style', className: 'line' }, title('Style'), h(Seg, {
             label: 'Style', value: look === 'frame' ? 'frame' : 'none', onChange: (v) => travel(() => setLook(v)),
@@ -960,7 +972,7 @@
                 label: 'Fit to a shape', value: opts.fit, onChange: (id) => { easeNext(); set('fit', id); },
                 items: FITS.map((id) => ({ id, label: id === 'off' ? 'Off' : id, glyph: h(Glyph, { ratio: id === 'off' ? rect.w / rect.h : id.split(':').reduce((a, b) => a / b), inner: rect.w / rect.h }) })),
               })),
-              stepLine('border', 'Border', steps(DEFAULTS.border, ['None', 'Thin', 'Medium', 'Wide'])),
+              stepLine('border', 'Border', steps(DEFAULTS.border, ['None', 'Thin', 'Medium', 'Thick'])),
               // The paper's colour by its name (the print above shows it); nothing to colour while the photo has nothing around it.
               h('div', { className: 'line' }, title('Colour'), h(Seg, {
                 label: 'Paper colour', off: bare, value: opts.paper, onChange: (v) => set('paper', v),
@@ -973,32 +985,35 @@
               h('div', { className: 'line fitted' }, title('Camera'), h(Seg, {
                 label: 'Camera', off: !has.camera && !has.settings, value: opts.show.settings ? 'both' : opts.show.camera ? 'camera' : 'off',
                 onChange: (v) => { easeNext(); setOpts((o) => Object.assign({}, o, { show: Object.assign({}, o.show, { camera: v !== 'off', settings: v === 'both' }) })); },
-                options: [{ id: 'off', label: 'Off' }, { id: 'camera', label: 'Camera only' }, { id: 'both', label: 'Camera & exposure' }],
+                options: [['off', 'Off'], ['camera', 'Model'], ['both', 'Model and exposure']].map(([id, t]) => ({ id, label: h('span', { className: 'seg-text' }, t) })),
               })),
               ...(date ? [stamp('date', 'dateFormat', 'Date', FORMATS, F.fmtDate), stamp('time', 'clock', 'Time', CLOCKS, F.fmtTime)]
                 : [h('div', { key: 'nodate', className: 'line' }, title('Date'), h('span', { className: 'line__value' }, 'No date in this photo'))]),
               // The place to print: OpenStreetMap's name for a photo with GPS, or what is typed.
               words('place', 'Place', place, setPlace, PLACE_MAX, 'Type a place',
-                h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': photo.gps ? 'Name the place from the photo’s location' : 'No location in this photo', title: photo.gps ? 'Name the place from the photo’s location' : 'No location in this photo', 'aria-busy': locating || undefined, disabled: locating || !photo.gps, onClick: () => { easeNext(); locate(true); } },
-                  locating ? h(G.Spinner, { size: 18, label: 'Finding the place' }) : h(Ico, { name: 'locate', size: 20 }))),
-              // The credit, who took it: the photo's own name, else Settings'; a change here is this photo's alone.
-              words('artist', 'Credit', artist, setArtistEdit, ARTIST_MAX, 'Your name or @handle')),
+                h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': photo.gps ? 'Name the place from the photo’s location' : 'No location in this photo', title: photo.gps ? 'Name the place from the photo’s location' : 'No location in this photo', 'aria-busy': locating || undefined, disabled: locating || !photo.gps, onClick: () => locate(true) },
+                  locating ? h(G.Spinner, { size: 20, label: 'Naming the place' }) : h(Ico, { name: 'map-pin', size: 22 }))),
+              // The credit, who took it: the photo's own name, else Settings'; a change here is this photo's alone. Its button
+              // puts Settings' name in, as Place's names the place again; dimmed while Settings holds none.
+              words('artist', 'Credit', artist, setArtistEdit, ARTIST_MAX, 'Name or @handle',
+                h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': opts.artist ? 'Use your name from Settings' : 'No name in Settings', title: opts.artist ? 'Use your name from Settings' : 'No name in Settings', disabled: !opts.artist, onClick: () => { easeNext(); setArtistEdit(opts.artist); } },
+                  h(Ico, { name: 'user', size: 22 })))),
           ] : [
             // The photo alone, whole or cut into columns side by side, a carousel's cut.
             h('div', { key: 'cut', className: 'group' },
-              h('div', { className: 'line' }, title('Slice'),
+              h('div', { className: 'line' }, title('Slices'),
                 h(Seg, {
-                  label: 'Slice', value: look === 'slice' ? String(slice.cols) : 'off',
-                  onChange: (v) => { if (v !== 'off') setSlice({ cols: +v, rows: 1 }); setLook(v === 'off' ? 'none' : 'slice'); },
+                  label: 'Slices', value: look === 'slice' ? String(slice.cols) : 'off',
+                  onChange: (v) => { if (v !== 'off') setSlice({ cols: +v }); setLook(v === 'off' ? 'none' : 'slice'); },
                   options: [{ id: 'off', label: 'Off' }, ...['2', '3', '4', '5'].map((n) => ({ id: n, label: n }))],
                 })),
-              h('p', { className: 'gr-fineprint line__note' }, look === 'slice' ? slice.cols + ' images, left to right, shared together.' : 'Just the photo, as cropped.')),
+              h('p', { className: 'gr-fineprint line__note' }, look === 'slice' ? slice.cols + ' images, left to right.' : 'The photo alone, as cropped.')),
           ]))),
 
       // The tab bar, as Porter's: the tools in a floating pill, the current one an inverse pill with its name; then
       // Export, the one way out: it opens the Export sheet and sweeps with its progress; once iOS wants a fresh tap, it
       // shares the files waiting at once.
-      // With no photo, its place holds the invitation to the Home Screen, once, in a browser tab.
+      // With no photo, its place holds the invitation to the Home Screen in a browser tab, until it is dismissed.
       invite && h('div', { className: 'dock' }, h('aside', { className: 'invite float', 'aria-label': invite.title },
         h(Ico, { name: invite.icon, size: 20 }),
         h('div', { className: 'notice__text' },
@@ -1034,8 +1049,9 @@
       // A failure interrupts. Blank while exporting, so the same failure again is read again.
       h('p', { className: 'sr-only', role: 'alert' }, !busy && notice && notice.danger ? notice.title + ' ' + (notice.note || '') : ''),
 
-      // One sheet, two faces: Export (everything about the file that leaves, and the one button that sends it) or
-      // Settings (the app's own). The body stays one element, so the drag above always finds it.
+      // One sheet, three faces: Export (everything about the file that leaves, and the buttons that send it), Photo info
+      // (what the original carries) or Settings (the app's own). The body stays one element, so the drag above always
+      // finds it.
       h('dialog', {
         ref: sheet, className: 'sheet', 'aria-labelledby': 'sheet-title',
         onCancel: (e) => { e.preventDefault(); closeSheet(); },
@@ -1053,7 +1069,7 @@
           h(G.SectionLabel, null, 'Metadata'),
           h(G.ListGroup, null, h(G.ListRow, {
             icon: 'shield', title: 'Remove metadata',
-            subtitle: opts.clean ? 'No location, camera or date in the file' : 'The file keeps the original’s location, camera and date',
+            subtitle: opts.clean ? 'The file carries no location, camera or date' : 'The file keeps the photo’s location, camera and date',
             trailing: toggle('Remove metadata', opts.clean, (v) => set('clean', v)),
           })),
           h(G.SectionLabel, null, 'File'),
@@ -1076,7 +1092,7 @@
             h(G.ListGroup, { className: 'found' }, photo.found.map(([icon, title, sub]) => h(Row, { key: title, icon, title, sub }))),
             h('p', { className: 'gr-fineprint s-note' }, opts.clean ? 'Remove metadata is on, so the export carries none of this.' : 'Remove metadata is off, so the export keeps all of this.'),
           ] : [
-            h('p', { className: 'gr-fineprint s-note' }, 'This photo has no camera, date or location details.'),
+            h('p', { className: 'gr-fineprint s-note' }, 'No location, camera or date in this photo.'),
           ]),
           h(G.SectionLabel, null, 'File'),
           h(G.ListGroup, { className: 'found' }, photo.file.map(([icon, title, sub]) => h(Row, { key: title, icon, title, sub }))),
@@ -1086,10 +1102,14 @@
           h(G.ListGroup, null,
             // Theme: the segmented control fills the row, as Porter's.
             h('div', { className: 'gr-row' },
-              h('span', { className: 'gr-row__tile' }, h(G.Icon, { name: 'palette', size: 20 })),
+              h('span', { className: 'gr-row__tile' }, h(Ico, { name: 'contrast', size: 20 })),
               h('span', { className: 'gr-row__title' }, 'Theme'),
               h(Seg, { label: 'Theme', value: opts.appTheme, onChange: setTheme, options: [{ id: 'auto', label: 'Auto' }, { id: 'dark', label: 'Dark' }, { id: 'light', label: 'Light' }] })),
-            h(G.ListRow, { icon: 'stopwatch', title: 'Motion', subtitle: 'Animate changes on screen', trailing: toggle('Motion', opts.motion, (v) => set('motion', v)) })),
+            // As GR III's ListRow, whose icons come from its own set only.
+            h('div', { className: 'gr-row' },
+              h('span', { className: 'gr-row__tile' }, h(Ico, { name: 'wave', size: 20 })),
+              h('span', { className: 'gr-row__text' }, h('span', { className: 'gr-row__title' }, 'Motion'), h('span', { className: 'gr-row__sub' }, 'Animate changes on screen')),
+              h('span', { className: 'gr-row__end' }, toggle('Motion', opts.motion, (v) => set('motion', v))))),
           // Your credit, set once: printed under any photo that doesn't carry its photographer's name.
           h(G.SectionLabel, null, 'Print'),
           h(G.ListGroup, null,
@@ -1101,19 +1121,21 @@
           h(G.SectionLabel, null, 'About'),
           h(G.ListGroup, null,
             version && h(Row, { icon: 'tag', title: 'Version', value: version }),
+            h(Row, { icon: 'user', title: 'Made by Majid Rouhi', sub: 'github.com/mrouhi13', href: 'https://github.com/mrouhi13' }),
             h(Row, { icon: 'code', title: 'Source code', sub: 'github.com/mrouhi13/frame', href: REPO }),
-            h(Row, { icon: 'license', title: 'License', sub: 'MIT', href: REPO + '/blob/main/LICENSE' }),
+            h(Row, { icon: 'license', title: 'Licence', sub: 'MIT', href: REPO + '/blob/main/LICENSE' }),
             h(Row, { icon: 'bug', title: 'Report a problem', sub: 'GitHub issues', href: REPO + '/issues' })),
-          h('p', { className: 'gr-fineprint s-note' }, 'Free and open source, provided as is, without warranty of any kind. Keep your originals.'),
-          h('p', { className: 'gr-fineprint s-note' }, 'Place names ', h('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener' }, '© OpenStreetMap contributors'),
-            '. Built with React and exifr (MIT), set in Inter, JetBrains Mono and Vazirmatn (SIL OFL 1.1). Camera names are trademarks of their owners.'),
-          h('p', { className: 'gr-fineprint s-foot' }, 'Frame keeps your photos on this device. Only a photo’s GPS position leaves it, sent to OpenStreetMap to name the place.'),
+          // What matters most first: where the photos go. Then the terms, and at the foot the colophon.
+          h('p', { className: 'gr-fineprint s-note' }, 'Your photos stay on this device. Only a photo’s location leaves it, sent to OpenStreetMap to name its place.'),
+          h('p', { className: 'gr-fineprint s-note' }, 'Free and open source, as is, with no warranty. Keep your originals.'),
+          h('p', { className: 'gr-fineprint s-foot' }, 'Place names ', h('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener' }, '© OpenStreetMap contributors'),
+            '. Built with React and exifr (MIT). Set in Inter, JetBrains Mono, Vazirmatn and Jomhuria (SIL OFL 1.1). Camera names are trademarks of their owners.'),
         ]))),
-        // Export's actions, pinned under the list so they stay in reach however far the list scrolls: Share where the
-        // browser can share, and Save, a download. On iOS Share leads, as its sheet saves to Photos.
+        // Export's actions, pinned under the list so they stay in reach however far the list scrolls. iOS shares (to
+        // Photos and anywhere else); elsewhere Save downloads, beside Share where the browser can share.
         forExport && h('div', { className: 's-action' },
           navigator.canShare && h(G.Button, { variant: IOS ? 'primary' : 'secondary', size: 'lg', block: true, icon: 'share', disabled: busy || customBad, onClick: () => { closeSheet(); exportFrame(); } }, 'Share'),
-          h(G.Button, { variant: IOS && navigator.canShare ? 'secondary' : 'primary', size: 'lg', block: true, icon: 'album', disabled: busy || customBad, onClick: () => { closeSheet(); exportFrame(true); } }, 'Save'))));
+          (!IOS || !navigator.canShare) && h(G.Button, { variant: 'primary', size: 'lg', block: true, disabled: busy || customBad, onClick: () => { closeSheet(); exportFrame(true); } }, h(Ico, { name: 'download', size: 18 }), 'Save'))));
   }
 
   ReactDOM.createRoot(document.getElementById('root')).render(h(App));

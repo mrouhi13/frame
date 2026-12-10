@@ -40,7 +40,7 @@
     mdy: (d) => MONTHS[d.getMonth()] + ' ' + p2(d.getDate()) + ', ' + d.getFullYear(), // Dec 02, 2026
     my: (d) => MONTHS[d.getMonth()] + ' ' + d.getFullYear(), // Dec 2026
     md: (d) => MONTH_NAMES[d.getMonth()] + ' ' + p2(d.getDate()), // December 02
-    iso: (d) => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()), // 2026-12-02 (the Metadata tool's list)
+    iso: (d) => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()), // 2026-12-02 (Photo info's list)
   };
   const fmtDate = (d, f) => (DATE_FORMATS[f] || DATE_FORMATS.mdy)(d);
   // clock: '24' (16:08), '12' (4:08 PM) or 'h', the hour alone (4 PM).
@@ -112,14 +112,16 @@
     blue: { bg: '#b7c9d3', ink: '#141b20', muted: '#45535c' },
     mist: { bg: '#b6cfd0', ink: '#101818', muted: '#405859' },
   };
-  // Persian falls to Vazirmatn, whose faces cover only the Arabic script, before any system font.
-  const MONO = '"JetBrains Mono", Vazirmatn, "SF Mono", ui-monospace, Menlo, monospace';
+  // The print's face. Persian falls to Jomhuria, whose one face covers only the Arabic script, before any system font
+  // (the app's own fields set Persian in Vazirmatn, app.css).
+  const MONO = '"JetBrains Mono", Jomhuria, "SF Mono", ui-monospace, Menlo, monospace';
 
   // A photo wider than 16:9 (a panorama) sizes its frame and caption as a 16:9 photo of its height would, so the
   // caption never grows as tall as the photo.
   const WIDEST = 16 / 9;
   // JetBrains Mono advances every character 0.6 of its size, so a line's width is known without a canvas. Persian, in
-  // Vazirmatn, runs narrower (0.39 to 0.54 measured on real words), so 0.6 holds for it too.
+  // Jomhuria (at its size-adjust, vendor/fonts.css), runs narrower (0.41 to 0.54 measured on real words), so 0.6 holds
+  // for it too; a line that still runs over is cut short when drawn (fit).
   const ADVANCE = 0.6;
 
   // d: { camera, artist, settings, location, when }; empty strings are hidden and leave no gap.
@@ -366,8 +368,8 @@
     return out;
   }
 
-  // Lossless 8-bit RGB PNG from RGBA strips (whole rows each). It writes only IHDR, the colour tag, IDAT and IEND:
-  // no EXIF, GPS, XMP, text or time. The colour tag stays on purpose, without it the colours shift.
+  // Lossless 8-bit RGB PNG from RGBA strips (whole rows each). It writes only IHDR, the colour tag, eXIf when exif is
+  // given, IDAT and IEND: no XMP, text or time. The colour tag stays on purpose, without it the colours shift.
   // icc: raw profile bytes to embed (iCCP), or null for sRGB.
   // exif: an 'Exif\0\0' + TIFF payload to keep the photo's metadata (eXIf chunk), or null for none.
   async function encodePNG(width, height, strips, icc, exif = null) {

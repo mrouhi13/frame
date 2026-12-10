@@ -38,12 +38,12 @@ Three things together set Frame apart:
 **Tools:**
 - **Crop:** to the photo's own ratio, a fixed one (1:1, 4:5, 2:3, 9:16, or turned), or a custom W:H; rotated in quarter turns, and flipped.
 - **Frame:** the photo alone (whole, or cut into slices), or the print in its frame on one of five papers (White, Slate, Frost, Sky, Mist), with four border widths and four corner sizes.
-- **Fit:** the frame's paper grows to exactly 1:1, 2:3, 4:5 or 9:16, with the print centred on it. It adds paper only and never crops the photo.
-- **Details:** camera (alone, or with its settings), place, credit (the photographer's name), and date and time, each of which can be left off. The place is looked up from the photo's GPS as it opens, and can be edited; the credit is the photo's own Artist or Copyright, else the name set once in Settings. The date reads Dec 02, 2026, Dec 2026 or December 02; the time shows the hour alone, 24-hour or 12-hour.
-- **Slice:** the photo alone cut into up to 5 columns, under the Frame tool's Style None.
+- **Fit:** the frame's paper grows to exactly 1:1, 4:5, 2:3 or 9:16, with the print centred on it. It adds paper only and never crops the photo.
+- **Details:** camera (alone, or with its settings), place, credit (the photographer's name), and date and time, each of which can be left off. The place is looked up from the photo's GPS as it opens, and can be edited; the credit is the photo's own Artist or Copyright, else the name set once in Settings, which a button beside the field puts in. The date reads Dec 02, 2026, Dec 2026 or December 02; the time shows the hour alone, 24-hour or 12-hour.
+- **Slices:** the photo alone cut into up to 5 columns, under the Frame tool's Style None.
 - **Metadata:** remove it (on by default), in the Export sheet beside Format and Quality, since it is about the file that leaves. What the original carries has its own sheet, from the top band.
 
-**Export:** JPEG by default, at High, Medium or Low quality (High unless changed), with PNG as an option. When nothing drawn changes and quality is High, the original JPEG data is kept byte for byte.
+**Export:** JPEG by default, at High, Medium or Low quality (High unless changed), with PNG as an option. When nothing drawn changes and quality is High (or PNG is chosen), the original JPEG data is kept byte for byte.
 
 **Hard constraints from the owner:**
 - No page pinch zoom.

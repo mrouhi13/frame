@@ -2,7 +2,7 @@
 
 Frame puts a photo in a clean frame with its camera details below it. It can also cut a photo into equal slices for a carousel, or only strip its metadata.
 
-<p align="center"><img src="docs/app-crop.jpg" width="203" alt="Frame on an iPhone, in the Crop tool: the photo with a 16:9 crop box over it, the ratio chips under it, and the tab bar at the bottom."> <img src="docs/export.jpg" width="560" alt="A photo of a steel stair tower against a blue sky, in a white frame. Under it: RICOH GR III, then 28mm, f/2.8, 1/60s, ISO 160 on the left and Berlin, Germany, Dec 2026 on the right."></p>
+<p align="center"><img src="docs/app-crop.jpg" width="203" alt="Frame on an iPhone, in the Crop tool: the photo with a 16:9 crop box over it, Rotate, Flip and the box's size under it, the ratio tiles (the photo cut each way), and the tab bar and Export at the bottom."> <img src="docs/export.jpg" width="560" alt="A photo of a steel stair tower against a blue sky, in a white frame. Under it: RICOH GR III, then 28mm, f/2.8, 1/60s, ISO 160 on the left and Berlin, Germany, Dec 2026 on the right."></p>
 
 **Open it:** https://mrouhi13.github.io/frame/
 
@@ -12,9 +12,9 @@ It is made for an iPhone or iPad. In Safari, use Share → Add to Home Screen to
 
 - **Crop:** to the photo's own ratio, 1:1, 4:5, 2:3, 9:16 (or the other way round) or your own. Rotate in quarter turns, and flip.
 - **Frame:** the print on White, Slate, Frost, Sky or Mist paper, with four border widths and four corner sizes.
-- **Fit:** the frame's paper grows to 1:1, 2:3, 4:5 or 9:16, so the whole print shows. The photo is never cropped.
-- **Details:** camera (alone, or with its exposure), place, credit, date and time under the photo. The place comes from the photo's location and can be edited. The credit is the photographer named in the photo, or the name you set once in Settings. The date and time have a few formats, and each detail can be left off.
-- **Slice:** the photo alone, cut into 2 to 5 equal columns for a carousel.
+- **Fit:** the frame's paper grows to 1:1, 4:5, 2:3 or 9:16, so the whole print shows. The photo is never cropped.
+- **Details:** camera (alone, or with its exposure), place, credit, date and time under the photo. The place comes from the photo's location and can be edited. The credit is the photographer named in the photo, or the name you set once in Settings, which a tap puts in. The date and time have a few formats, and each detail can be left off.
+- **Slices:** the photo alone, cut into 2 to 5 equal columns for a carousel.
 - **Metadata:** see what the original carries, and remove it when you export.
 
 It opens JPEG, PNG and DNG. For a DNG it uses the full-size JPEG the camera stored inside it.
@@ -23,7 +23,7 @@ It opens JPEG, PNG and DNG. For a DNG it uses the full-size JPEG the camera stor
 
 - The photo's pixels and colours are never changed. The export is full resolution and keeps the photo's colour profile.
 - Exports carry no metadata (EXIF, GPS, XMP) unless you turn Remove metadata off.
-- If you don't crop, rotate, flip, add a frame or slice, and quality is High, the export keeps the original JPEG data byte for byte.
+- If you don't crop, rotate, flip, add a frame or slice, and quality is High (or PNG is chosen), the export keeps the original JPEG data byte for byte.
 - Export is JPEG at High, Medium or Low quality, or PNG.
 
 ## Privacy
@@ -45,7 +45,7 @@ A push to `main` deploys to GitHub Pages. Bump `VERSION` in `sw.js` with every c
 ## Credits
 
 - Built with [React](https://react.dev) and [exifr](https://github.com/MikeKovarik/exifr) (both MIT).
-- Set in [Inter](https://rsms.me/inter/), [JetBrains Mono](https://www.jetbrains.com/lp/mono/) and [Vazirmatn](https://github.com/rastikerdar/vazirmatn) (SIL Open Font License 1.1).
+- Set in [Inter](https://rsms.me/inter/), [JetBrains Mono](https://www.jetbrains.com/lp/mono/), [Vazirmatn](https://github.com/rastikerdar/vazirmatn) and [Jomhuria](https://fonts.google.com/specimen/Jomhuria) (SIL Open Font License 1.1).
 - Place names © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 
 Camera names are trademarks of their owners.
