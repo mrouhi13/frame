@@ -64,6 +64,8 @@
   'use strict';
 
   const bytes = (s) => Uint8Array.from(s, (c) => c.charCodeAt(0));
+  // This script, for encode()'s workers: only the page's copy knows it.
+  const WORKER_SRC = typeof document !== 'undefined' && document.currentScript ? document.currentScript.src : null;
   const ascii = (b, from, to) => String.fromCharCode.apply(null, b.subarray(from, to));
 
   // ---- Tables (ITU T.81, Annex K) -------------------------------------------------
@@ -170,29 +172,15 @@
 
   // ---- Encoder ------------------------------------------------------------------
 
-  // Baseline JPEG, YCbCr 4:2:0, from RGBA strips (whole rows each, top to bottom). Only one 16-row band is held
-  // at a time. It writes SOI, EXIF (APP1) and the ICC profile (APP2) when given, the tables, the scan and EOI:
-  // no JFIF, no comments, nothing else. icc: raw profile bytes or null. exif: 'Exif\0\0' + TIFF, or null.
-  async function encode(width, height, strips, { quality = 92, icc = null, exif = null } = {}) {
-    if (!(width >= 1 && width <= 65535 && height >= 1 && height <= 65535)) throw new Error('JPEG: bad size ' + width + 'x' + height);
-    if (!(quality >= 1 && quality <= 100)) throw new Error('JPEG: bad quality ' + quality);
-    if (exif && ascii(exif, 0, 6) !== 'Exif\0\0') throw new Error('JPEG: EXIF must start with Exif\\0\\0');
-    const qy = quant(LUMA_Q, Math.round(quality)), qc = quant(CHROMA_Q, Math.round(quality));
-    const parts = [Uint8Array.of(0xff, 0xd8)];
-    if (exif) parts.push(segment(0xe1, exif)); // EXIF's standard wants APP1 right after SOI
-    if (icc && icc.length) {
-      const CHUNK = 65519, n = Math.ceil(icc.length / CHUNK); // 65535 minus the length field and the 14-byte header
-      for (let i = 0; i < n; i++) parts.push(segment(0xe2, bytes('ICC_PROFILE\0'), [i + 1, n], icc.subarray(i * CHUNK, (i + 1) * CHUNK)));
-    }
-    parts.push(
-      segment(0xdb, [0], qy.dqt, [1], qc.dqt),
-      segment(0xc0, [8, height >> 8, height & 255, width >> 8, width & 255, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1]),
-      segment(0xc4, [0x00], ...DC_LUMA, [0x10], ...AC_LUMA, [0x01], ...DC_CHROMA, [0x11], ...AC_CHROMA),
-      segment(0xda, [3, 1, 0x00, 2, 0x11, 3, 0x11, 0, 63, 0]));
-
-    let out = new Uint8Array(1 << 20), pos = 0, acc = 0, nbits = 0;
+  // The entropy-coded data of whole 16-row bands of RGBA, the first being band `first` of the image; a short last band
+  // repeats its last row. Each band after the image's first follows a restart marker (one per MCU row, DRI in encode()),
+  // so its DC starts over and it encodes on its own: on any thread, in any order, to the same bytes.
+  function scan(width, rgba, first, quality) {
+    const qy = quant(LUMA_Q, quality), qc = quant(CHROMA_Q, quality);
+    const stride = width * 4, rows = rgba.length / stride, mcus = Math.ceil(width / 16);
+    let out = new Uint8Array(Math.max(1 << 16, mcus * Math.ceil(rows / 16) * 1024)), pos = 0, acc = 0, nbits = 0;
     function put(code, len) {
-      acc = (acc << len) | code; // only the low nbits + len (< 24) bits matter
+      acc = (acc << len) | code; // only the low nbits + len (< 32) bits matter
       nbits += len;
       while (nbits >= 8) {
         nbits -= 8;
@@ -201,6 +189,7 @@
         if (b === 255) out[pos++] = 0;
       }
     }
+    const pad = () => { if (nbits) put((1 << (8 - nbits)) - 1, 8 - nbits); }; // to a whole byte, with ones
 
     const blk = new Float64Array(384), zz = new Int32Array(64); // the MCU: 4 Y blocks, Cb, Cr
     function block(o, f, dc, H) {
@@ -228,17 +217,18 @@
       return zz[0];
     }
 
-    const stride = width * 4, mcus = Math.ceil(width / 16), band = new Uint8Array(16 * stride), rowAt = new Int32Array(16);
+    const rowAt = new Int32Array(16);
     const colAt = Int32Array.from({ length: mcus * 16 }, (_, x) => Math.min(x, width - 1) * 4); // past the edges: repeat the last column
-    let filled = 0, done = 0, dcY = 0, dcB = 0, dcR = 0;
-    function encodeBand() {
-      for (let r = 0; r < 16; r++) rowAt[r] = Math.min(r, filled - 1) * stride; // ... and the last row
+    for (let y = 0, b = first; y < rows; y += 16, b++) {
+      if (b) { pad(); out[pos++] = 0xff; out[pos++] = 0xd0 + ((b - 1) & 7); } // RST0..7 in turn
+      for (let r = 0; r < 16; r++) rowAt[r] = Math.min(y + r, rows - 1) * stride; // ... and the last row
+      let dcY = 0, dcB = 0, dcR = 0;
       for (let m = 0; m < mcus; m++) {
         blk.fill(0, 256);
         for (let r = 0; r < 16; r++) {
           const ro = rowAt[r], yo = ((r & 8) << 4) | ((r & 7) << 3), co = 256 + ((r >> 1) << 3);
           for (let c = 0, x = m * 16; c < 16; c++, x++) {
-            const p = ro + colAt[x], R = band[p], G = band[p + 1], B = band[p + 2], k = co + (c >> 1);
+            const p = ro + colAt[x], R = rgba[p], G = rgba[p + 1], B = rgba[p + 2], k = co + (c >> 1);
             blk[yo | ((c & 8) << 3) | (c & 7)] = 0.299 * R + 0.587 * G + 0.114 * B - 128;
             blk[k] += -0.042184 * R - 0.082816 * G + 0.125 * B; // Cb and Cr: the mean of each 2x2 square
             blk[k + 64] += 0.125 * R - 0.104672 * G - 0.020328 * B;
@@ -250,28 +240,97 @@
         dcY = block(192, qy.f, dcY, HUFF_Y);
         dcB = block(256, qc.f, dcB, HUFF_C);
         dcR = block(320, qc.f, dcR, HUFF_C);
-        if (pos > out.length - 8192) { parts.push(out.subarray(0, pos)); out = new Uint8Array(1 << 20); pos = 0; } // an MCU is under 3 KB
+        if (pos > out.length - 8192) { const o = new Uint8Array(out.length * 2); o.set(out); out = o; } // an MCU is under 3 KB
       }
-      done += filled;
-      filled = 0;
+    }
+    pad();
+    return out.slice(0, pos);
+  }
+
+  // Baseline JPEG, YCbCr 4:2:0, from RGBA strips (whole rows each, top to bottom). It writes SOI, EXIF (APP1) and the
+  // ICC profile (APP2) when given, the tables, the scan and EOI: no JFIF, no comments, nothing else. icc: raw profile
+  // bytes or null. exif: 'Exif\0\0' + TIFF, or null. onProgress(done 0..1) as the bands are encoded.
+  // The rows go out in pieces of 64 to the workers (jpeg.js again), one piece each at a time, at most two per worker
+  // held; without workers (Node, none would start, or another encode has them) each piece is encoded here as it fills.
+  async function encode(width, height, strips, { quality = 92, icc = null, exif = null, onProgress = null } = {}) {
+    if (!(width >= 1 && width <= 65535 && height >= 1 && height <= 65535)) throw new Error('JPEG: bad size ' + width + 'x' + height);
+    if (!(quality >= 1 && quality <= 100)) throw new Error('JPEG: bad quality ' + quality);
+    if (exif && ascii(exif, 0, 6) !== 'Exif\0\0') throw new Error('JPEG: EXIF must start with Exif\\0\\0');
+    quality = Math.round(quality);
+    const qy = quant(LUMA_Q, quality), qc = quant(CHROMA_Q, quality), mcus = Math.ceil(width / 16);
+    const parts = [Uint8Array.of(0xff, 0xd8)];
+    if (exif) parts.push(segment(0xe1, exif)); // EXIF's standard wants APP1 right after SOI
+    if (icc && icc.length) {
+      const CHUNK = 65519, n = Math.ceil(icc.length / CHUNK); // 65535 minus the length field and the 14-byte header
+      for (let i = 0; i < n; i++) parts.push(segment(0xe2, bytes('ICC_PROFILE\0'), [i + 1, n], icc.subarray(i * CHUNK, (i + 1) * CHUNK)));
+    }
+    parts.push(
+      segment(0xdb, [0], qy.dqt, [1], qc.dqt),
+      segment(0xc0, [8, height >> 8, height & 255, width >> 8, width & 255, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1]),
+      segment(0xc4, [0x00], ...DC_LUMA, [0x10], ...AC_LUMA, [0x01], ...DC_CHROMA, [0x11], ...AC_CHROMA),
+      segment(0xdd, [mcus >> 8, mcus & 255]), // a restart marker after every MCU row
+      segment(0xda, [3, 1, 0x00, 2, 0x11, 3, 0x11, 0, 63, 0]));
+
+    const stride = width * 4, PIECE = 64 * stride; // 64 rows: four bands
+    const pool = hire(), free = pool.slice(), pieces = [];
+    let wake = null, failed = null, encoded = 0;
+    const idle = async () => {
+      while (!free.length && !failed) await new Promise((r) => { wake = r; });
+      if (failed) throw failed;
+      return free.pop();
+    };
+    const done = (rows) => { encoded += rows; if (onProgress) onProgress(encoded / height); };
+    async function send(rgba, first) {
+      const rows = rgba.length / stride;
+      if (!pool.length) { pieces.push(scan(width, rgba, first, quality)); return done(rows); }
+      if (pieces.length >= 2 * pool.length) await pieces[pieces.length - 2 * pool.length];
+      const w = await idle();
+      const job = new Promise((resolve, reject) => {
+        w.onmessage = (e) => { free.push(w); done(rows); resolve(e.data); if (wake) wake(); };
+        w.onerror = (e) => { e.preventDefault(); failed = new Error('JPEG: ' + (e.message || 'a worker failed')); reject(failed); if (wake) wake(); };
+      });
+      job.catch(() => {}); // seen by Promise.all below, or by idle()
+      w.postMessage([width, rgba, first, quality], [rgba.buffer]);
+      pieces.push(job);
     }
 
-    for await (const rgba of strips) {
-      if (rgba.length % stride) throw new Error('JPEG: a strip of ' + rgba.length + ' bytes is not whole rows');
-      if (done + filled + rgba.length / stride > height) throw new Error('JPEG: got more than ' + height + ' rows');
-      for (let s = 0; s < rgba.length;) {
-        const n = Math.min(rgba.length - s, (16 - filled) * stride);
-        band.set(rgba.subarray(s, s + n), filled * stride);
-        filled += n / stride;
-        s += n;
-        if (filled === 16) encodeBand();
+    let piece = new Uint8Array(PIECE), fill = 0, got = 0, band = 0;
+    try {
+      for await (const rgba of strips) {
+        if (rgba.length % stride) throw new Error('JPEG: a strip of ' + rgba.length + ' bytes is not whole rows');
+        if (got + rgba.length / stride > height) throw new Error('JPEG: got more than ' + height + ' rows');
+        got += rgba.length / stride;
+        for (let s = 0; s < rgba.length;) {
+          const n = Math.min(rgba.length - s, PIECE - fill);
+          piece.set(rgba.subarray(s, s + n), fill);
+          fill += n;
+          s += n;
+          if (fill === PIECE) { await send(piece, band); band += 4; piece = new Uint8Array(PIECE); fill = 0; }
+        }
       }
-    }
-    if (done + filled !== height) throw new Error('JPEG: got ' + (done + filled) + ' rows, expected ' + height);
-    if (filled) encodeBand();
-    if (nbits) put((1 << (8 - nbits)) - 1, 8 - nbits); // pad the last byte with ones
-    parts.push(out.subarray(0, pos), Uint8Array.of(0xff, 0xd9));
+      if (got !== height) throw new Error('JPEG: got ' + got + ' rows, expected ' + height);
+      if (fill) await send(piece.subarray(0, fill), band);
+      parts.push(...await Promise.all(pieces), Uint8Array.of(0xff, 0xd9));
+    } catch (err) {
+      if (pool.length) { pool.forEach((w) => w.terminate()); workers = null; } // stop what they still do; the next encode starts afresh
+      throw err;
+    } finally { if (pool.length) hired = false; }
     return new Blob(parts, { type: 'image/jpeg' });
+  }
+
+  // encode()'s workers, started at the first export and kept for the next: each start fetches jpeg.js again, through the
+  // service worker, which waits on the network first. None in Node, or if they won't start; none while another has them.
+  let workers = null, hired = false;
+  function hire() {
+    if (hired) return [];
+    if (!workers) {
+      workers = [];
+      try {
+        if (WORKER_SRC && typeof Worker !== 'undefined') for (let i = 0; i < Math.min(4, navigator.hardwareConcurrency || 2); i++) workers.push(new Worker(WORKER_SRC));
+      } catch (err) { workers.forEach((w) => w.terminate()); workers = []; }
+    }
+    hired = workers.length > 0;
+    return workers;
   }
 
   // ---- Reading --------------------------------------------------------------------
@@ -364,4 +423,8 @@
   }
 
   root.JPEG = { encode, exifFrom, segments };
+  // In a worker of encode()'s pool, jpeg.js encodes the pieces it is sent.
+  if (typeof WorkerGlobalScope !== 'undefined' && root instanceof WorkerGlobalScope) {
+    root.onmessage = ({ data: [width, rgba, first, quality] }) => { const out = scan(width, rgba, first, quality); root.postMessage(out, [out.buffer]); };
+  }
 })(typeof window !== 'undefined' ? window : globalThis);

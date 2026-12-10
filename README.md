@@ -10,11 +10,11 @@ It is made for an iPhone or iPad. In Safari, use Share → Add to Home Screen to
 
 ## What it does
 
-- **Crop:** free, or to a fixed ratio (1:1, 5:4, 3:2, 16:9 or your own).
-- **Frame:** none, a light frame with an adjustable border and corner radius, or slices.
-- **Fit:** the frame's paper grows to Instagram's 1:1, 4:5, 3:4 or 9:16, so the whole print shows. The photo is never cropped.
-- **Details:** camera, exposure settings, place, date and time under the photo. Each can be turned off, the place can be edited, and the date and time have a few formats.
-- **Slice:** up to 5 × 3 equal parts of the photo alone.
+- **Crop:** to the photo's own ratio, 1:1, 4:5, 2:3, 9:16 (or the other way round) or your own. Rotate in quarter turns, and flip.
+- **Frame:** the print on White, Slate, Frost, Sky or Mist paper, with four border widths and four corner sizes.
+- **Fit:** the frame's paper grows to 1:1, 2:3, 4:5 or 9:16, so the whole print shows. The photo is never cropped.
+- **Details:** camera (alone, or with its exposure), place, credit, date and time under the photo. The place comes from the photo's location and can be edited. The credit is the photographer named in the photo, or the name you set once in Settings. The date and time have a few formats, and each detail can be left off.
+- **Slice:** the photo alone, cut into 2 to 5 equal columns for a carousel.
 - **Metadata:** see what the original carries, and remove it when you export.
 
 It opens JPEG, PNG and DNG. For a DNG it uses the full-size JPEG the camera stored inside it.
@@ -23,12 +23,12 @@ It opens JPEG, PNG and DNG. For a DNG it uses the full-size JPEG the camera stor
 
 - The photo's pixels and colours are never changed. The export is full resolution and keeps the photo's colour profile.
 - Exports carry no metadata (EXIF, GPS, XMP) unless you turn Remove metadata off.
-- If you don't crop, add a frame or slice, and quality is High, the export keeps the original JPEG data byte for byte.
+- If you don't crop, rotate, flip, add a frame or slice, and quality is High, the export keeps the original JPEG data byte for byte.
 - Export is JPEG at High, Medium or Low quality, or PNG.
 
 ## Privacy
 
-Everything happens in your browser: no account, no upload, no tracking. The one exception: when you turn Place on for a photo with a GPS position, Frame sends it to [OpenStreetMap Nominatim](https://nominatim.org) to look up the place name.
+Everything happens in your browser: no account, no upload, no tracking. The one exception: when you open a photo with a GPS position, Frame sends that position to [OpenStreetMap Nominatim](https://nominatim.org) to look up the place name, and again if you tap the locate button beside Place.
 
 ## Development
 
@@ -45,7 +45,7 @@ A push to `main` deploys to GitHub Pages. Bump `VERSION` in `sw.js` with every c
 ## Credits
 
 - Built with [React](https://react.dev) and [exifr](https://github.com/MikeKovarik/exifr) (both MIT).
-- Set in [Inter](https://rsms.me/inter/) and [JetBrains Mono](https://www.jetbrains.com/lp/mono/) (SIL Open Font License 1.1).
+- Set in [Inter](https://rsms.me/inter/), [JetBrains Mono](https://www.jetbrains.com/lp/mono/) and [Vazirmatn](https://github.com/rastikerdar/vazirmatn) (SIL Open Font License 1.1).
 - Place names © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 
 Camera names are trademarks of their owners.

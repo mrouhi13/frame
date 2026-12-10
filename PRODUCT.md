@@ -36,10 +36,10 @@ Three things together set Frame apart:
 ## Capabilities and Constraints
 
 **Tools:**
-- **Crop:** free, or to a fixed ratio.
-- **Frame:** the photo alone, in a light frame with adjustable border and corner radius, or cut into slices.
-- **Fit:** the frame's paper grows to exactly Instagram's 1:1, 4:5, 3:4 or 9:16, with the print centred on it, so Instagram shows it whole. It adds paper only and never crops the photo.
-- **Details:** camera, settings, place, credit (the photographer's name), and date and time, each of which can be turned off. The place starts off; turned on, it is looked up from the photo's GPS and can be edited. The date reads Dec 02, 2026, Dec 2026 or December 02; the time shows the hour alone, 24-hour or 12-hour.
+- **Crop:** to the photo's own ratio, a fixed one (1:1, 4:5, 2:3, 9:16, or turned), or a custom W:H; rotated in quarter turns, and flipped.
+- **Frame:** the photo alone (whole, or cut into slices), or the print in its frame on one of five papers (White, Slate, Frost, Sky, Mist), with four border widths and four corner sizes.
+- **Fit:** the frame's paper grows to exactly 1:1, 2:3, 4:5 or 9:16, with the print centred on it. It adds paper only and never crops the photo.
+- **Details:** camera (alone, or with its settings), place, credit (the photographer's name), and date and time, each of which can be left off. The place is looked up from the photo's GPS as it opens, and can be edited; the credit is the photo's own Artist or Copyright, else the name set once in Settings. The date reads Dec 02, 2026, Dec 2026 or December 02; the time shows the hour alone, 24-hour or 12-hour.
 - **Slice:** the photo alone cut into up to 5 columns, under the Frame tool's Style None.
 - **Metadata:** remove it (on by default), in the Export sheet beside Format and Quality, since it is about the file that leaves. What the original carries has its own sheet, from the top band.
 
@@ -55,7 +55,7 @@ Three things together set Frame apart:
 - iOS caps a canvas near 16.7 MP, while exports reach about 35 MP, so exports are rendered and encoded in strips.
 - Frame is a static site with no backend, open source under the MIT licence. It is served from GitHub Pages, at https://mrouhi13.github.io/frame/.
 
-**Network:** when a photo has GPS and Place is on, its coordinates are sent to OpenStreetMap Nominatim to look up a place name. This is the only data that leaves the device.
+**Network:** when a photo with GPS opens, and when its locate button is tapped, its coordinates are sent to OpenStreetMap Nominatim to look up a place name. This is the only data that leaves the device.
 
 **Undecided:**
 - Batch framing of several photos at once.

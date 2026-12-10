@@ -13,7 +13,8 @@ const bytesOf = async (blob) => Buffer.from(await (await blob).arrayBuffer());
 const stripsOf = (rgba, w, heights) => async function* () { let o = 0; for (const h of heights) { yield rgba.subarray(o, o + w * h * 4); o += w * h * 4; } };
 const grey = (w, h) => stripsOf(new Uint8ClampedArray(w * h * 4).fill(128), w, [h])();
 
-// Segments up to and including SOS as [marker, body]; also checks the scan's byte stuffing and the final EOI.
+// Segments up to and including SOS as [marker, body]; also checks the scan's byte stuffing, its restart markers (RST0..7
+// in turn, one after each MCU row but the last; segments.rst counts them) and the final EOI.
 function segments(buf) {
   const out = [];
   assert.deepEqual([...buf.subarray(0, 2)], [0xff, 0xd8]);
@@ -25,8 +26,15 @@ function segments(buf) {
     i += 2 + len;
     if (m === 0xda) break;
   }
-  for (; i < buf.length - 2; i++) if (buf[i] === 0xff) assert.equal(buf[i + 1], 0, 'unstuffed FF at ' + i);
+  let rst = 0;
+  for (; i < buf.length - 2; i++) {
+    if (buf[i] !== 0xff) continue;
+    if (buf[i + 1] === 0xd0 + (rst & 7)) rst++;
+    else assert.equal(buf[i + 1], 0, 'unstuffed FF at ' + i);
+    i++;
+  }
   assert.deepEqual([...buf.subarray(-2)], [0xff, 0xd9]);
+  segments.rst = rst;
   return out;
 }
 
@@ -111,6 +119,7 @@ async function checkExifr(src, icc) {
   }
   const jpg = await bytesOf(J.encode(w, h, stripsOf(rgba, w, [10, 7, 6])()));
   const sof = segments(jpg).find(([m]) => m === 0xc0)[1];
+  assert.equal(segments.rst, 1, 'a restart marker between the two MCU rows');
   assert.deepEqual([sof.readUInt16BE(1), sof.readUInt16BE(3), sof[7], sof[10], sof[13]], [h, w, 0x22, 0x11, 0x11]);
   const img = decode(jpg, { useTArray: true });
   assert.deepEqual([img.width, img.height], [w, h]);
@@ -123,18 +132,29 @@ async function checkExifr(src, icc) {
   await assert.rejects(J.encode(w, h - 1, stripsOf(rgba, w, [10, 7, 6])()), /rows/);
   await assert.rejects(J.encode(w, h, stripsOf(rgba, w, [10.5])()), /whole rows/);
 
+  // Restart markers: every MCU row encodes on its own (the workers' pieces), so however the rows come, the bytes are the
+  // same; 300 rows are 19 MCU rows, 18 markers, RST0..7 round twice and more, and the interval (DRI) is one MCU row
+  const tall = new Uint8ClampedArray(w * 300 * 4).map((_, i) => (i * 2654435761) >>> 24);
+  const once = await bytesOf(J.encode(w, 300, stripsOf(tall, w, [300])()));
+  assert.deepEqual(once, await bytesOf(J.encode(w, 300, stripsOf(tall, w, [5, 64, 100, 1, 130])())));
+  assert.equal(segments(once).find(([m]) => m === 0xdd)[1].readUInt16BE(0), Math.ceil(w / 16));
+  assert.equal(segments.rst, 18);
+  assert.deepEqual([decode(once, { useTArray: true })].map((d) => [d.width, d.height]), [[w, 300]]);
+  const seen = []; await J.encode(w, 300, stripsOf(tall, w, [300])(), { onProgress: (p) => seen.push(p) });
+  assert.deepEqual(seen, [64, 128, 192, 256, 300].map((n) => n / 300));
+
   // Segments: nothing but tables without metadata; APP1 as given, first; ICC split into APP2 chunks
   const markers = (buf) => segments(buf).map(([m]) => m);
-  assert.deepEqual(markers(await bytesOf(J.encode(w, h, grey(w, h)))), [0xdb, 0xc0, 0xc4, 0xda]);
+  assert.deepEqual(markers(await bytesOf(J.encode(w, h, grey(w, h)))), [0xdb, 0xc0, 0xc4, 0xdd, 0xda]);
   const icc = Uint8Array.from({ length: 70000 }, (_, i) => (i * 7) & 255);
   const exif = Uint8Array.from(Buffer.from('Exif\0\0MM\0\x2a\0\0\0\x08\0\0\0\0\0\0', 'latin1'));
   const both = segments(await bytesOf(J.encode(w, h, grey(w, h), { icc, exif })));
-  assert.deepEqual(both.map(([m]) => m), [0xe1, 0xe2, 0xe2, 0xdb, 0xc0, 0xc4, 0xda]);
+  assert.deepEqual(both.map(([m]) => m), [0xe1, 0xe2, 0xe2, 0xdb, 0xc0, 0xc4, 0xdd, 0xda]);
   const app2 = both.filter(([m]) => m === 0xe2).map(([, b]) => b);
   assert.deepEqual(app2.map((b) => [b.toString('latin1', 0, 12), b[12], b[13]]), [['ICC_PROFILE\0', 1, 2], ['ICC_PROFILE\0', 2, 2]]);
   assert.deepEqual(Buffer.concat(app2.map((b) => b.subarray(14))), Buffer.from(icc));
   assert.deepEqual(both[0][1], Buffer.from(exif));
-  assert.deepEqual(markers(await bytesOf(J.encode(w, h, grey(w, h), { exif }))), [0xe1, 0xdb, 0xc0, 0xc4, 0xda]);
+  assert.deepEqual(markers(await bytesOf(J.encode(w, h, grey(w, h), { exif }))), [0xe1, 0xdb, 0xc0, 0xc4, 0xdd, 0xda]);
   await assert.rejects(J.encode(w, h, grey(w, h), { exif: Uint8Array.of(1, 2, 3, 4, 5, 6, 7) }), /Exif/);
 
   // EXIF: rebuilt big-endian, with each kept tag's type and values; the same from LE, BE and inside a JPEG

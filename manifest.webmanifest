@@ -1,6 +1,7 @@
 {
   "name": "Frame",
   "short_name": "Frame",
+  "id": "/frame/",
   "description": "Frames a photo with its camera details, slices it, or removes its metadata.",
   "start_url": "./",
   "scope": "./",

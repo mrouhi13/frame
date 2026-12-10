@@ -4,8 +4,16 @@
   const { useState, useEffect, useLayoutEffect, useRef } = React;
   const h = React.createElement, G = window.GR3, F = window.Frame;
 
-  // No page zoom: iOS ignores user-scalable=no, so cancel its pinch gesture too.
-  document.addEventListener('gesturestart', (e) => e.preventDefault());
+  // No page zoom by a pinch. iOS ignores user-scalable=no, so cancel its pinch (desktop Safari's trackpad pinch is the
+  // same events). Chrome, Edge and Firefox send a trackpad pinch and Ctrl+wheel as a wheel with ctrlKey; React's onWheel
+  // is passive and can't cancel it, so this does, and the canvas's onWheel still gets it, so a pinch there zooms the crop.
+  // Keyboard zoom (Ctrl or Cmd and +) stays, for whoever needs it.
+  for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, (e) => e.preventDefault());
+  addEventListener('wheel', (e) => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+  // Chromium's install prompt, held for the invitation's Install button (unheld, Chrome's own bar would cover the dock).
+  // Caught here, not in the app, so one that comes early isn't missed.
+  let installer = null;
+  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installer = e; dispatchEvent(new Event('installer')); });
   // Only the panels scroll. After a rotation iOS can leave the document panned, and taps then land off what's drawn
   // (as Pharos found); a focused field keeps iOS's own scroll so the keyboard doesn't cover it.
   const pin = () => { if ((scrollX || scrollY) && !document.activeElement.matches('input, textarea')) scrollTo(0, 0); };
@@ -28,7 +36,7 @@
     border: 6, radius: F.K.radius, dateFormat: 'mdy', clock: '12', custom: ['4', '3'],
     show: { camera: true, settings: true, date: true, time: true },
     clean: true, format: 'jpeg', quality: 'high', appTheme: 'auto', motion: true, hinted: false, fit: 'off', paper: 'white',
-    artist: '',
+    artist: '', homeHinted: false,
   };
   // The longest place and artist name that can be typed, so either always fits its line on the print, even beside the
   // date or the camera name.
@@ -39,12 +47,31 @@
   const FITS = ['off', '1:1', '2:3', '4:5', '9:16'];
   // JPEG quality for each choice in Settings. The lossless path only runs at High.
   const QUALITY = { high: 92, medium: 80, low: 60 };
-  // iOS's share sheet saves to Photos, and a download only reaches Files; elsewhere (Android, desktops) a share sheet
-  // may offer no save, and a download lands in Downloads, which the gallery shows: there Export offers Save too.
+  // iOS's share sheet saves to Photos, and a download reaches Files, so there Share leads and Save follows; elsewhere
+  // (Android, desktops) a share sheet may offer no save, and a download lands in Downloads, which the gallery shows, so
+  // Save leads.
   const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const UPRIGHT = { q: 0, flip: false };
+  // Already an app: iOS's Home Screen app, or any manifest display mode (iOS can report fullscreen for one); a tab is 'browser'.
+  const INSTALLED = navigator.standalone === true || !matchMedia('(display-mode: browser)').matches;
+  // What the invitation to the Home Screen says, or null for none: Install where Chromium offers its prompt; on iOS the
+  // way there by hand, as each browser words it (from iOS 26 the UA's OS version is frozen, so Safari's own is read).
+  function homeHint() {
+    if (INSTALLED) return null;
+    if (installer) return { icon: 'plus', title: 'Install Frame', note: 'It opens as an app, and works offline.', action: 'Install' };
+    if (!IOS) return null;
+    const ua = navigator.userAgent, safari = +(ua.match(/Version\/(\d+)/) || [])[1] || 0, title = 'Add Frame to your Home Screen';
+    // An app's own browser (Instagram, Facebook…) can't add to the Home Screen; the Google app says Safari but isn't.
+    if (!/Safari\//.test(ua) || /GSA\//.test(ua)) return { icon: 'share', title: 'Open Frame in Safari', note: 'Then add it to your Home Screen.' };
+    if (/CriOS/.test(ua)) return { icon: 'share', title, note: 'Tap Share › Add to Home Screen.' };
+    if (/EdgiOS|FxiOS|OPiOS|OPT\/|DuckDuckGo/.test(ua)) return { icon: 'share', title, note: 'Open the menu › Share › Add to Home Screen.' };
+    if (!/iPhone|iPod/.test(ua)) return { icon: 'share', title, note: safari >= 27 ? 'Tap Share › View More › Add to Home Screen.' : safari === 26 ? 'Tap Share › More › Add to Home Screen.' : 'Tap Share › Add to Home Screen.' };
+    return { icon: 'share', title, note: safari >= 26 ? 'Tap ••• › Share › Add to Home Screen.' : 'Tap Share › Add to Home Screen.' };
+  }
   // The paper's colours (F.PAPERS), in order.
-  const PAPERS = [['white', 'White'], ['black', 'Black'], ['paper', 'Paper'], ['blue', 'Blue'], ['mist', 'Mist']];
+  // The papers' names, short enough for their tiles: White, then four of the world's colours (the keys are older names,
+  // kept so saved choices still match).
+  const PAPERS = [['white', 'White'], ['black', 'Slate'], ['paper', 'Frost'], ['blue', 'Sky'], ['mist', 'Mist']];
   // Border and Corners in four steps: none, half the measured, the measured (the default, Medium), half as much again.
   const steps = (v, names) => [0, 0.5, 1, 1.5].map((f, i) => ({ id: String(+(v * f).toFixed(2)), label: names[i] }));
   const REPO = 'https://github.com/mrouhi13/frame';
@@ -72,6 +99,9 @@
     for (const m of document.querySelectorAll('meta[name=theme-color]')) m.content = (o.appTheme === 'auto' ? m.media.includes('dark') : o.appTheme === 'dark') ? '#0a0a0a' : '#ffffff';
   }
   const MB = (n) => (n / 1e6).toFixed(1) + ' MB';
+  // A readout: its values between spaced middle dots, each value and the dot after it kept on one line, so a wrap
+  // falls after a dot and never inside a value.
+  const dots = (...values) => values.filter(Boolean).map((v) => String(v).replace(/ /g, '\u00a0')).join('\u00a0· ');
 
   // Icons the GR III set lacks, as Tabler-style outline paths (Porter copies Tabler's too).
   const PATHS = {
@@ -198,6 +228,8 @@
 
   async function placeName([lat, lon]) {
     const r = await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&lat=' + lat + '&lon=' + lon);
+    if (!r.ok) throw new Error('OpenStreetMap answered ' + r.status); // busy or rate-limited: the field keeps its words
+    // '' where OpenStreetMap names nothing (the sea).
     const a = (await r.json()).address || {};
     const road = a.road || a.pedestrian || a.neighbourhood || a.suburb, town = a.city || a.town || a.village || a.municipality;
     // The street and the town, or the town alone (else the street) when both are longer than a place can be.
@@ -230,12 +262,12 @@
   // sits inside it as a filled block, as Fit adds paper around the photo; `dashed` marks the custom ratio.
   function Glyph({ ratio, inner, dashed }) {
     const box = (r, w, ht) => (r > w / ht ? [w, w / r] : [ht * r, ht]);
-    const [w, ht] = box(ratio, 24, 24), [iw, ih] = inner ? box(inner, w - 7, ht - 7) : [0, 0];
+    const [w, ht] = box(ratio, 24, 24), [iw, ih] = inner ? box(inner, Math.max(w - 7, 1), Math.max(ht - 7, 1)) : [0, 0]; // a 1:90 strip leaves no room inside
     return h('svg', { width: 28, height: 28, viewBox: '0 0 28 28', 'aria-hidden': true },
       h('rect', { x: 14 - w / 2, y: 14 - ht / 2, width: w, height: ht, rx: 2, fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeDasharray: dashed ? '3 2.5' : undefined }),
       inner && h('rect', { x: 14 - iw / 2, y: 14 - ih / 2, width: iw, height: ih, rx: 1, fill: 'currentColor' }));
   }
-  // Shapes to choose from (a crop ratio, a Fit, a paper colour): each its glyph over its name, the chosen one on a marker
+  // Shapes to choose from (a crop ratio, a Fit): each its glyph over its name, the chosen one on a marker
   // that springs to it, as Seg's does; `off` dims it and takes no taps.
   function Tiles({ label, value, onChange, items, off }) {
     const ref = useRef(null);
@@ -330,7 +362,8 @@
     const looked = useRef(null); // the photo whose place is being looked up: an answer for any other is dropped
     const busy = progress >= 0;
 
-    useEffect(() => { localStorage.setItem('frame:settings', JSON.stringify(opts)); applyLook(opts); }, [opts]);
+    // Storage can refuse (Safari blocking all cookies, a full disk): the choices then last until the page closes.
+    useEffect(() => { try { localStorage.setItem('frame:settings', JSON.stringify(opts)); } catch (e) {} applyLook(opts); }, [opts]);
     // The photo fills the stage: redraw when it changes size (rotation, the window, the panel).
     useEffect(() => {
       // Synchronously, so a rotation repaints in the same frame instead of blinking a stretched or empty canvas.
@@ -392,16 +425,25 @@
     }, []);
     // Drop a photo anywhere on the window to open it.
     useEffect(() => {
-      const over = (e) => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); setDragging(true); } };
+      const over = (e) => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); setDragging(!busy); } };
       const leave = (e) => { if (!e.relatedTarget) setDragging(false); };
-      const drop = (e) => { e.preventDefault(); setDragging(false); if (e.dataTransfer.files[0]) open(e.dataTransfer.files[0]); };
+      // Not during an export, as Close isn't: the export would finish on the photo just closed.
+      const drop = (e) => { e.preventDefault(); setDragging(false); if (e.dataTransfer.files[0] && !busy) open(e.dataTransfer.files[0]); };
       addEventListener('dragover', over); addEventListener('dragleave', leave); addEventListener('drop', drop);
       return () => { removeEventListener('dragover', over); removeEventListener('dragleave', leave); removeEventListener('drop', drop); };
     });
     const set = (k, v) => setOpts((o) => Object.assign({}, o, { [k]: v }));
+    // The invitation shows once: dismissed, followed or installed, it never comes back. Chromium's prompt redraws it.
+    const [, setInstallable] = useState(0);
+    useEffect(() => {
+      const on = () => setInstallable((n) => n + 1), done = () => set('homeHinted', true);
+      addEventListener('installer', on); addEventListener('appinstalled', done);
+      return () => { removeEventListener('installer', on); removeEventListener('appinstalled', done); };
+    }, []);
+    const install = () => { const p = installer; installer = null; set('homeHinted', true); p.prompt().catch(() => {}); };
     const show = (k, v) => setOpts((o) => Object.assign({}, o, { show: Object.assign({}, o.show, { [k]: v }) }));
     // A choice that reshapes the preview (a crop ratio, an orientation, Reset, a Fit shape) eases into its new shape;
-    // a drag or a slider follows the finger. Cleared on the next frame, so a choice that changed nothing eases nothing.
+    // a drag follows the finger. Cleared on the next frame, so a choice that changed nothing eases nothing.
     const ease = useRef(false), onScreen = useRef(null), painted = useRef(0), spin = useRef(null);
     const easeNext = () => { ease.current = true; requestAnimationFrame(() => { ease.current = false; }); };
     const setCropTo = (patch) => { easeNext(); setCrop((c) => Object.assign({}, c, patch)); };
@@ -444,7 +486,11 @@
     const locate = (again) => {
       const p = photo;
       looked.current = p; setLocating(true);
-      placeName(p.gps).then((name) => { if (looked.current === p) setPlace((cur) => (again || !cur ? name : cur)); })
+      placeName(p.gps).then((name) => {
+        if (looked.current !== p) return;
+        if (name) setPlace((cur) => (again || !cur ? name : cur));
+        else if (again) fail('Couldn’t name this place.', 'OpenStreetMap has no name for this location. Type the place in.');
+      })
         .catch(() => { if (looked.current === p && again) fail('Couldn’t find this place.', 'Check the connection, or type the place in.'); })
         .finally(() => { if (looked.current === p) setLocating(false); });
     };
@@ -536,8 +582,8 @@
       // From what is on screen, mid-ease included, on the app's ease-out (the browser's timing gives its exact curve).
       const was = onScreen.current, from = ease.current && !still() && was && was.cropView === cropView ? was.g : null;
       ease.current = false;
-      // High-quality resampling costs a frame its budget (23ms against 4ms, measured in Chrome), so a drag, a pinch, a
-      // slider or an ease draws plain frames, and the photo sharpens once they stop.
+      // High-quality resampling costs a frame its budget (23ms against 4ms, measured in Chrome), so a drag, a pinch or an
+      // ease draws plain frames, and the photo sharpens once they stop.
       const now = performance.now(), moving = pointers.current.size > 0 || now - painted.current < 150;
       painted.current = now;
       if (!from) {
@@ -636,6 +682,19 @@
       const go = () => ReactDOM.flushSync(() => setPreview(on));
       if (document.startViewTransition && !still()) document.startViewTransition(go); else go();
     };
+    // Crop ↔ Frame, None ↔ Frame: the print moves and reshapes into its new place instead of jumping there, while the
+    // rest changes at once and still takes taps (the 'print' type in app.css). Without View Transitions' types, or with
+    // Motion off, it all changes at once.
+    const travel = (update) => {
+      const go = () => ReactDOM.flushSync(update);
+      if (window.ViewTransition && 'types' in ViewTransition.prototype && !still()) document.startViewTransition({ update: go, types: ['print'] });
+      else go();
+    };
+    // The tab asked for last: a transition changes `tab` a frame later, once it has its picture of the old view, so a
+    // finger scrubbing back before then is measured against this.
+    const asked = useRef(tab);
+    useLayoutEffect(() => { asked.current = tab; }, [tab]);
+    const toTab = (id) => { if (id !== asked.current) { asked.current = id; travel(() => setTab(id)); } };
     // On the framed photo a tap, Enter or Space shows the output alone (a click with no pointer is a key's or VoiceOver's).
     const onTap = (e) => { if (tap.current || e.detail === 0) showPreview(true); tap.current = null; };
     const onFramedKey = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showPreview(true); } };
@@ -659,10 +718,11 @@
     // the browser can't share.
     async function share(files, made, save) {
       const size = MB(files.reduce((n, f) => n + f.size, 0));
-      const what = files.length > 1 ? files.length + ' images · ' + size : size;
+      const what = dots(files.length > 1 && files.length + ' images', size);
       // What the file kept, as the readout says it: its size in pixels, the colour profile, the metadata.
-      const done = (files.length > 1 ? files.length + ' images · ' + parts[0].w + ' × ' + parts[0].h + ' each' : L.W + ' × ' + L.H)
-        + ' · colour profile kept · ' + meta + ' · ' + size;
+      const done = files.length > 1
+        ? dots(files.length + ' images', parts[0].w + ' × ' + parts[0].h + ' each', 'colour profile kept', meta, size)
+        : dots(L.W + ' × ' + L.H, 'colour profile kept', meta, size);
       if (!save && navigator.canShare && navigator.canShare({ files })) {
         try {
           await navigator.share({ files });
@@ -689,8 +749,13 @@
       }
     }
 
+    // One export at a time: a second tap (the sheet's Share tapped twice as it closes) would start another, and a second
+    // share sheet, which iOS refuses.
+    const running = useRef(false);
     async function exportFrame(save) {
-      if (ready) return share(ready, key).catch(() => fail('Couldn’t share.', 'Try again.'));
+      if (running.current) return;
+      running.current = true;
+      if (ready) return share(ready, key).catch(() => fail('Couldn’t share.', 'Try again.')).finally(() => { running.current = false; });
       setProgress(0);
       try {
         const exif = opts.clean ? null : window.JPEG.exifFrom(photo.src);
@@ -719,6 +784,7 @@
         fail('Couldn’t export.', 'Nothing was saved. Try again.');
       } finally {
         setProgress(-1);
+        running.current = false;
       }
     }
 
@@ -744,9 +810,11 @@
     const has = photo && { camera: !!photo.camera, settings: !!photo.settings, date: !!date, time: !!date };
     const fmt = opts.format === 'png' ? 'PNG' : 'JPEG q' + QUALITY[opts.quality], meta = opts.clean ? 'no metadata' : 'metadata kept';
     const readout = !photo ? ''
-      : lossless ? 'JPEG · original image data · ' + meta
-      : sliced ? parts.length + ' × ' + fmt + ' · ' + parts[0].w + ' × ' + parts[0].h + ' each · ' + meta
-      : fmt + ' · ' + L.W + ' × ' + L.H + ' · ' + meta;
+      : lossless ? dots('JPEG', 'original image data', meta)
+      : sliced ? dots(parts.length + ' × ' + fmt, parts[0].w + ' × ' + parts[0].h + ' each', meta)
+      : dots(fmt, L.W + ' × ' + L.H, meta);
+    // Under the title, only what comes out: its size in pixels (each image's, sliced). Export's sheet says the rest.
+    const outSize = !photo ? '' : sliced ? parts[0].w + ' × ' + parts[0].h + ' each' : L.W + ' × ' + L.H;
     const face = photo ? sheetFor : 'settings', forExport = face === 'export'; // Export and the Original need a photo
     const tool = (id, ...children) => h('section', { key: id, className: 'tool tool--' + id + (tab === id ? ' is-current' : ''), 'aria-label': TOOLS.find((t) => t.id === id).label }, ...children);
     const toggle = (label, checked, onChange, disabled) => h(G.Toggle, { label, checked, onChange, disabled });
@@ -801,11 +869,16 @@
     // Scrubbing across the tab bar switches as the finger goes, as Porter's does.
     const scrub = (e) => {
       if (!photo || (e.type === 'pointermove' && !e.buttons)) return;
-      const t = document.elementFromPoint(e.clientX, e.clientY), b = t && t.closest('[data-tab]');
-      if (b && b.dataset.tab !== tab) setTab(b.dataset.tab);
+      // By the buttons' boxes: while the print travels, elementFromPoint finds only the page.
+      const b = [...e.currentTarget.querySelectorAll('[data-tab]')].find((t) => {
+        const r = t.getBoundingClientRect();
+        return e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom;
+      });
+      if (b) toTab(b.dataset.tab);
     };
 
     // In the preview a tap anywhere closes it, the margins and the hint included.
+    const invite = !photo && !loading && !dragging && !opts.homeHinted ? homeHint() : null;
     return h('div', { className: 'app' + (photo ? '' : ' is-empty') + (preview ? ' is-preview' : '') + (dragging ? ' is-dragging' : ''), onClick: preview ? () => showPreview(false) : undefined },
       h('input', { ref: input, type: 'file', accept: 'image/jpeg,image/png,image/x-adobe-dng,.dng', hidden: true, onChange: choose }),
       // The top band: the photo's name, with what the original carries (its own sheet) and Close, back to the empty
@@ -817,7 +890,7 @@
           photo
             ? h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': 'Close photo', disabled: busy, onClick: close }, h(Ico, { name: 'close' }))
             : h(G.IconButton, { icon: 'settings', label: 'Settings', 'aria-haspopup': 'dialog', onClick: () => openSheet('settings') }))),
-      h('p', { className: 'meta' }, readout || ' '),
+      h('p', { className: 'meta' }, outSize || ' '),
 
       // In the preview the photo takes no drags.
       h('div', { className: 'stage', ref: stage },
@@ -843,7 +916,7 @@
           // The icon's two corner marks around the way in: an empty frame waiting for a photo.
           h(Mark), h(Mark),
           h('p', { className: 'empty__title' }, 'No photo yet'),
-          h('p', { className: 'empty__sub' }, 'Frame a photo with its camera details, slice it for a carousel, or just remove its metadata. JPEG, PNG or DNG: choose one, or drop it here.'),
+          h('p', { className: 'empty__sub' }, 'Drag a JPEG, PNG or DNG here.'),
           h(G.Button, { variant: 'primary', onClick: pick }, 'Choose a photo')),
         loading && h('div', { className: 'loading', role: 'status' }, h(G.Spinner, { size: 28, label: 'Opening' }), h('span', null, 'Opening ' + loading + '…')),
         dragging && h('div', { className: 'drop' }, h(Ico, { name: 'open', size: 28 }), 'Drop to open')),
@@ -877,7 +950,7 @@
         // prints (Camera, Place, the date and the time). The print is always the light one.
         tool('frame',
           h('div', { key: 'style', className: 'line' }, title('Style'), h(Seg, {
-            label: 'Style', value: look === 'frame' ? 'frame' : 'none', onChange: setLook,
+            label: 'Style', value: look === 'frame' ? 'frame' : 'none', onChange: (v) => travel(() => setLook(v)),
             options: [{ id: 'none', label: 'None' }, { id: 'frame', label: 'Frame' }],
           })),
           ...(look === 'frame' ? [
@@ -888,10 +961,10 @@
                 items: FITS.map((id) => ({ id, label: id === 'off' ? 'Off' : id, glyph: h(Glyph, { ratio: id === 'off' ? rect.w / rect.h : id.split(':').reduce((a, b) => a / b), inner: rect.w / rect.h }) })),
               })),
               stepLine('border', 'Border', steps(DEFAULTS.border, ['None', 'Thin', 'Medium', 'Wide'])),
-              // The paper's colour, a swatch over each name; nothing to colour while the photo has nothing around it.
-              h('div', { className: 'line' }, title('Colour'), h(Tiles, {
+              // The paper's colour by its name (the print above shows it); nothing to colour while the photo has nothing around it.
+              h('div', { className: 'line' }, title('Colour'), h(Seg, {
                 label: 'Paper colour', off: bare, value: opts.paper, onChange: (v) => set('paper', v),
-                items: PAPERS.map(([id, name]) => ({ id, label: name, glyph: h('span', { className: 'swatch', style: { background: F.PAPERS[id].bg }, 'aria-hidden': true }) })),
+                options: PAPERS.map(([id, label]) => ({ id, label })),
               })),
               // Without a border the photo's corners stay square (layout() in frame.js), so Corners doesn't apply.
               stepLine('radius', 'Corners', steps(DEFAULTS.radius, ['Square', 'Small', 'Medium', 'Large']), !opts.border)),
@@ -902,14 +975,14 @@
                 onChange: (v) => { easeNext(); setOpts((o) => Object.assign({}, o, { show: Object.assign({}, o.show, { camera: v !== 'off', settings: v === 'both' }) })); },
                 options: [{ id: 'off', label: 'Off' }, { id: 'camera', label: 'Camera only' }, { id: 'both', label: 'Camera & exposure' }],
               })),
+              ...(date ? [stamp('date', 'dateFormat', 'Date', FORMATS, F.fmtDate), stamp('time', 'clock', 'Time', CLOCKS, F.fmtTime)]
+                : [h('div', { key: 'nodate', className: 'line' }, title('Date'), h('span', { className: 'line__value' }, 'No date in this photo'))]),
               // The place to print: OpenStreetMap's name for a photo with GPS, or what is typed.
               words('place', 'Place', place, setPlace, PLACE_MAX, 'Type a place',
                 h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': photo.gps ? 'Name the place from the photo’s location' : 'No location in this photo', title: photo.gps ? 'Name the place from the photo’s location' : 'No location in this photo', 'aria-busy': locating || undefined, disabled: locating || !photo.gps, onClick: () => { easeNext(); locate(true); } },
                   locating ? h(G.Spinner, { size: 18, label: 'Finding the place' }) : h(Ico, { name: 'locate', size: 20 }))),
               // The credit, who took it: the photo's own name, else Settings'; a change here is this photo's alone.
-              words('artist', 'Credit', artist, setArtistEdit, ARTIST_MAX, 'Your name or @handle'),
-              ...(date ? [stamp('date', 'dateFormat', 'Date', FORMATS, F.fmtDate), stamp('time', 'clock', 'Time', CLOCKS, F.fmtTime)]
-                : [h('div', { key: 'nodate', className: 'line' }, title('Date'), h('span', { className: 'line__value' }, 'No date in this photo'))])),
+              words('artist', 'Credit', artist, setArtistEdit, ARTIST_MAX, 'Your name or @handle')),
           ] : [
             // The photo alone, whole or cut into columns side by side, a carousel's cut.
             h('div', { key: 'cut', className: 'group' },
@@ -925,12 +998,21 @@
       // The tab bar, as Porter's: the tools in a floating pill, the current one an inverse pill with its name; then
       // Export, the one way out: it opens the Export sheet and sweeps with its progress; once iOS wants a fresh tap, it
       // shares the files waiting at once.
+      // With no photo, its place holds the invitation to the Home Screen, once, in a browser tab.
+      invite && h('div', { className: 'dock' }, h('aside', { className: 'invite float', 'aria-label': invite.title },
+        h(Ico, { name: invite.icon, size: 20 }),
+        h('div', { className: 'notice__text' },
+          h('span', { className: 'notice__title' }, invite.title),
+          // Safari's ••• button, read as More (VoiceOver would read three bullets).
+          invite.note && h('span', { className: 'notice__note' }, invite.note.split('•••').flatMap((s, i) => i ? [h('span', { key: i, 'aria-hidden': true }, '•••'), h('span', { key: 'm' + i, className: 'sr-only' }, 'More'), s] : [s]))),
+        invite.action && h(G.Button, { onClick: install }, invite.action),
+        h('button', { type: 'button', className: 'gr-icon-btn notice__close', 'aria-label': 'Dismiss', onClick: () => set('homeHinted', true) }, h(Ico, { name: 'close', size: 18 })))),
       // Only with a photo: until then the empty state's button is the one way in.
       photo && h('div', { className: 'dock' },
         h('nav', { className: 'tabbar float', 'aria-label': 'Tools', onPointerDown: scrub, onPointerMove: scrub },
           TOOLS.map((t) => h('button', {
             key: t.id, type: 'button', 'data-tab': t.id, 'data-on': tab === t.id ? '' : undefined,
-            'aria-label': t.label, 'aria-current': tab === t.id ? 'page' : undefined, onClick: () => setTab(t.id),
+            'aria-label': t.label, 'aria-current': tab === t.id ? 'page' : undefined, onClick: () => toTab(t.id),
           }, h(Ico, { name: t.icon }), h('span', { className: 'tab-name', 'aria-hidden': true }, h('span', null, t.label))))),
         h('button', {
           type: 'button', className: 'export-btn float' + (busy ? ' is-busy' : ''), style: busy ? { '--p': progress } : undefined,
@@ -964,7 +1046,7 @@
         h('div', { className: 's-head', 'data-grab': '' },
           h('h2', { id: 'sheet-title' }, SHEETS[face]),
           h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': 'Close', onClick: closeSheet }, h(Ico, { name: 'close' }))),
-        // What Export will make, as the top band's readout says it, following the choices below.
+        // What Export will make, following the choices below: its format, size and metadata.
         forExport && h('p', { className: 's-meta', 'data-grab': '' }, readout),
         h('div', { className: 's-body' }, h(React.Fragment, { key: face }, ...(forExport ? [
           // Private by default: what the file will carry comes first, in sight at the sheet's first height.
@@ -1027,11 +1109,11 @@
             '. Built with React and exifr (MIT), set in Inter, JetBrains Mono and Vazirmatn (SIL OFL 1.1). Camera names are trademarks of their owners.'),
           h('p', { className: 'gr-fineprint s-foot' }, 'Frame keeps your photos on this device. Only a photo’s GPS position leaves it, sent to OpenStreetMap to name the place.'),
         ]))),
-        // Export's actions, pinned under the list so they stay in reach however far the list scrolls. iOS shares (to
-        // Photos and anywhere else); elsewhere Save downloads, beside Share where the browser can share.
+        // Export's actions, pinned under the list so they stay in reach however far the list scrolls: Share where the
+        // browser can share, and Save, a download. On iOS Share leads, as its sheet saves to Photos.
         forExport && h('div', { className: 's-action' },
           navigator.canShare && h(G.Button, { variant: IOS ? 'primary' : 'secondary', size: 'lg', block: true, icon: 'share', disabled: busy || customBad, onClick: () => { closeSheet(); exportFrame(); } }, 'Share'),
-          (!IOS || !navigator.canShare) && h(G.Button, { variant: 'primary', block: true, icon: 'album', disabled: busy || customBad, onClick: () => { closeSheet(); exportFrame(true); } }, 'Save'))));
+          h(G.Button, { variant: IOS && navigator.canShare ? 'secondary' : 'primary', size: 'lg', block: true, icon: 'album', disabled: busy || customBad, onClick: () => { closeSheet(); exportFrame(true); } }, 'Save'))));
   }
 
   ReactDOM.createRoot(document.getElementById('root')).render(h(App));

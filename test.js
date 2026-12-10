@@ -5,6 +5,13 @@ require('./frame.js');
 require('./jpeg.js'); // frame.js reads JPEG segments with JPEG.segments
 const F = globalThis.Frame;
 
+// A line too wide for the print ends in an ellipsis, cut between characters, never inside an emoji's two halves.
+{
+  const ctx = { measureText: (t) => ({ width: t.length * 10 }) };
+  assert.equal(F.fit(ctx, 'Tehran', 60), 'Tehran');
+  assert.equal(F.fit(ctx, '\u{1F600}\u{1F600}\u{1F600}\u{1F600}', 45), '\u{1F600}…');
+}
+
 // Formatting
 assert.equal(F.fmtSettings({ FocalLength: 18.3, FocalLengthIn35mmFormat: 28, FNumber: 2.8, ExposureTime: 1 / 60, ISO: 160 }), '28mm   ƒ/2.8   1/60s   ISO 160');
 assert.equal(F.fmtSettings({ FNumber: 8, ExposureTime: 2, ISO: [1600] }), 'ƒ/8   2s   ISO 1600');

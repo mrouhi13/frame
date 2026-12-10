@@ -101,9 +101,10 @@
     smooth: 0.9,
   };
   // The paper's colours, each with its ink: the camera name in ink, the rest in muted (4.5:1 at least on its paper).
-  // One family around a pair: Blue (Pantone 5445 C) and Mist (Pantone 5523 C), as light and as greyed as each other, one
-  // leaning blue and one cyan. Paper and Black take the hue halfway between them (216): Paper a cool white a step under
-  // White; Black matte black paper as it prints, so a dark photo keeps its edge.
+  // One family around a pair: Sky (`blue`, Pantone 5445 C, #b7c9d3 exactly) and Mist (Pantone 5523 C), as light and as
+  // greyed as each other, one leaning blue and one cyan. Frost (`paper`) and Slate (`black`) take the hue halfway between
+  // them (216): Frost a cool white a step under White; Slate matte near-black paper as it prints, so a dark photo keeps
+  // its edge.
   const PAPERS = {
     white: { bg: '#ffffff', ink: '#0c0c0d', muted: '#5d5d5b' },
     black: { bg: '#20282a', ink: '#eaf0f1', muted: '#979ea0' },
@@ -195,8 +196,9 @@
 
   function fit(ctx, text, maxW) {
     if (ctx.measureText(text).width <= maxW) return text;
-    while (text && ctx.measureText(text + '…').width > maxW) text = text.slice(0, -1);
-    return text ? text.trimEnd() + '…' : '';
+    const chars = Array.from(text); // whole characters, so an emoji is never cut in half
+    while (chars.length && ctx.measureText(chars.join('') + '…').width > maxW) chars.pop();
+    return chars.length ? chars.join('').trimEnd() + '…' : '';
   }
 
   // src may be a downscaled copy of the photo; sf = src width / photo width. Export uses sf = 1, a 1:1 pixel copy.
@@ -383,17 +385,18 @@
       const r = z.readable.getReader();
       for (;;) { const { value, done } = await r.read(); if (done) break; parts.push(chunk('IDAT', value)); }
     })();
-    const stride = width * 3;
-    let prev = new Uint8Array(stride), cur = new Uint8Array(stride), rows = 0;
+    const stride = width * 3, row = width * 4;
+    let above = new Uint8ClampedArray(row), rows = 0; // the RGBA row above the strip: none (zeros) above the first
     for await (const rgba of strips) {
-      const n = rgba.length / (width * 4), out = new Uint8Array(n * (stride + 1));
-      for (let r = 0; r < n; r++) {
-        for (let x = 0, s = r * width * 4; x < stride; x += 3, s += 4) { cur[x] = rgba[s]; cur[x + 1] = rgba[s + 1]; cur[x + 2] = rgba[s + 2]; }
-        const o = r * (stride + 1);
-        out[o] = 2; // "Up" filter: smaller files for photos, still lossless
-        for (let x = 0; x < stride; x++) out[o + 1 + x] = cur[x] - prev[x];
-        [prev, cur] = [cur, prev];
+      const n = rgba.length / row, out = new Uint8Array(n * (stride + 1));
+      for (let r = 0, o = 0; r < n; r++) {
+        out[o++] = 2; // "Up" filter: smaller files for photos, still lossless
+        const up = r ? rgba : above, d = r ? -row : -r * row; // read straight from the row above, in one pass
+        for (let s = r * row, end = s + row; s < end; s += 4) {
+          out[o++] = rgba[s] - up[s + d]; out[o++] = rgba[s + 1] - up[s + 1 + d]; out[o++] = rgba[s + 2] - up[s + 2 + d];
+        }
       }
+      above = rgba.slice(rgba.length - row); // a copy: the caller may reuse its strip
       rows += n;
       await writer.write(out);
     }
@@ -425,12 +428,12 @@
           yield rgba.subarray(s, s + n);
           await pause();
         }
-        if (o.onProgress) o.onProgress(Math.min(1, (y + STRIP) / L.H));
+        if (o.onProgress && o.format !== 'jpeg') o.onProgress(Math.min(1, (y + STRIP) / L.H));
       }
     }
     try {
-      return o.format === 'jpeg'
-        ? await root.JPEG.encode(L.W, L.H, strips(), { quality: o.quality || 92, icc, exif: o.exif || null })
+      return o.format === 'jpeg' // its progress: rows encoded, as its workers finish them
+        ? await root.JPEG.encode(L.W, L.H, strips(), { quality: o.quality || 92, icc, exif: o.exif || null, onProgress: o.onProgress })
         : await encodePNG(L.W, L.H, strips(), icc, o.exif || null);
     } finally { cv.width = cv.height = 0; } // free the strip's memory on iOS
   }
@@ -448,5 +451,5 @@
     return out;
   }
 
-  root.Frame = { MONO, smoothRect, fmtCamera, fmtArtist, fmtSettings, fmtDate, fmtTime, ratios, cropRect, clamp, turn, unturn, layout, draw, jpegICC, pngICC, iccName, cleanJPEG, rawPreview, withOrientation, crc32, encodePNG, exportImage, sliceRects, K, PAPERS };
+  root.Frame = { MONO, smoothRect, fmtCamera, fmtArtist, fmtSettings, fmtDate, fmtTime, ratios, cropRect, clamp, turn, unturn, layout, draw, jpegICC, pngICC, iccName, cleanJPEG, rawPreview, withOrientation, crc32, encodePNG, exportImage, sliceRects, fit, K, PAPERS };
 })(typeof window !== 'undefined' ? window : globalThis);

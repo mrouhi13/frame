@@ -42,8 +42,16 @@
 /* The shell, as Pharos and Porter. No zoom: iOS ignores user-scalable=no, so pan-x pan-y is what stops pinch and
    double-tap zoom. iOS colours the status bar from the root fixed element, so #root carries a plain canvas. */
 html { background: var(--canvas); touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+/* WebKit starts touch-action over at each scroller, so the two that scroll repeat html's: a pinch that starts on a list
+   zooms nothing, and a double tap there doesn't either. */
+.tool, .s-body { touch-action: pan-x pan-y; }
 html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
-body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
+/* No scrollbar anywhere, as in an app: what scrolls shows it by its fading edges (the tool list, the sheet's body). */
+* { scrollbar-width: none; }
+::-webkit-scrollbar { display: none; }
+/* No lone word on the last line of any text that wraps (a note, a row's subtitle, a notice); balance, where a rule asks
+   for it, still wins. */
+body { -webkit-font-smoothing: antialiased; font-synthesis: none; text-wrap: pretty; }
 #root { position: fixed; inset: 0; overflow: hidden; background-color: var(--canvas); }
 /* Installed, nothing selects and a long press brings no callout, as in a native app; what you type still selects. */
 @media (display-mode: standalone) {
@@ -56,7 +64,7 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 .app {
   display: grid; height: 100%; max-width: 760px; margin: 0 auto; box-sizing: border-box;
   padding: var(--sa-t) var(--sa-r) 0 var(--sa-l);
-  /* minmax(0, …): the tab bar's and the chips' natural widths must not widen the screen past a small phone's. */
+  /* minmax(0, …): the tab bar's and the tiles' natural widths must not widen the screen past a small phone's. */
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto minmax(0, 1fr) auto auto;
   grid-template-areas: "top" "meta" "stage" "panel" "dock";
@@ -107,6 +115,8 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 .empty__mark + .empty__mark { top: auto; left: auto; right: 0; bottom: 0; rotate: 180deg; }
 .empty__mark path { stroke-dasharray: 1 2; animation: mark-draw 600ms cubic-bezier(0.16, 1, 0.3, 1) 120ms backwards; }
 .empty__mark + .empty__mark path { animation-delay: 240ms; }
+/* A phone on its side 375px tall (an SE, a mini) has under 200px for it above the invitation: the frame steps down to fit. */
+@media (orientation: landscape) and (max-height: 400px) { .empty { width: min(100%, 280px); } }
 .empty__title { margin: 0; font: 600 13px/18px var(--font-sans); }
 .empty__sub { margin: 0 0 var(--space-12); font: 400 12px/16px var(--font-sans); letter-spacing: .01em; color: var(--ink-muted); text-wrap: balance; }
 .loading { display: grid; justify-items: center; gap: var(--space-12); font: 400 12px/16px var(--font-sans); letter-spacing: .01em; color: var(--ink-muted); animation: fade-in var(--dur-base) var(--ease-out) 120ms backwards; }
@@ -118,7 +128,9 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
   position: absolute; left: 50%; top: 50%; translate: -50% -50%; display: inline-flex; align-items: center; gap: var(--space-4) var(--space-8);
   /* A narrow photo (upright, or a phone on its side) wraps the words rather than letting the pill run off the photo.
      Wrapped, the words would fill the pill and leave a gap after the icon, so the icon takes a line of its own above them. */
-  flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100% - 2 * var(--space-16)); box-sizing: border-box;
+  flex-wrap: wrap; justify-content: center; width: max-content; box-sizing: border-box;
+  /* A sliver of a photo (a 1:20 strip) lets the pill run past it, rather than set a word per line. */
+  max-width: max(calc(100% - 2 * var(--space-16)), 140px);
   padding: var(--space-8) var(--space-14) var(--space-8) var(--space-12); border-radius: var(--radius-full);
   background: var(--media-scrim); color: var(--on-media); font: 500 12px/16px var(--font-sans); letter-spacing: .01em; text-align: center; text-wrap: balance; pointer-events: none;
   animation: pill-in var(--dur-push) var(--ease-spring) 300ms backwards;
@@ -146,14 +158,13 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 .panel { grid-area: panel; display: grid; width: 100%; max-width: calc(528px + 2 * var(--gutter)); justify-self: center; box-sizing: border-box; padding: 0 var(--gutter); }
 .tool {
   display: flex; flex-direction: column; gap: var(--space-12); min-width: 0;
-  height: var(--tool-h); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+  height: var(--tool-h); overflow-y: auto; overscroll-behavior: contain;
   margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter) var(--space-24);
   /* With more below, the rows fade out at the tool's foot instead of stopping at a hard edge; scrolled to the end, only
-     this padding is under the fade. */
-  -webkit-mask-image: linear-gradient(#000 calc(100% - var(--space-24)), transparent);
-  mask-image: linear-gradient(#000 calc(100% - var(--space-24)), transparent);
+     this padding is under the fade. Scrolled down, the rows above fade in under the top edge too (--fade, below). */
+  -webkit-mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - var(--space-24)), transparent);
+  mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - var(--space-24)), transparent);
 }
-.tool::-webkit-scrollbar { display: none; }
 /* Crop's two lines need less, so the panel hugs them and the photo being cropped takes the room. Its height changes
    only between tabs, where the drawing changes anyway. */
 .tool--crop { height: auto; gap: var(--space-8); }
@@ -163,11 +174,18 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 .group { display: flex; flex-direction: column; gap: var(--space-4); margin-top: var(--space-12); }
 .tool:not(.is-current) { display: none; }
 .tool.is-current { animation: tool-in var(--dur-base) var(--ease-out); }
+/* The top edge's fade, tied to the scroll: none at the top, 24px once a row has gone under it, so the edge shows there is
+   more above. Without scroll-driven animations, a hard edge as before. */
+@property --fade { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes edge { to { --fade: var(--space-24); } }
+@supports (animation-timeline: scroll()) {
+  .tool.is-current { animation: tool-in var(--dur-base) var(--ease-out), edge linear both; animation-timeline: auto, scroll(self); animation-range: normal, 0px var(--space-24); }
+  .s-body { animation: edge linear both; animation-timeline: scroll(self); animation-range: 0px var(--space-24);
+    -webkit-mask-image: linear-gradient(transparent, #000 var(--fade)); mask-image: linear-gradient(transparent, #000 var(--fade)); }
+}
 .tool > * { flex: none; }
 /* A footnote under its control, 8px under it, in line with the titles. */
 .tool .gr-fineprint { padding: 0; }
-/* No lone word on a fine print's last line. */
-.gr-fineprint { text-wrap: pretty; }
 .error { color: var(--danger); animation: fade-in var(--dur-base) var(--ease-out); }
 
 /* Rows, as Porter's (in the sheets): 10px, a 36px control, 10px. The title keeps at least 6 characters. */
@@ -197,8 +215,11 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 .field-clear {
   appearance: none; position: absolute; top: 50%; right: var(--space-4); display: grid; place-items: center; width: 28px; height: 28px;
   margin: -14px 0 0; padding: 0; border: 0; border-radius: var(--radius-full); background: none; color: var(--ink-muted); cursor: pointer;
-  transition: scale 150ms var(--ease-out), color 150ms var(--ease-out);
+  transition: scale 150ms var(--ease-out), color 150ms var(--ease-out), opacity 150ms var(--ease-out);
 }
+/* It comes in with the first letter typed, from small, as a press goes; only then (in a field being typed in), not each
+   time its tool comes back into view. */
+@starting-style { .clearable:focus-within .field-clear { opacity: 0; scale: .6; } }
 .field-clear::after { content: ""; position: absolute; inset: -8px; }
 @media (hover: hover) { .field-clear:hover { color: var(--ink); } }
 .line > .gr-icon-btn { position: relative; }
@@ -248,9 +269,6 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
    Camera's (Camera & exposure is 112px). Camera's Off keeps 12px. */
 :is(.stamp, .fitted) .gr-seg { grid-auto-columns: auto; }
 :is(.stamp, .fitted) .gr-seg__opt { padding: 0 var(--space-4); white-space: nowrap; overflow: hidden; }
-/* A paper colour's tile picture: its swatch, 24px in Fit's 28px glyph box, edged in Faint Ink so White and Black
-   show on the canvas and on the marker. */
-.swatch { display: block; width: 24px; height: 24px; margin: 2px; border-radius: var(--radius-full); box-shadow: inset 0 0 0 1px var(--ink-faint); }
 .fitted .gr-seg__opt:first-child { padding: 0 var(--space-12); }
 
 /* The tab bar, as Porter's: a floating 56px pill that hugs the tools, each its icon alone, the current one opened into
@@ -310,6 +328,10 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 .notice.is-danger { animation: notice-in var(--dur-panel) var(--ease-spring); }
 .notice { cursor: pointer; }
 .notice__close { margin: -6px -6px -6px auto; border: 0; background: none; color: var(--ink-muted); }
+/* The invitation to the Home Screen, in the tab bar's place on the empty screen: a notice that stays until it is
+   dismissed or followed. */
+.invite { display: flex; align-items: center; gap: var(--space-12); width: 100%; box-sizing: border-box; padding: var(--space-12) var(--space-14); border-radius: var(--radius-lg); color: var(--ink); animation: fade-in var(--dur-base) var(--ease-out); }
+.invite .notice__text { flex: 1; }
 /* Words for a screen reader alone. */
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Focus draws no ring, from a tap or the keyboard, as GR III's components (the owner's choice); some phone browsers
@@ -366,6 +388,7 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 .s-meta { flex: none; margin: calc(-1 * var(--space-8)) 0 0; padding: 0 var(--space-20) var(--space-12); font: 400 11px/16px var(--font-mono); color: var(--ink-muted); text-wrap: balance; }
 /* Export's action, pinned under the list behind a hairline, clear of the home indicator; the list above keeps 16px. */
 .s-action { flex: none; display: flex; gap: var(--space-12); padding: var(--space-12) var(--space-16) max(16px, var(--sa-b)); }
+.s-action > * { flex: 1 1 0; } /* Share and Save, as wide as each other */
 .s-body:has(+ .s-action) { padding-bottom: var(--space-16); }
 .s-note a, .s-foot a { color: inherit; }
 
@@ -455,6 +478,17 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 .stage canvas { view-transition-name: print; }
 ::view-transition-group(print) { animation-duration: var(--dur-push); animation-timing-function: var(--ease-ios); }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--dur-base); animation-timing-function: var(--ease-out); }
+/* Its two pictures (the photo being cropped, the framed print) differ in shape: each keeps its own, centred, as the box
+   between them reshapes, so neither stretches. */
+::view-transition-old(print), ::view-transition-new(print) { height: 100%; object-fit: contain; }
+/* Crop ↔ Frame and None ↔ Frame (travel() in app.js): only the print moves, from where it was to where it lands, its
+   old picture giving way to the new. The rest changes at once, as without a transition (the panel with its own
+   tool-in), and takes taps and drags throughout, so scrubbing the tab bar never stalls. */
+html:active-view-transition-type(print)::view-transition { pointer-events: none; }
+html:active-view-transition-type(print)::view-transition-old(root) { display: none; }
+html:active-view-transition-type(print)::view-transition-new(root) { animation: none; }
+/* The old picture gives way early in the travel, so the two never show long as a double exposure. */
+html:active-view-transition-type(print)::view-transition-old(print), html:active-view-transition-type(print)::view-transition-new(print) { animation-duration: 120ms; }
 .app.is-preview { grid-template: "stage" minmax(0, 1fr) "hint" auto / minmax(0, 1fr); max-width: none; padding-bottom: var(--sa-b); cursor: zoom-out; }
 .is-preview > :is(.top, .meta, .panel, .dock) { display: none; }
 .is-preview .stage { margin: var(--space-16) var(--space-16) 0; }
