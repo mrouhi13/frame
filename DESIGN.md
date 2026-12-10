@@ -240,9 +240,10 @@ The palette is monochrome: warm off-white on near-black, the two swapping places
 ### Print colours
 The frame Frame exports has its own fixed colours, set in `PAPERS` in `frame.js`. The interface's theme never changes them; Colour in the Frame tool chooses the paper, and each paper brings its ink (the camera name) and muted ink (the details, at least 4.5:1 on its paper).
 - **White** (the default): paper `{colors.print-paper-light}`, the camera name in `{colors.print-ink-light}`, the details in `{colors.print-muted-light}`.
-- **Black:** paper #0c0c0d, ink #f2f2f0, muted #a3a3a0.
-- **Beige:** paper #e4d7c1, ink #2a241b, muted #665b4a.
-- **Paper:** an off-white, #f4f0e6, ink #1a1815, muted #64605a.
+- **Black:** matte black paper as it prints, a cool charcoal (Pantone 426 C), so a dark photo keeps its edge: paper #25282a, ink #ebeff2, muted #9b9fa1.
+- **Beige:** Blue's warm twin, as light and as greyed: paper #dbcfbf, ink #191510, muted #625747.
+- **Paper:** a warm natural white, #f1eade, ink #191610, muted #6f685d.
+- **Blue:** Pantone 5445 C, #b7c9d3, ink #141b20, muted #45535c. The family is set around it.
 
 ### Named Rules
 **The Hue Means Trouble Rule.** The interface carries no hue except Signal Red on a failure. Selected and primary are the inverse fill, never a colour.
@@ -269,7 +270,7 @@ The frame Frame exports has its own fixed colours, set in `PAPERS` in `frame.js`
 ### The print's type
 On the frame, every size is a percentage of the photo's width (`K` in `frame.js`; a panorama wider than 16:9 is sized as a 16:9 of its height), measured from the owner's reference frames:
 - **Camera name:** JetBrains Mono 500 at 3.0%, alone on the top line.
-- **Artist, settings, place and date:** JetBrains Mono 400 at 2.37%.
+- **Credit, settings, place and date:** JetBrains Mono 400 at 2.37%.
 - **Spacing:** capitals are 0.73 of the type size. The text starts 1.33% in from the photo's edges (with no border, 4.3% from the paper's) and 4.3% below it, consecutive lines sit 5.8% apart, and stacked lines on the right 3.15%.
 
 ### Named Rules
@@ -340,7 +341,7 @@ Blur appears only behind overlays: the sheet's backdrop on a phone (the canvas a
 - The sheet (Export or Settings) is 38px on all four corners when upright under 740px, concentric with an iPhone's screen corner from 8px in; the panel (from 740px, or on its side from 560px) is 20px.
 - The drop overlay uses the same 38px with a dashed edge.
 
-**The print's corners are its own.** The photo's corners inside the frame default to a circular 5.4% of the photo's width (measured from the reference frames), adjustable from 0 to 12%. They are only rounded when the frame has a border.
+**The print's corners are its own.** The photo's corners inside the frame are smooth, as iOS draws its own: each eases off its edges before it turns (Figma's corner smoothing at 90%, so the curve starts 1.9 radii from the corner) rather than a circle's abrupt start, as the owner's reference corner does. Their radius defaults to 5.4% of the photo's width (measured from the reference frames), adjustable from 0 to 12%. They are only rounded when the frame has a border.
 
 ## Components
 
@@ -361,10 +362,10 @@ Frame has no chips. A choice of shape is shown as the shape.
 ### Segmented control
 - **Style:** a 40px `surface-2` track at 12px radius, with options in Muted Ink.
 - **Selected:** a single `control`-grey marker springs to the chosen option (420ms, ease-spring) with Ink text at 600. Segments are equal widths. At 36px:
-  - Style (None, Frame, Slice), Border (None, Thin, Medium, Wide) and Corners (Square, Small, Medium, Large), each after its title. Medium is the measured value, the default; Thin and Small are half of it, Wide and Large half as much again.
+  - Style (None, Frame), Border (None, Thin, Medium, Wide) and Corners (Square, Small, Medium, Large), each after its title. Medium is the measured value, the default; Thin and Small are half of it, Wide and Large half as much again.
   - the date's and the time's formats, after their titles, each written as the print will show it (Oct 16, 2026 · Oct 2026 · October 16; 6 AM · 06:59 · 6:59 AM). The chosen one tapped again leaves it off: no segment is chosen, the marker fades out and the title dims to Muted Ink; any format prints it again. The formats take what their words need, 4px from their edges, and share the rest, so a long month's (Sep 30, 2026 · Sep 2026 · September 30) fit the 270px a 375px phone leaves.
   - Camera (Off, Camera only, Camera & exposure), after its title, sized the same way (Camera & exposure is 112px).
-  - Slice's Columns (2, 3, 4, 5), after its title
+  - Slice (Off, 2, 3, 4, 5), after its title
   - Crop's Portrait and Landscape, 96px at the crop bar's end, each the shape drawn upright or lying
   - Settings choices, filling the rest of the row after its title.
 
@@ -382,10 +383,10 @@ The tools are bare lines on the canvas, with no cards, subtitles or section labe
 - **Lines:** 44px, a Body title of at least 4.5em (so every control starts in line), then its control. The tools have no switches: Place prints what its field holds, and a chosen date or time format tapped again leaves it off. Fine print sits 8px under its control.
 - **Crop** (where a photo opens): a bar, then the ratio tiles. The bar holds what acts on the photo at its start, Rotate and Flip as 36px round icon buttons; the box's way round at its end, Portrait and Landscape; and between them the box's size in the photo's pixels, in mono and Muted Ink (2000 × 1600), or with Custom its two fields around a mono colon. Rotate is a quarter turn to the left, as Photos' is, the box turning with the photo; Flip mirrors left to right. Rotate shows the photo turning a quarter round from where it was, and Flip shows it mirroring, 420ms on the ease-out. Moving the box brings the Reset crop pill onto the photo's top edge; the hint pill teaches the drag until it has been made once.
 - **Frame:** one list, in the owner's order.
-  - Style: None (the photo alone, as cropped), Frame or Slice.
-  - For a frame, the paper: the Fit tiles, then Border, Colour (White, Black, Beige, Paper, each name after a 10px swatch of the paper edged in Faint Ink; dimmed while nothing surrounds the photo) and Corners. Fit's paper grows to exactly its shape, the print centred and the tight side keeping its border; it adds paper, never crops.
-  - Then what it prints: Camera (Off, Camera only, Camera & exposure); Artist, a name or @handle in a field: the photo's own (its EXIF Artist, else its Copyright), else the one in Settings, a change here for this photo alone; Place, its name in a field, filled from OpenStreetMap as a photo with GPS opens, with a locate button after it that names the place again (dimmed for a photo without GPS); then Date and Time, each its title and its formats. A photo with no date reads "No date in this photo" in their place.
-  - Slice shows Columns (three to start) and what it will export.
+  - Style: None (the photo alone, as cropped) or Frame.
+  - For a frame, the paper: the Fit tiles, then Border, Colour (White, Black, Beige, Paper, Blue as tiles, a 24px swatch of the paper edged in Faint Ink over each name; dimmed while nothing surrounds the photo) and Corners. Fit's paper grows to exactly its shape, the print centred and the tight side keeping its border; it adds paper, never crops.
+  - Then what it prints: Camera (Off, Camera only, Camera & exposure); Place, its name in a field, filled from OpenStreetMap as a photo with GPS opens, with a locate button after it that names the place again (dimmed for a photo without GPS); Credit, the photographer's name or @handle in a field: the photo's own (its EXIF Artist, else its Copyright), else the one in Settings, a change here for this photo alone; then Date and Time, each its title and its formats. A photo with no date reads "No date in this photo" in their place.
+  - For None, Slice (Off, or 2 to 5 columns) and what it will export.
 - A pinch or drag on the framed print changes the crop; the Reset crop pill then sits at the print's top edge. What the file carries is not a tool: removing it lives in the Export sheet, and what the original carries in its own sheet.
 
 ### Inputs / Fields
@@ -418,7 +419,7 @@ The primary pill opens the Export sheet, then shows the progress of the work the
 - **One dialog, three faces.** Export opens from the Export button, Photo info from the info button, Settings from the gear; each sets the title, and the same body, detents and motion serve all three.
 - **Export contents:** the readout in mono under its title, following every choice below; Metadata (Remove metadata, first, so it is in sight at the sheet's first height); File (Format: JPEG or PNG; Quality: High q92, Medium q80, Low q60, dimmed for PNG), with its note. Under the list, clear of the home indicator, one primary block button: Share where the browser can share files (the iOS share sheet), Save where it can't (a download). It closes the sheet and starts the export.
 - **Photo info contents:** Metadata (location, altitude, when, camera and lens with their serials, exposure, mode, software, artist, copyright, description: whichever it has), with a note on whether the export keeps it; File (type and size, pixels, colour profile).
-- **Settings contents:** Appearance (Theme, Motion), Print (Artist: your name or @handle, set once, printed under a photo that doesn't name its artist, with Clear), About (Version, from the service worker's cache name; Source code, License and Report a problem, each a link out to GitHub with an arrow), then the legal notes (no warranty; OpenStreetMap attribution; the libraries' and fonts' licences; camera names as their owners' trademarks) and a muted line on privacy.
+- **Settings contents:** Appearance (Theme, Motion), Print (Credit: your name or @handle, set once, printed under a photo that doesn't carry its photographer's name, with Clear), About (Version, from the service worker's cache name; Source code, License and Report a problem, each a link out to GitHub with an arrow), then the legal notes (no warranty; OpenStreetMap attribution; the libraries' and fonts' licences; camera names as their owners' trademarks) and a muted line on privacy.
 - **Placement:** upright under 740px, Porter's detents: it opens at medium (its top 48% down) and drags up to large (10px under the status bar); between them it follows the finger and settles on the nearer one, and pulled down from medium it closes. Export is short, so it opens as tall as its content, whole at once, and only drags down, to close. From 740px, and on its side from 560px, Porter's right-hand panel, 400px, 16px from the right edge and `--float-y` from the top and bottom (16px past the larger of the top and bottom insets), 20px corners. A phone on its side gets the panel, with its grabber and no detents.
 - **Backdrop:** the canvas at 70% with a 6px blur on a phone; the wide scrim (no blur) wherever the sheet is the 400px right-hand panel.
 - **Motion:** it rises in 350ms on the iOS curve and drops out in 220ms. On a phone it follows the finger from the grabber, the head, or a list scrolled to its top: up from medium to large, down from large to medium, and down from medium (or on a phone on its side, which has no detents) to close, past 120px or on a flick. Short of that it springs back. The panel comes in from 40px right. The theme cross-fades where View Transitions exist.
@@ -426,7 +427,7 @@ The primary pill opens the Export sheet, then shows the progress of the work the
 ### The print (signature)
 The product's output, drawn on canvas by `frame.js`.
 - **Layout:** an even paper border around the photo, set as a % of the photo's width from 0 to 10. The photo's corners are rounded as described in Shapes.
-- **Caption:** below the photo, on the reference's grid. With every detail on, four corners: the camera name top left and the artist on its line at the right; the settings bottom left, the place stacked over the date bottom right. Any other set keeps the grid and strands no line on one side: the small lines on the left (artist over settings) pair with the right column's (place over date) from the bottom row up; without them the place moves left under the camera name, and a lone date or place joins the camera name's line. A hidden detail leaves no gap; a line too long to share its row takes its own. Artist and Place fields stop at 30 and 40 characters, Clear in each.
+- **Caption:** below the photo, on the reference's grid. With every detail on, four corners: the camera name top left and the credit on its line at the right; the settings bottom left, the place stacked over the date bottom right. Any other set keeps the grid and strands no line on one side: the small lines on the left (credit over settings) pair with the right column's (place over date) from the bottom row up; without them the place moves left under the camera name, and a lone date or place joins the camera name's line. A hidden detail leaves no gap; a line too long to share its row takes its own. Place and Credit fields stop at 40 and 30 characters, Clear in each.
 - **Edges:** text edges line up with the photo's edges, inset 1.33%.
 - **Colours:** the print colours above, never interface tokens.
 - **Motion:** a choice that reshapes the preview eases into its new shape instead of cutting: in the crop view the box moves to a new ratio, a turn or Reset; in the framed view, a Border, Corners, Fit, Camera, Place, date or time choice reshapes the paper while the print stays centred. It runs 320ms on the ease-out (`cubic-bezier(0.22, 1, 0.36, 1)`) and starts from what is on screen, so a second choice mid-way never jumps. A drag follows the finger with no ease. With Motion off or Reduce Motion it lands at once.

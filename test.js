@@ -72,6 +72,25 @@ assert.deepEqual(ref.lines.map((l) => [l.left || '', l.right || '', l.y]),
 assert.deepEqual([ref.inset, ref.H], [73, 1066]);
 // Corners: the reference's 5.4% by default, adjustable, square when there's no border
 assert.deepEqual([ref.r, F.layout(crop, 6, {}, 2).r, F.layout(crop, 0, {}, 8).r], [54, 20, 0]);
+// Smooth corners: straight edges, each arc picking up where its easing leaves off, the curve starting (1 + s)·r from
+// the corner; a box too small for that gives up smoothing first, then radius.
+function corners(w, h, r, s) {
+  const out = { lines: [], gaps: [], cur: null };
+  F.smoothRect({
+    moveTo: (x, y) => { out.cur = [x, y]; },
+    lineTo: (x, y) => { out.lines.push([out.cur, [x, y]]); out.cur = [x, y]; },
+    bezierCurveTo: (a, b, c, d, x, y) => { out.cur = [x, y]; },
+    arc: (x, y, rr, t0, t1) => { out.gaps.push(Math.hypot(x + rr * Math.cos(t0) - out.cur[0], y + rr * Math.sin(t0) - out.cur[1])); out.cur = [x + rr * Math.cos(t1), y + rr * Math.sin(t1)]; },
+    closePath: () => {},
+  }, 0, 0, w, h, r, s);
+  return out;
+}
+for (const [w, h, r, s, p] of [[1000, 800, 54, 0.9, 102.6], [1000, 800, 54, 0, 54], [100, 60, 20, 0.9, 30], [10, 10, 8, 0.9, 5]]) {
+  const c = corners(w, h, r, s);
+  assert.ok(c.gaps.length === 4 && c.gaps.every((g) => g < 1e-9));
+  assert.ok(c.lines.every(([[x0, y0], [x1, y1]]) => Math.abs(x0 - x1) < 1e-9 || Math.abs(y0 - y1) < 1e-9));
+  assert.ok(Math.abs(c.lines[0][1][0] - (w - p)) < 1e-9 && Math.abs(c.cur[0] - p) < 1e-9); // in at w - p, out at p
+}
 // Fit: the paper grows to exactly the shape, never taller, with the print centred and its own size unchanged
 for (const [fw, fh] of [[1, 1], [4, 5], [3, 4], [9, 16]]) {
   const f = F.layout(crop, 6, { camera: 'GR', settings: '28mm' }, undefined, [fw, fh]), p = F.layout(crop, 6, { camera: 'GR', settings: '28mm' });

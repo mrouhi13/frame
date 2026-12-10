@@ -89,7 +89,7 @@
   // ---- Layout and drawing ---------------------------------------------------
 
   // Every size is a % of the photo's width (up to a 16:9 photo's, WIDEST), so a frame looks the same at any resolution.
-  // Measured on the owner's reference frames; radius is a circular corner.
+  // Measured on the owner's reference frames; radius is the corner's arc, smooth how far its curve eases in (smoothRect).
   const K = {
     name: 3.0, meta: 2.37, cap: 0.73, // type sizes; capitals are 0.73 of the size in JetBrains Mono
     inset: 1.33, // text starts this far in from the photo's edges
@@ -98,13 +98,16 @@
     tight: 3.15, // between the lines stacked on the right (place over date)
     foot: 5.2, // last baseline to the bottom edge
     radius: 5.4,
+    smooth: 0.9,
   };
   // The paper's colours, each with its ink: the camera name in ink, the rest in muted (4.5:1 at least on its paper).
+  // One family around Blue (Pantone 5445 C): Beige is its warm twin, as light and as greyed; Paper a warm natural white;
+  // Black is matte black paper as it prints (Pantone 426 C, a cool charcoal), so a dark photo keeps its edge.
   const PAPERS = {
     white: { bg: '#ffffff', ink: '#0c0c0d', muted: '#5d5d5b' },
-    black: { bg: '#0c0c0d', ink: '#f2f2f0', muted: '#a3a3a0' },
-    beige: { bg: '#e4d7c1', ink: '#2a241b', muted: '#665b4a' },
-    paper: { bg: '#f4f0e6', ink: '#1a1815', muted: '#64605a' },
+    black: { bg: '#25282a', ink: '#ebeff2', muted: '#9b9fa1' },
+    beige: { bg: '#dbcfbf', ink: '#191510', muted: '#625747' },
+    paper: { bg: '#f1eade', ink: '#191610', muted: '#6f685d' },
     blue: { bg: '#b7c9d3', ink: '#141b20', muted: '#45535c' },
   };
   // Persian falls to Vazirmatn, whose faces cover only the Arabic script, before any system font.
@@ -163,6 +166,32 @@
   // lands where its reader expects.
   const RTL = /^[^\p{L}]*[\p{Script=Arabic}\p{Script=Hebrew}]/u;
 
+  // A rectangle with smooth corners, as iOS draws its own (Figma's corner smoothing): each corner eases off its edges
+  // (1 + s)·r before the corner on a Bézier, into a short arc of radius r, and out again the same way. The owner's
+  // reference corner fits s = 0.9 at its measured radius, four times closer than a circle (s = 0). Corners that would
+  // overlap give up smoothing first, then radius.
+  const rad = (deg) => (deg * Math.PI) / 180;
+  function smoothRect(ctx, x, y, w, h, r, s) {
+    r = Math.min(r, w / 2, h / 2);
+    if (!(r > 0)) { ctx.rect(x, y, w, h); return; }
+    const p = Math.min((1 + s) * r, w / 2, h / 2);
+    s = p / r - 1;
+    const arc = 90 * (1 - s), half = (90 - arc) / 2; // the arc's sweep, and what each easing takes of the 90°
+    const len = Math.sin(rad(arc / 2)) * r * Math.SQRT2;
+    const c = r * Math.tan(rad(half / 2)) * Math.cos(rad(45 * s)), d = c * Math.tan(rad(45 * s));
+    const b = (p - len - c - d) / 3, a = 2 * b;
+    ctx.moveTo(x + w / 2, y);
+    // Each corner drawn as the top right one, turned a quarter clockwise per corner.
+    [[x + w, y], [x + w, y + h], [x, y + h], [x, y]].forEach(([cx, cy], i) => {
+      const at = (dx, dy) => { for (let k = 0; k < i; k++) [dx, dy] = [-dy, dx]; return [cx + dx, cy + dy]; };
+      ctx.lineTo(...at(-p, 0));
+      ctx.bezierCurveTo(...at(-p + a, 0), ...at(-p + a + b, 0), ...at(-p + a + b + c, d));
+      ctx.arc(...at(-r, r), r, rad(-90 + half + 90 * i), rad(-half + 90 * i));
+      ctx.bezierCurveTo(...at(0, p - a - b), ...at(0, p - a), ...at(0, p));
+    });
+    ctx.closePath();
+  }
+
   function fit(ctx, text, maxW) {
     if (ctx.measureText(text).width <= maxW) return text;
     while (text && ctx.measureText(text + '…').width > maxW) text = text.slice(0, -1);
@@ -180,7 +209,7 @@
     ctx.translate(L.ox, L.oy); // the print on its sheet
     ctx.save();
     ctx.beginPath();
-    ctx.roundRect(b, b, crop.w, crop.h, L.r);
+    smoothRect(ctx, b, b, crop.w, crop.h, L.r, K.smooth);
     ctx.clip();
     const s = unturn(crop, m);
     ctx.translate(b - crop.x, b - crop.y);
@@ -418,5 +447,5 @@
     return out;
   }
 
-  root.Frame = { MONO, fmtCamera, fmtArtist, fmtSettings, fmtDate, fmtTime, ratios, cropRect, clamp, turn, unturn, layout, draw, jpegICC, pngICC, iccName, cleanJPEG, rawPreview, withOrientation, crc32, encodePNG, exportImage, sliceRects, K, PAPERS };
+  root.Frame = { MONO, smoothRect, fmtCamera, fmtArtist, fmtSettings, fmtDate, fmtTime, ratios, cropRect, clamp, turn, unturn, layout, draw, jpegICC, pngICC, iccName, cleanJPEG, rawPreview, withOrientation, crc32, encodePNG, exportImage, sliceRects, K, PAPERS };
 })(typeof window !== 'undefined' ? window : globalThis);

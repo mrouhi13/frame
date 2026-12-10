@@ -42,8 +42,6 @@
   // iOS's share sheet saves to Photos, and a download only reaches Files; elsewhere (Android, desktops) a share sheet
   // may offer no save, and a download lands in Downloads, which the gallery shows: there Export offers Save too.
   const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  // A new photo's slice, once Slice is picked: three columns, a carousel's usual cut.
-  const SLICE = { cols: 3, rows: 1 };
   const UPRIGHT = { q: 0, flip: false };
   // The paper's colours (F.PAPERS), in order.
   const PAPERS = [['white', 'White'], ['black', 'Black'], ['beige', 'Beige'], ['paper', 'Paper'], ['blue', 'Blue']];
@@ -311,8 +309,8 @@
     const [artistEdit, setArtistEdit] = useState(null); // Artist changed for this photo; null: its own name, else Settings'
     const [crop, setCrop] = useState({ ratio: 'orig', portrait: false, zoom: 1, cx: 0, cy: 0 });
     const [pose, setPose] = useState(UPRIGHT); // the photo turned q quarter turns clockwise, then mirrored
-    const [look, setLook] = useState('frame'); // the Style Export makes: 'none' (the photo alone), 'frame' or 'slice'
-    const [slice, setSlice] = useState(SLICE);
+    const [look, setLook] = useState('frame'); // what Export makes: 'frame', or the photo alone ('none'), or sliced ('slice')
+    const [slice, setSlice] = useState({ cols: 3, rows: 1 }); // Slice's columns, while look is 'slice'
     const [progress, setProgress] = useState(-1); // 0..1 while exporting
     const [ready, setReady] = useState(null); // exported files waiting for a tap to share
     const [notice, setNotice] = useState(null);
@@ -429,7 +427,7 @@
         // preferences.
         setCrop({ ratio: 'orig', portrait: p.H > p.W, zoom: 1, cx: p.W / 2, cy: p.H / 2 });
         setPose(UPRIGHT);
-        setLook('frame'); setSlice(SLICE); setTab('crop'); setPlace(''); setArtistEdit(null);
+        setLook('frame'); setTab('crop'); setPlace(''); setArtistEdit(null);
         setOpts((o) => Object.assign({}, o, { border: DEFAULTS.border, radius: DEFAULTS.radius, fit: DEFAULTS.fit, paper: DEFAULTS.paper }));
         looked.current = null; // even if this photo is never looked up (no GPS, Place off), the last one's answer can't land
       } catch (err) {
@@ -879,8 +877,8 @@
         // prints (Camera, Place, the date and the time). The print is always the light one.
         tool('frame',
           h('div', { key: 'style', className: 'line' }, title('Style'), h(Seg, {
-            label: 'Style', value: look, onChange: setLook,
-            options: [{ id: 'none', label: 'None' }, { id: 'frame', label: 'Frame' }, { id: 'slice', label: 'Slice' }],
+            label: 'Style', value: look === 'frame' ? 'frame' : 'none', onChange: setLook,
+            options: [{ id: 'none', label: 'None' }, { id: 'frame', label: 'Frame' }],
           })),
           ...(look === 'frame' ? [
             h('div', { key: 'paper', className: 'group' },
@@ -904,22 +902,24 @@
                 onChange: (v) => { easeNext(); setOpts((o) => Object.assign({}, o, { show: Object.assign({}, o.show, { camera: v !== 'off', settings: v === 'both' }) })); },
                 options: [{ id: 'off', label: 'Off' }, { id: 'camera', label: 'Camera only' }, { id: 'both', label: 'Camera & exposure' }],
               })),
-              // Who took it: the photo's own name, else Settings'; a change here is this photo's alone.
-              words('artist', 'Artist', artist, setArtistEdit, ARTIST_MAX, 'Your name or @handle'),
               // The place to print: OpenStreetMap's name for a photo with GPS, or what is typed.
               words('place', 'Place', place, setPlace, PLACE_MAX, 'Type a place',
                 h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': photo.gps ? 'Name the place from the photo’s location' : 'No location in this photo', title: photo.gps ? 'Name the place from the photo’s location' : 'No location in this photo', 'aria-busy': locating || undefined, disabled: locating || !photo.gps, onClick: () => { easeNext(); locate(true); } },
                   locating ? h(G.Spinner, { size: 18, label: 'Finding the place' }) : h(Ico, { name: 'locate', size: 20 }))),
+              // The credit, who took it: the photo's own name, else Settings'; a change here is this photo's alone.
+              words('artist', 'Credit', artist, setArtistEdit, ARTIST_MAX, 'Your name or @handle'),
               ...(date ? [stamp('date', 'dateFormat', 'Date', FORMATS, F.fmtDate), stamp('time', 'clock', 'Time', CLOCKS, F.fmtTime)]
                 : [h('div', { key: 'nodate', className: 'line' }, title('Date'), h('span', { className: 'line__value' }, 'No date in this photo'))])),
-          ] : look === 'slice' ? [
-            // Columns side by side, a carousel's cut.
-            h('div', { key: 'cut', className: 'group' },
-              h('div', { className: 'line' }, title('Columns'),
-                h(Seg, { label: 'Columns', value: String(slice.cols), onChange: (v) => setSlice({ cols: +v, rows: 1 }), options: ['2', '3', '4', '5'].map((n) => ({ id: n, label: n })) })),
-              h('p', { className: 'gr-fineprint' }, slice.cols + ' images, left to right, shared together.')),
           ] : [
-            h('p', { key: 'foot', className: 'gr-fineprint' }, 'Just the photo, as cropped.'),
+            // The photo alone, whole or cut into columns side by side, a carousel's cut.
+            h('div', { key: 'cut', className: 'group' },
+              h('div', { className: 'line' }, title('Slice'),
+                h(Seg, {
+                  label: 'Slice', value: look === 'slice' ? String(slice.cols) : 'off',
+                  onChange: (v) => { if (v !== 'off') setSlice({ cols: +v, rows: 1 }); setLook(v === 'off' ? 'none' : 'slice'); },
+                  options: [{ id: 'off', label: 'Off' }, ...['2', '3', '4', '5'].map((n) => ({ id: n, label: n }))],
+                })),
+              h('p', { className: 'gr-fineprint' }, look === 'slice' ? slice.cols + ' images, left to right, shared together.' : 'Just the photo, as cropped.')),
           ]))),
 
       // The tab bar, as Porter's: the tools in a floating pill, the current one an inverse pill with its name; then
@@ -1008,14 +1008,14 @@
               h('span', { className: 'gr-row__title' }, 'Theme'),
               h(Seg, { label: 'Theme', value: opts.appTheme, onChange: setTheme, options: [{ id: 'auto', label: 'Auto' }, { id: 'dark', label: 'Dark' }, { id: 'light', label: 'Light' }] })),
             h(G.ListRow, { icon: 'stopwatch', title: 'Motion', subtitle: 'Animate changes on screen', trailing: toggle('Motion', opts.motion, (v) => set('motion', v)) })),
-          // Your name, set once: printed under any photo that doesn't carry an artist's name of its own.
+          // Your credit, set once: printed under any photo that doesn't carry its photographer's name.
           h(G.SectionLabel, null, 'Print'),
           h(G.ListGroup, null,
             h('div', { className: 'gr-row' },
               h('span', { className: 'gr-row__tile' }, h(Ico, { name: 'user', size: 20 })),
-              h('span', { className: 'gr-row__title' }, 'Artist'),
-              typed('your-artist', 'Artist', opts.artist, (v) => set('artist', v), ARTIST_MAX, 'Your name or @handle'))),
-          h('p', { className: 'gr-fineprint s-note' }, 'Printed under a photo that doesn’t name its artist.'),
+              h('span', { className: 'gr-row__title' }, 'Credit'),
+              typed('your-artist', 'Credit', opts.artist, (v) => set('artist', v), ARTIST_MAX, 'Your name or @handle'))),
+          h('p', { className: 'gr-fineprint s-note' }, 'Printed under a photo that doesn’t carry its photographer’s name.'),
           h(G.SectionLabel, null, 'About'),
           h(G.ListGroup, null,
             version && h(Row, { icon: 'tag', title: 'Version', value: version }),
