@@ -240,10 +240,10 @@ The palette is monochrome: warm off-white on near-black, the two swapping places
 ### Print colours
 The frame Frame exports has its own fixed colours, set in `PAPERS` in `frame.js`. The interface's theme never changes them; Colour in the Frame tool chooses the paper, and each paper brings its ink (the camera name) and muted ink (the details, at least 4.5:1 on its paper).
 - **White** (the default): paper `{colors.print-paper-light}`, the camera name in `{colors.print-ink-light}`, the details in `{colors.print-muted-light}`.
-- **Black:** matte black paper as it prints, a cool charcoal (Pantone 426 C), so a dark photo keeps its edge: paper #25282a, ink #ebeff2, muted #9b9fa1.
-- **Beige:** Blue's warm twin, as light and as greyed: paper #dbcfbf, ink #191510, muted #625747.
-- **Paper:** a warm natural white, #f1eade, ink #191610, muted #6f685d.
-- **Blue:** Pantone 5445 C, #b7c9d3, ink #141b20, muted #45535c. The family is set around it.
+- **Black:** matte black paper as it prints, on the pair's middle hue (216), so a dark photo keeps its edge: paper #20282a, ink #eaf0f1, muted #979ea0.
+- **Paper:** a cool white a step under White, on the same hue: #e9f1f3, ink #121718, muted #656d6f.
+- **Blue:** Pantone 5445 C, #b7c9d3, ink #141b20, muted #45535c.
+- **Mist:** Pantone 5523 C, #b6cfd0, ink #101818, muted #405859. Blue and Mist are the pair the family is set around: as light and as greyed as each other, one leaning blue (hue 232), one cyan (200).
 
 ### Named Rules
 **The Hue Means Trouble Rule.** The interface carries no hue except Signal Red on a failure. Selected and primary are the inverse fill, never a colour.
@@ -341,6 +341,8 @@ Blur appears only behind overlays: the sheet's backdrop on a phone (the canvas a
 - The sheet (Export or Settings) is 38px on all four corners when upright under 740px, concentric with an iPhone's screen corner from 8px in; the panel (from 740px, or on its side from 560px) is 20px.
 - The drop overlay uses the same 38px with a dashed edge.
 
+**Smooth where it fits.** The sheet, the panel, the groups, the shape tiles and their marker, and the drop overlay draw the print's smooth corner: CSS `corner-shape: squircle` at 1.81 times the radius above, the same curve as the print's within 0.2% of its radius. A control too short to hold it (a field or segment track, 36px tall at 12px; the selected segment; a Settings row's icon tile) stays round: the smooth curve that fits it is under a pixel from round. Pills and circles stay round. Where the browser has no `corner-shape` (Safari, until it ships), every corner is round.
+
 **The print's corners are its own.** The photo's corners inside the frame are smooth, as iOS draws its own: each eases off its edges before it turns (Figma's corner smoothing at 90%, so the curve starts 1.9 radii from the corner) rather than a circle's abrupt start, as the owner's reference corner does. Their radius defaults to 5.4% of the photo's width (measured from the reference frames), adjustable from 0 to 12%. They are only rounded when the frame has a border.
 
 ## Components
@@ -384,9 +386,9 @@ The tools are bare lines on the canvas, with no cards, subtitles or section labe
 - **Crop** (where a photo opens): a bar, then the ratio tiles. The bar holds what acts on the photo at its start, Rotate and Flip as 36px round icon buttons; the box's way round at its end, Portrait and Landscape; and between them the box's size in the photo's pixels, in mono and Muted Ink (2000 × 1600), or with Custom its two fields around a mono colon. Rotate is a quarter turn to the left, as Photos' is, the box turning with the photo; Flip mirrors left to right. Rotate shows the photo turning a quarter round from where it was, and Flip shows it mirroring, 420ms on the ease-out. Moving the box brings the Reset crop pill onto the photo's top edge; the hint pill teaches the drag until it has been made once.
 - **Frame:** one list, in the owner's order.
   - Style: None (the photo alone, as cropped) or Frame.
-  - For a frame, the paper: the Fit tiles, then Border, Colour (White, Black, Beige, Paper, Blue as tiles, a 24px swatch of the paper edged in Faint Ink over each name; dimmed while nothing surrounds the photo) and Corners. Fit's paper grows to exactly its shape, the print centred and the tight side keeping its border; it adds paper, never crops.
+  - For a frame, the paper: the Fit tiles, then Border, Colour (White, Black, Paper, Blue, Mist as tiles, a 24px swatch of the paper edged in Faint Ink over each name; dimmed while nothing surrounds the photo) and Corners. Fit's paper grows to exactly its shape, the print centred and the tight side keeping its border; it adds paper, never crops.
   - Then what it prints: Camera (Off, Camera only, Camera & exposure); Place, its name in a field, filled from OpenStreetMap as a photo with GPS opens, with a locate button after it that names the place again (dimmed for a photo without GPS); Credit, the photographer's name or @handle in a field: the photo's own (its EXIF Artist, else its Copyright), else the one in Settings, a change here for this photo alone; then Date and Time, each its title and its formats. A photo with no date reads "No date in this photo" in their place.
-  - For None, Slice (Off, or 2 to 5 columns) and what it will export.
+  - For None, Slice (Off, or 2 to 5 columns), and under it what it will export, starting where the control does.
 - A pinch or drag on the framed print changes the crop; the Reset crop pill then sits at the print's top edge. What the file carries is not a tool: removing it lives in the Export sheet, and what the original carries in its own sheet.
 
 ### Inputs / Fields

@@ -101,14 +101,15 @@
     smooth: 0.9,
   };
   // The paper's colours, each with its ink: the camera name in ink, the rest in muted (4.5:1 at least on its paper).
-  // One family around Blue (Pantone 5445 C): Beige is its warm twin, as light and as greyed; Paper a warm natural white;
-  // Black is matte black paper as it prints (Pantone 426 C, a cool charcoal), so a dark photo keeps its edge.
+  // One family around a pair: Blue (Pantone 5445 C) and Mist (Pantone 5523 C), as light and as greyed as each other, one
+  // leaning blue and one cyan. Paper and Black take the hue halfway between them (216): Paper a cool white a step under
+  // White; Black matte black paper as it prints, so a dark photo keeps its edge.
   const PAPERS = {
     white: { bg: '#ffffff', ink: '#0c0c0d', muted: '#5d5d5b' },
-    black: { bg: '#25282a', ink: '#ebeff2', muted: '#9b9fa1' },
-    beige: { bg: '#dbcfbf', ink: '#191510', muted: '#625747' },
-    paper: { bg: '#f1eade', ink: '#191610', muted: '#6f685d' },
+    black: { bg: '#20282a', ink: '#eaf0f1', muted: '#979ea0' },
+    paper: { bg: '#e9f1f3', ink: '#121718', muted: '#656d6f' },
     blue: { bg: '#b7c9d3', ink: '#141b20', muted: '#45535c' },
+    mist: { bg: '#b6cfd0', ink: '#101818', muted: '#405859' },
   };
   // Persian falls to Vazirmatn, whose faces cover only the Arabic script, before any system font.
   const MONO = '"JetBrains Mono", Vazirmatn, "SF Mono", ui-monospace, Menlo, monospace';

@@ -183,6 +183,8 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
    the lines sit on the canvas. */
 .line { display: flex; align-items: center; gap: var(--space-14); min-height: 44px; }
 .line__title { flex: none; min-width: 4.5em; font: 400 13px/18px var(--font-sans); letter-spacing: .01em; }
+/* A note on a line's control starts where the control does: past the title (4.5em at 13px) and the line's gap. */
+.line__note { margin-left: calc(13px * 4.5 + var(--space-14)); }
 /* What a detail will print, or why it can't: muted, cut short rather than wrapped. */
 .line__value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 12px/16px var(--font-sans); letter-spacing: .01em; color: var(--ink-muted); }
 .line .gr-seg { height: var(--size-control); }
@@ -483,3 +485,18 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; }
 }
 :root[data-motion="off"] .gr-spinner { animation-duration: 2.4s !important; animation-iteration-count: infinite !important; }
 :root[data-motion="off"] .empty__mark path { animation: none; }
+
+/* Smooth corners, as the print's (smoothRect in frame.js): CSS's squircle at 1.81 times the round radius draws the
+   same curve, within 0.2% of the radius. Only where it fits, the sheet, panel, groups, tiles and drop zone: a control
+   too short to hold it (a field or a segmented track, 36px tall at 12px) keeps its round corner, as the smooth curve
+   that fits it is under a pixel from round. Safari doesn't draw corner-shape yet, so an iPhone shows round corners until
+   it does. */
+@supports (corner-shape: squircle) {
+  .gr-group, .drop, .sheet, .tile, .tile-thumb { corner-shape: squircle; }
+  .gr-group { border-radius: calc(var(--radius-lg) * 1.81); }
+  .drop, .sheet { border-radius: calc(var(--radius-sheet) * 1.81); }
+  .tile, .tile-thumb { border-radius: calc(var(--radius-md) * 1.81); }
+  @media (min-width: 740px), (min-width: 560px) and (orientation: landscape) {
+    .sheet { border-radius: calc(var(--radius-lg) * 1.81); }
+  }
+}

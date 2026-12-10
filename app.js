@@ -44,7 +44,7 @@
   const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const UPRIGHT = { q: 0, flip: false };
   // The paper's colours (F.PAPERS), in order.
-  const PAPERS = [['white', 'White'], ['black', 'Black'], ['beige', 'Beige'], ['paper', 'Paper'], ['blue', 'Blue']];
+  const PAPERS = [['white', 'White'], ['black', 'Black'], ['paper', 'Paper'], ['blue', 'Blue'], ['mist', 'Mist']];
   // Border and Corners in four steps: none, half the measured, the measured (the default, Medium), half as much again.
   const steps = (v, names) => [0, 0.5, 1, 1.5].map((f, i) => ({ id: String(+(v * f).toFixed(2)), label: names[i] }));
   const REPO = 'https://github.com/mrouhi13/frame';
@@ -919,7 +919,7 @@
                   onChange: (v) => { if (v !== 'off') setSlice({ cols: +v, rows: 1 }); setLook(v === 'off' ? 'none' : 'slice'); },
                   options: [{ id: 'off', label: 'Off' }, ...['2', '3', '4', '5'].map((n) => ({ id: n, label: n }))],
                 })),
-              h('p', { className: 'gr-fineprint' }, look === 'slice' ? slice.cols + ' images, left to right, shared together.' : 'Just the photo, as cropped.')),
+              h('p', { className: 'gr-fineprint line__note' }, look === 'slice' ? slice.cols + ' images, left to right, shared together.' : 'Just the photo, as cropped.')),
           ]))),
 
       // The tab bar, as Porter's: the tools in a floating pill, the current one an inverse pill with its name; then
