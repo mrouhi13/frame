@@ -416,8 +416,8 @@
     }, []);
     // A notice stays 3.2s, as Porter's (its way out is in app.css).
     useEffect(() => {
-      if (!notice || notice.danger) return; // a failure stays until it is tapped away
-      const t = setTimeout(() => setNotice(null), 3200);
+      if (!notice || (notice.danger && !notice.gone)) return; // a failure stays until it is tapped away
+      const t = setTimeout(() => setNotice(null), notice.gone ? 240 : 3200); // tapped away: once it has left (app.css)
       return () => clearTimeout(t);
     }, [notice]);
     // A drag the window loses mid-way (switching apps) ends, so a finger left behind can't turn the next drag into a pinch.
@@ -925,11 +925,12 @@
             'aria-label': cropView ? 'Crop box. Drag a corner to resize it, drag inside to move it. Arrow keys move it; plus and minus resize it.'
               : (look === 'frame' ? 'Framed photo.' : 'Photo.') + (preview ? '' : ' Tap to see it alone; drag to move the photo, pinch to zoom.'),
           }),
-          cropView && !opts.hinted && h('div', { className: 'hint-pill', 'aria-hidden': true }, h(Ico, { name: 'move', size: 18 }),
+          // Both pills stay while they may come back, so they can leave as they came (is-off, in app.css).
+          cropView && h('div', { className: 'hint-pill' + (opts.hinted ? ' is-off' : ''), 'aria-hidden': true }, h(Ico, { name: 'move', size: 18 }),
             // Two halves, so a narrow photo breaks the line after the comma.
             h('span', null, h('span', null, 'Drag a corner to resize,'), ' ', h('span', null, 'or inside to move'))),
           // The way back to the whole shape: in the crop view once the box moved, on the print once a pinch or a drag there did.
-          !preview && moved && (cropView || crop.framed) && h('button', { type: 'button', className: 'hint-pill crop-pill', onClick: () => setCropTo(centre()) },
+          !preview && (cropView || crop.framed) && h('button', { type: 'button', className: 'hint-pill crop-pill' + (moved ? '' : ' is-off'), onClick: () => setCropTo(centre()) },
             h(Ico, { name: 'crop', size: 18 }), 'Reset crop')),
         !photo && h('div', { className: 'empty' },
           // The icon's two corner marks around the way in: an empty frame waiting for a photo.
@@ -938,7 +939,7 @@
           h('p', { className: 'empty__sub' }, 'Drag a JPEG, PNG or DNG here.'),
           h(G.Button, { variant: 'primary', onClick: pick }, 'Choose a photo')),
         loading && h('div', { className: 'loading', role: 'status' }, h(G.Spinner, { size: 28, label: 'Opening' }), h('span', null, 'Opening ' + loading + '…')),
-        dragging && h('div', { className: 'drop' }, h(Ico, { name: 'open', size: 28 }), 'Drop to open')),
+        h('div', { className: 'drop' + (dragging ? '' : ' is-off') }, h(Ico, { name: 'open', size: 28 }), 'Drop to open')),
       // Under the print, a quiet line says how out; it is a button, so a keyboard and VoiceOver have a way out too.
       preview && h('button', { type: 'button', className: 'preview-hint', autoFocus: true }, (matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click') + ' anywhere to close'),
 
@@ -1042,7 +1043,8 @@
           ready && h('i', { className: 'lamp', 'aria-hidden': true }))),
 
       // Read out from the live regions below, which are always there; a region mounted with its words is often missed.
-      notice && h('div', { key: notice.id, className: 'notice float' + (notice.danger ? ' is-danger' : ''), onClick: () => setNotice(null) },
+      notice && h('div', { key: notice.id, className: 'notice float' + (notice.danger ? ' is-danger' : '') + (notice.gone ? ' is-gone' : ''),
+        onClick: () => setNotice((n) => Object.assign({}, n, { gone: true })) },
         h(Ico, { name: notice.icon, size: 20 }),
         h('div', { className: 'notice__text' },
           h('span', { className: 'notice__title' }, notice.title),

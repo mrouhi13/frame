@@ -136,13 +136,18 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
   padding: var(--space-8) var(--space-14) var(--space-8) var(--space-12); border-radius: var(--radius-full);
   background: var(--media-scrim); color: var(--on-media); font: 500 12px/16px var(--font-sans); letter-spacing: .01em; text-align: center; text-wrap: balance; pointer-events: none;
   animation: pill-in var(--dur-push) var(--ease-spring) 300ms backwards;
+  /* It leaves as it came, shrinking as it fades, rather than vanishing: it stays in the page and its display waits for the
+     fade (allow-discrete); coming back from none replays its way in. Where allow-discrete isn't, it cuts as before. The iOS
+     curve, not the ease-out, whose first frame alone would take most of a fade. */
+  transition: opacity 200ms var(--ease-ios), scale 200ms var(--ease-ios), display 200ms; transition-behavior: allow-discrete;
 }
+.hint-pill.is-off { display: none; opacity: 0; scale: .9; pointer-events: none; }
 .hint-pill .gr-icon { flex: none; animation: nudge 1.6s var(--ease-out) 700ms infinite; }
 .hint-pill span > span { display: inline-block; }
 /* The box moved in the crop view, or a pinch or a drag on the framed print changed the crop: the way back, at the
    picture's top edge, at once. */
 .crop-pill { appearance: none; top: var(--space-12); translate: -50% 0; gap: var(--space-6); margin: 0; border: 0; pointer-events: auto; cursor: pointer;
-  animation: crop-pill-in var(--dur-push) var(--ease-spring); transition: scale 150ms var(--ease-out); }
+  animation: crop-pill-in var(--dur-push) var(--ease-spring); }
 .crop-pill::before { content: ""; position: absolute; inset: -6px; } /* its tap reaches 44px */
 .crop-pill:active { scale: .97; }
 .crop-pill .gr-icon { animation: none; }
@@ -154,7 +159,10 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
   border: 1.5px dashed var(--ink-muted); border-radius: var(--radius-sheet); background: color-mix(in srgb, var(--canvas) 82%, transparent);
   -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); font: 600 13px/18px var(--font-sans); letter-spacing: 0; color: var(--ink);
   animation: fade-in var(--dur-base) var(--ease-out);
+  transition: opacity 200ms var(--ease-ios), display 200ms; transition-behavior: allow-discrete;
 }
+/* Let go or dropped, it fades away as the pills do. */
+.drop.is-off { display: none; opacity: 0; }
 
 /* The tool, under the photo: at most a phone's column (Porter's 560px), so an upright iPad's photo grows but its
    controls don't stretch. Bare lines on the canvas, no cards: each a title and its control, or a control alone. */
@@ -304,9 +312,14 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
   appearance: none; position: relative; display: flex; align-items: center; justify-content: center; gap: var(--space-8); flex: none;
   min-width: 112px; height: var(--size-row); box-sizing: border-box; padding: 0 var(--space-20) 0 var(--space-16);
   border-radius: var(--radius-full); color: var(--ink); font: 600 12px/16px var(--font-sans); letter-spacing: .01em; cursor: pointer;
+  isolation: isolate; overflow: hidden;
 }
 .export-btn:disabled:not(.is-busy) { opacity: .4; cursor: default; }
-.export-btn.is-busy { cursor: default; background-image: linear-gradient(90deg, color-mix(in srgb, var(--ink) 14%, transparent) calc(var(--p) * 100%), transparent 0); }
+.export-btn.is-busy { cursor: default; }
+/* The sweep: an ink wash scaled out from the leading edge, under the words. A transform, so it glides on between the
+   encoder's pieces, and through a strip being drawn, instead of stepping. */
+.export-btn::before { content: ""; position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, var(--ink) 14%, transparent); transform-origin: left; scale: 0 1; }
+.export-btn.is-busy::before { scale: var(--p) 1; transition: scale 200ms linear; }
 .export-btn__pct { font: 500 11px/1 var(--font-mono); font-variant-numeric: tabular-nums; }
 .lamp { position: absolute; top: 8px; right: 12px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: pulse 1.6s ease-in-out infinite; }
 
@@ -324,6 +337,8 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 /* A failure: its words and its glyph in danger, and it stays until it is tapped away. */
 .notice.is-danger > .gr-icon, .notice.is-danger .notice__title { color: var(--danger); }
 .notice.is-danger { animation: notice-in var(--dur-panel) var(--ease-spring); }
+/* Tapped away, it leaves upward as a timed one does, sooner. */
+.notice.is-gone { animation: notice-out 240ms var(--ease-out) forwards; pointer-events: none; }
 .notice__close { margin: -6px -6px -6px auto; border: 0; background: none; color: var(--ink-muted); }
 /* The invitation to the Home Screen, in the tab bar's place on the empty screen: a notice that stays until it is
    dismissed or followed. */
@@ -406,7 +421,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 
 /* Segmented control: equal segments, the selected one a marker that springs to the new choice. */
 .gr-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
-.seg { position: relative; isolation: isolate; }
+.seg { position: relative; isolation: isolate; transition: opacity 150ms var(--ease-out); }
 .seg[inert] { opacity: .4; }
 .seg-thumb {
   position: absolute; top: 0; left: 0; z-index: 1; pointer-events: none;

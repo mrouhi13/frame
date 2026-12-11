@@ -386,7 +386,7 @@ Frame has no chips. A choice of shape is shown as the shape.
   - Crop's Portrait and Landscape, 96px at the crop bar's end, each the shape drawn upright or lying
   - Settings choices, filling the rest of the row after its title.
 
-  Each option takes taps out to its line's 44px, or its row's edges in a sheet. Dimmed to 40% where it doesn't apply (Corners while Border is None, Camera for a photo with no camera details, Portrait and Landscape for Original and 1:1).
+  Each option takes taps out to its line's 44px, or its row's edges in a sheet. Dimmed to 40% (eased over 150ms) where it doesn't apply (Corners while Border is None, Camera for a photo with no camera details, Portrait and Landscape for Original and 1:1).
 
 ### Cards / Containers
 - **Corner style:** 20px (`{rounded.lg}`) for groups.
@@ -398,7 +398,7 @@ Frame has no chips. A choice of shape is shown as the shape.
 ### Tools
 The tools are bare lines on the canvas, with no cards, subtitles or section labels.
 - **Lines:** 44px, a Body title of at least 4.5em (so every control starts in line), then its control. The tools have no switches: Place and Byline print what their fields hold. Fine print sits 8px under its control.
-- **Crop** (where a photo opens): a bar, then the ratio tiles. The bar holds what acts on the photo at its start, Rotate and Flip as 36px round icon buttons; the box's way round at its end, Portrait and Landscape; and between them the box's size in the photo's pixels, in mono and Muted Ink (2000 × 1600), or with Custom its two fields around a mono colon. Rotate is a quarter turn to the left, as Photos' is, the box turning with the photo; Flip mirrors left to right. Rotate shows the photo turning a quarter round from where it was, and Flip shows it mirroring, 420ms on the ease-out. Moving the box brings the Reset crop pill onto the photo's top edge; the hint pill teaches the drag until it has been made once.
+- **Crop** (where a photo opens): a bar, then the ratio tiles. The bar holds what acts on the photo at its start, Rotate and Flip as 36px round icon buttons; the box's way round at its end, Portrait and Landscape; and between them the box's size in the photo's pixels, in mono and Muted Ink (2000 × 1600), or with Custom its two fields around a mono colon. Rotate is a quarter turn to the left, as Photos' is, the box turning with the photo; Flip mirrors left to right. Rotate shows the photo turning a quarter round from where it was, and Flip shows it mirroring, 420ms on the ease-out. Moving the box brings the Reset crop pill onto the photo's top edge; the hint pill teaches the drag until it has been made once. Either pill leaves as it came, fading as it shrinks to 0.9 (200ms, the iOS curve), never with a cut.
 - **Frame:** one list, in the owner's order.
   - Style: Label or Rows, the caption's two designs, or Slice: the photo alone, whole (Slices None: an untouched photo goes out as it came in, only its metadata removed) or cut into 2 to 5 columns (3 to start), and under it what it will export, in place of the frame's list.
   - For a frame, the paper: the Fit tiles, then Border, Colour (White, Slate, Frost, Sky, Mist as a segmented control, names only, as the print shows the colour; dimmed while nothing surrounds the photo) and Corners. Fit's paper grows to exactly its shape, the print centred and the tight side keeping its border; it adds paper, never crops.
@@ -423,13 +423,13 @@ Porter's tab bar and top band.
 
 ### Export button (signature)
 The primary pill opens the Export sheet, then shows the progress of the work the sheet started. It keeps one width (at least 112px) throughout, so the dock never moves.
-- **While exporting:** the percentage in mono count type stands in for its name, and an ink wash (14%) sweeps across its fill from the leading edge as the work goes.
+- **While exporting:** the percentage in mono count type stands in for its name, and an ink wash (14%) sweeps across its fill from the leading edge as the work goes, gliding between the encoder's steps (a 200ms linear transform), so it never stalls in jumps.
 - **Done:** the notice confirms the result and what the file kept ("Shared." over "4480 × 6940 · colour profile kept · no metadata · 3.4 MB").
 - **When iOS needs a fresh tap to share:** its name turns to Share and Porter's 7px accent lamp pulses near its top end; the tap shares at once, without the sheet.
 
 ### Notice
 - **Style:** Porter's: a floating-chrome card (20px corners) with a 20px ink icon, a title in body-strong ("Shared.") and a muted note. A failure sets its title and glyph in Signal Red ("Couldn’t open this photo.").
-- **Motion:** it springs in from above, 8px under the status bar (320ms, ease-spring), stays 3.2s and leaves upward (240ms); a tap sends it away sooner. A failure stays until tapped, with a close glyph at its end. Hidden live regions read every notice out: a failure at once as an alert, the rest politely. It is absolutely placed, never fixed, so iOS never colours the status bar from it.
+- **Motion:** it springs in from above, 8px under the status bar (320ms, ease-spring), stays 3.2s and leaves upward (240ms); a tap sends it the same way, sooner. A failure stays until tapped, with a close glyph at its end. Hidden live regions read every notice out: a failure at once as an alert, the rest politely. It is absolutely placed, never fixed, so iOS never colours the status bar from it.
 
 ### Sheet: Export, Photo info and Settings
 - **Style:** Porter's phone sheet: a `surface` dialog with a `control` edge and 38px corners, floating 8px from the sides and the bottom, a 56 × 5 grabber, then a 52px head row (the title in Headline type, a Close icon button). On a phone the grabber shows and Close is kept for VoiceOver only; from 740px, or with a mouse, there is no grabber and Close shows. Pharos's body: a plain block 16px in from the sheet's sides that scrolls under the fixed grabber and head (its groups never shrink). Each section label sits 6px in, in a 32px row 12px above its group, 24px between sections. Groups of 56px rows with 32px `surface-3` icon tiles; a choice fills the rest of its row after a 4.5em title, so the controls in a group start in line. Notes sit 8px under their group.
