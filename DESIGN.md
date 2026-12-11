@@ -246,8 +246,8 @@ The palette is monochrome: warm off-white on near-black, the two swapping places
 - **Signal Red** (danger): error words in a tool (the custom ratio's), a failure notice's title and glyph, and the edge of the field at fault. It always comes with words.
 
 ### Print colours
-The frame Frame exports has its own fixed colours, set in `PAPERS` in `frame.js`. The interface's theme never changes them; Colour in the Frame tool chooses the paper, and each paper brings its ink (the camera name) and muted ink (the details, at least 4.5:1 on its paper).
-- **White** (the default): paper `{colors.print-paper-light}`, the camera name in `{colors.print-ink-light}`, the details in `{colors.print-muted-light}`.
+The frame Frame exports has its own fixed colours, set in `PAPERS` in `frame.js`. The interface's theme never changes them; Colour in the Frame tool chooses the paper, and each paper brings its ink (the caption's first line) and muted ink (the lines under it, at least 4.5:1 on its paper).
+- **White** (the default): paper `{colors.print-paper-light}`, the first line in `{colors.print-ink-light}`, the rest in `{colors.print-muted-light}`.
 - **Slate** (`black`): matte near-black paper as it prints, on the pair's middle hue (216), so a dark photo keeps its edge: paper #20282a, ink #eaf0f1, muted #979ea0.
 - **Frost** (`paper`): a cool white a step under White, on the same hue: #e9f1f3, ink #121718, muted #656d6f.
 - **Sky** (`blue`): Pantone 5445 C, #b7c9d3 exactly (the swatch card's own hex; every export prints it as is), ink #141b20, muted #45535c.
@@ -261,9 +261,9 @@ The frame Frame exports has its own fixed colours, set in `PAPERS` in `frame.js`
 ## Typography
 
 **Interface font:** Inter, falling back to SF Pro Text and the system font.
-**Readout and print font:** JetBrains Mono, falling back to SF Mono.
+**Readout font:** JetBrains Mono, falling back to SF Mono. On a Label print it sets only the foot (the camera's name and exposure), Inter the words; a Rows print is all mono.
 
-**Character:** Inter carries the interface at small phone sizes. JetBrains Mono carries everything a camera or a file reports: dimensions, format, size, the export percentage, and the whole caption on the print. Persian in the app falls to Vazirmatn (OFL), the family after either, before any system font; on the print it is set in Jomhuria (OFL), a heavy display face, sized up half again (`size-adjust`) so its alef stands near the Latin capitals.
+**Character:** Inter carries the interface at small phone sizes. JetBrains Mono carries everything a camera or a file reports: dimensions, format, size, the export percentage, and the camera's name and exposure on the print. On the print Inter carries the words a person would say: the place, when, the credit. Persian falls to Vazirmatn (OFL), before any system font: after either face in the app, after Inter on the print (the title and words). Its 500 face also answers 600 and 700, so a Persian title is never a synthetic bold.
 
 ### Hierarchy
 - **Display** (700, 28px/34px, −0.02em): the title in the top band, which names the photo (Frame, with none open).
@@ -276,15 +276,22 @@ The frame Frame exports has its own fixed colours, set in `PAPERS` in `frame.js`
 - **Mono count** (500, 11px): the percentage that stands in for the Export button's name while it works.
 
 ### The print's type
-On the frame, every size is a percentage of the photo's width (`K` in `frame.js`; a panorama wider than 16:9 is sized as a 16:9 of its height), measured from the owner's reference frames:
-- **Camera name:** JetBrains Mono 500 at 3.0%, alone on the top line.
-- **Credit, settings, place and date:** JetBrains Mono 400 at 2.37%.
-- **Spacing:** capitals are 0.73 of the type size. The text starts 1.33% in from the photo's edges (with no border, 4.3% from the paper's) and 4.3% below it, the line after the camera name sits 5.8% below it, and every other line 3.15% below the one above.
+On the frame, every size is a percentage of the photo's width (`K` in `frame.js`; a panorama wider than 16:9 is sized as a 16:9 of its height). The caption is the owner's own design (December 2026), a Label or Rows; the border and corners are measured from the owner's reference frames. Label:
+- **Title:** Inter 600 at 3.4%, tracked −0.06% of the width.
+- **Words:** Inter 400 at 2.6%.
+- **Foot:** JetBrains Mono 400 at 2.4%, its values three spaces apart.
+- **Colour:** the first line in Ink, whichever it is; every line under it in Muted.
+- **Spacing:** capitals are 0.73 of the type size in both faces. The first line's capitals sit 5.2% below the photo; the words 4% under the title (baseline to baseline); the foot 5% under whatever is above it, its second line (when it takes two) 3.6% under its first; the paper ends 5.4% under the last baseline. A line is cut short 1.33% in from the photo's edges, and never nearer the paper's edge than 5.2% (so 2.2% in at Thin, 5.2% from the paper's with no border).
+
+Rows:
+- **Camera's name:** JetBrains Mono 500 at 3%; everything else JetBrains Mono 400 at 2.4%.
+- **Colour:** each column's first line in Ink, the rest in Muted.
+- **Spacing:** the first row's capitals 5.2% below the photo, rows 3.9% apart (baseline to baseline), the paper ending 5.4% under the last; at least 4% between a row's two sides.
 
 ### Named Rules
 **The 11px Floor Rule.** No interface text is smaller than 11px, Apple's smallest text style. The app locks page zoom, so nobody can enlarge what is too small. GR III sets subs at 10.5px, labels at 9.5px and mono at 10px; Frame raises them in `app.css` and leaves `vendor/` as it is.
 
-**The Mono Is Never Bold Rule.** JetBrains Mono goes up to 500 and no further. The camera name stands out through size, not weight.
+**The Mono Is Never Bold Rule.** JetBrains Mono goes up to 500 and no further. On a Label print it is the quiet foot, the title in Inter leading; on a Rows print the camera's name leads at 500.
 
 **The Sentence Case Rule.** Every button, tab, label and notice is in sentence case. Uppercase is reserved for section labels, and comes from CSS so VoiceOver reads the words.
 
@@ -372,9 +379,8 @@ Frame has no chips. A choice of shape is shown as the shape.
 ### Segmented control
 - **Style:** a 36px `surface-2` track at 12px radius, with options in Muted Ink; its marker sits 5px in (the track's 1px border and 4px padding) at 7px, concentric.
 - **Selected:** a single `control`-grey marker springs to the chosen option (420ms, ease-spring) with Ink text at 600. Segments are equal widths. At 36px:
-  - Style (None, Frame), Border (None, Thin, Medium, Thick) and Corners (Square, Small, Medium, Large), each after its title. Medium is the measured value, the default; Thin and Small are half of it, Thick and Large half as much again.
-  - the date's and the time's formats, after their titles, each written as the print will show it (Oct 16, 2026 · Oct 2026 · October 16; 6 AM · 06:59 · 6:59 AM). The chosen one tapped again leaves it off: no segment is chosen, the marker fades out and the title dims to Muted Ink; any format prints it again. The formats take what their words need, 4px from their edges, and share the rest, so a long month's (Sep 30, 2026 · Sep 2026 · September 30) fit the 270px a 375px phone leaves.
-  - Camera (Off, Model, Model and exposure), after its title, sized the same way. Its words and the formats' cut short inside the segment (`.seg-text`), so each still takes taps 44px tall.
+  - Style (Label, Rows), Border (None, Thin, Medium, Thick) and Corners (Square, Small, Medium, Large), each after its title. Medium is the measured value, the default; Thin and Small are half of it, Thick and Large half as much again.
+  - Camera (Off, Model, Model and exposure), after its title: its segments take what their words need, 4px from their edges, and share the rest, within the 270px a 375px phone leaves. Its words cut short inside the segment (`.seg-text`), so each still takes taps 44px tall.
   - Slices (Off, 2, 3, 4, 5), after its title
   - Crop's Portrait and Landscape, 96px at the crop bar's end, each the shape drawn upright or lying
   - Settings choices, filling the rest of the row after its title.
@@ -390,17 +396,16 @@ Frame has no chips. A choice of shape is shown as the shape.
 
 ### Tools
 The tools are bare lines on the canvas, with no cards, subtitles or section labels.
-- **Lines:** 44px, a Body title of at least 4.5em (so every control starts in line), then its control. The tools have no switches: Place prints what its field holds, and a chosen date or time format tapped again leaves it off. Fine print sits 8px under its control.
+- **Lines:** 44px, a Body title of at least 4.5em (so every control starts in line), then its control. The tools have no switches: Place and Byline print what their fields hold. Fine print sits 8px under its control.
 - **Crop** (where a photo opens): a bar, then the ratio tiles. The bar holds what acts on the photo at its start, Rotate and Flip as 36px round icon buttons; the box's way round at its end, Portrait and Landscape; and between them the box's size in the photo's pixels, in mono and Muted Ink (2000 × 1600), or with Custom its two fields around a mono colon. Rotate is a quarter turn to the left, as Photos' is, the box turning with the photo; Flip mirrors left to right. Rotate shows the photo turning a quarter round from where it was, and Flip shows it mirroring, 420ms on the ease-out. Moving the box brings the Reset crop pill onto the photo's top edge; the hint pill teaches the drag until it has been made once.
 - **Frame:** one list, in the owner's order.
-  - Style: None (the photo alone, as cropped) or Frame.
+  - Style: Label or Rows, the caption's two designs, or Slice: the photo alone, whole (Slices None: an untouched photo goes out as it came in, only its metadata removed) or cut into 2 to 5 columns (3 to start), and under it what it will export, in place of the frame's list.
   - For a frame, the paper: the Fit tiles, then Border, Colour (White, Slate, Frost, Sky, Mist as a segmented control, names only, as the print shows the colour; dimmed while nothing surrounds the photo) and Corners. Fit's paper grows to exactly its shape, the print centred and the tight side keeping its border; it adds paper, never crops.
-  - Then what it prints: Camera (Off, Model, Model and exposure); Date and Time, each its title and its formats (a photo with no date reads "No date in this photo" in their place); then, last, the two fields typed into: Place, its name in a field, filled from OpenStreetMap as a photo with GPS opens, with a locate button after it that names the place again (dimmed for a photo without GPS); Credit, the photographer's name or @handle in a field: the photo's own (its EXIF Artist, else its Copyright), else the one in Settings, a change here for this photo alone, with a button after it (a person) that puts Settings' name in, as Place's names the place again (dimmed while Settings holds no name).
-  - For None, Slices (Off, or 2 to 5 columns), and under it what it will export, starting where the control does.
+  - Then what it prints: Camera (Off, Model, Model and exposure); then, last, the two fields typed into: Place, its name in a field, filled from OpenStreetMap as a photo with GPS opens, with a locate button after it that names the place again (dimmed for a photo without GPS); Byline, "{date} · {credit}": the photo's day ("December 2, 2026") and the photographer's name or @handle (the photo's own EXIF Artist, else its Copyright, else the one in Settings), a change here for this photo alone, with a button after it (a calendar) that puts the photo's back (dimmed for a photo with neither). Each field stops at what its line holds on this photo's print, in either style at any border, so no line is ever broken or cut.
 - A pinch or drag on the framed print changes the crop; the Reset crop pill then sits at the print's top edge. What the file carries is not a tool: removing it lives in the Export sheet, and what the original carries in its own sheet.
 
 ### Inputs / Fields
-- **Style:** `surface-2`, a hairline, 12px radius, body type; 36px as a line's control (Place, the custom ratio). The custom ratio fields set JetBrains Mono and centre their text around a mono colon. An empty or bad number edges only its own field in Signal Red (and marks it `aria-invalid`), with the error words under the line.
+- **Style:** `surface-2`, a hairline, 12px radius, body type; 36px as a line's control (Place, Byline, the custom ratio). The custom ratio fields set JetBrains Mono and centre their text around a mono colon. An empty or bad number edges only its own field in Signal Red (and marks it `aria-invalid`), with the error words under the line.
 - **Focus:** no ring, from a tap or the keyboard, as GR III's components (the owner's choice: some phone browsers ringed a tapped control). A text field shows its caret, in Ink. In the crop view the photo takes focus: arrows move the box (Shift for bigger steps), plus and minus resize it. Cmd, Ctrl and Alt combinations stay the browser's.
 - **Toggle:** a 52 × 32 pill, `control` grey when off (on Light, edged inside in Faint Ink so it can be found on a white row) and the ink fill when on. Its knob slides in 0.2s. It takes taps out to its row's 56px height. Only the sheets have toggles.
 - **Arrivals:** a field's Clear comes in with the first letter typed, from 0.6 scale and transparent, in 150ms (CSS `@starting-style`, in a focused field only, so it doesn't replay each time its tool comes back into view).
@@ -438,11 +443,12 @@ The primary pill opens the Export sheet, then shows the progress of the work the
 ### The print (signature)
 The product's output, drawn on canvas by `frame.js`.
 - **Layout:** an even paper border around the photo, set in four steps of the photo's width: None, 3%, 6% (Medium, the measured) and 9%. The photo's corners are rounded as described in Shapes.
-- **Caption:** below the photo, on the reference's grid. With every detail on, four corners: the camera name top left and the credit on its line at the right; the settings bottom left, the place stacked over the date bottom right. Any other set keeps the grid and strands no line on one side: the small lines on the left (credit over settings) pair with the right column's (place over date) from the bottom row up; without them the place moves left under the camera name, and a lone date or place joins the camera name's line. A hidden detail leaves no gap; a line too long to share its row takes its own. Place and Credit fields stop at 40 and 30 characters, Clear in each.
-- **Edges:** text edges line up with the photo's edges, inset 1.33%.
+- **Caption:** Style picks one of two. **Label**, below the photo, not a readout: the words a person would say over what the camera reports, every line centred. The title: the place; without one, the byline. Under a place, the byline ("December 2, 2026 · @majid"), as typed. Then the foot: the camera's name and its exposure on one line ("RICOH GR III   28mm   ƒ/2.8   1/60s   ISO 160"). Whatever is missing, the lines close up and the first one left leads, in Ink: with nothing said, the foot alone; with no camera details, the label ends with its words; with nothing at all, the border runs even all round. The byline starts as the photo's day and who took it, "{date} · {credit}"; its field takes any words instead. A hidden detail leaves no gap. Every line is one line: the Place and Byline fields stop at what their line holds on this photo's print, in either style at any border (38 and 29 letters for a GR III photo, whose exposure sits beside the byline in Rows; a title in capitals fits), Clear in each.
+- **Rows**, the owner's P: all mono on the line's edges, two rows, never more. The camera's name and the place ("RICOH GR III" · "Kreuzstraße, Leipzig"), then its exposure and the byline ("28mm   ƒ/2.8   1/60s   ISO 160" · "December 2, 2026 · @majid"). A side missing leaves its place empty, each side's first line in Ink, and with no camera details the right side starts at the left edge.
+- **Edges:** a Label line centres on the photo, a Rows line keeps to its edge; each is cut short with an ellipsis 1.33% inside its edges (at Thin and None, 5.2% from the paper's).
 - **Colours:** the print colours above, never interface tokens.
-- **Motion:** a choice that reshapes the preview eases into its new shape instead of cutting: in the crop view the box moves to a new ratio, a turn or Reset; in the framed view, a Border, Corners, Fit, Camera, Place, date or time choice reshapes the paper while the print stays centred. It runs 320ms on the ease-out (`cubic-bezier(0.22, 1, 0.36, 1)`) and starts from what is on screen, so a second choice mid-way never jumps. A drag follows the finger with no ease. With Motion off or Reduce Motion it lands at once.
-- **Between views:** Crop ↔ Frame and Style None ↔ Frame move the print itself: drawn at once in its new shape, it travels and scales from where it was to where it lands (350ms, the iOS curve), one scale for both sides so it never squashes. Only the print moves; the rest of the screen changes at once, so the Style marker and the tab bar's pill slide as they do anywhere. The canvas animates itself, not a view transition: WebKit snapped the controls changed inside one. It cuts with Motion off and with Reduce Motion.
+- **Motion:** a choice that reshapes the preview eases into its new shape instead of cutting: in the crop view the box moves to a new ratio, a turn or Reset; in the framed view, a Border, Corners, Fit, Camera, Place or Date choice reshapes the paper while the print stays centred. It runs 320ms on the ease-out (`cubic-bezier(0.22, 1, 0.36, 1)`) and starts from what is on screen, so a second choice mid-way never jumps. A drag follows the finger with no ease. With Motion off or Reduce Motion it lands at once.
+- **Between views:** a change of tab or of Style (Label, Rows, Slice) moves the print itself: drawn at once in its new shape, it travels and scales from where it was to where it lands (350ms, the iOS curve), one scale for both sides so it never squashes. Only the print moves; the rest of the screen changes at once, so the Style marker and the tab bar's pill slide as they do anywhere. The canvas animates itself, not a view transition: WebKit snapped the controls changed inside one. It cuts with Motion off and with Reduce Motion.
 
 ### Crop overlay (signature)
 In the crop view, the whole photo shows with the crop box over it:

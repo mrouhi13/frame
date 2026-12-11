@@ -21,11 +21,12 @@
   addEventListener('resize', pin);
 
   let fontsLoaded = false;
-  // The caption's faces for its text: JetBrains Mono, and Jomhuria only once a line holds Persian. A font that fails to
-  // load leaves MONO's fallbacks, rather than no preview and no export.
-  const loadFonts = (text) => Promise.all(['400', '500'].map((w) => document.fonts.load(w + ' 20px ' + F.MONO, text))).catch(() => {});
+  // The caption's faces for its text: Inter (its title at 600) and JetBrains Mono, and Vazirmatn only once a line holds
+  // Persian. A font that fails to load leaves the stacks' fallbacks, rather than no preview and no export.
+  const FACES = ['600 20px ' + F.SANS, '400 20px ' + F.SANS, '400 20px ' + F.MONO, '500 20px ' + F.MONO];
+  const loadFonts = (text) => Promise.all(FACES.map((f) => document.fonts.load(f, text))).catch(() => {});
   const fontsReady = loadFonts('Aƒß').then(() => { fontsLoaded = true; });
-  const captionText = (L) => L.lines.map((l) => (l.left || '') + (l.right || '')).join('');
+  const captionText = (L) => L.lines.map((l) => l.text).join('');
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'off';
   // A phone, upright or on its side (Porter's `phone`): sheets pull down to close, and Close is left to VoiceOver. As in app.css.
   const PHONE = '(pointer: coarse) and ((max-width: 739px) or (max-height: 500px))';
@@ -33,16 +34,16 @@
   const DETENTS = '(max-width: 559px), (max-width: 739px) and (orientation: portrait)';
 
   const DEFAULTS = {
-    border: 6, radius: F.K.radius, dateFormat: 'mdy', clock: '12', custom: ['4', '3'],
-    show: { camera: true, settings: true, date: true, time: true },
+    border: 6, radius: F.K.radius, custom: ['4', '3'],
+    show: { camera: true, settings: true },
     clean: true, format: 'jpeg', quality: 'high', appTheme: 'auto', motion: true, hinted: false, fit: 'off', paper: 'white',
-    artist: '', homeHinted: false,
+    artist: '', homeHinted: false, caption: 'label',
   };
-  // The longest place and artist name that can be typed, so either always fits its line on the print, even beside the
-  // date or the camera name.
-  const PLACE_MAX = 40, ARTIST_MAX = 30;
-  // The date and time formats offered, in order: the date in full, its month, or its month and day; the hour alone, 24-hour or 12-hour.
-  const FORMATS = ['mdy', 'my', 'md'], CLOCKS = ['h', '24', '12'];
+  // Style's two captions (layout() in frame.js): centred words over the camera's, or two mono rows on the edges.
+  const CAPTIONS = [['label', 'Label'], ['rows', 'Rows']];
+  // The longest credit that can be set in Settings (and taken from a photo). What the Frame tool's two lines can hold is
+  // worked out per photo (limits() in frame.js).
+  const ARTIST_MAX = 30;
   // Fit: the shapes a post takes. The paper grows to the shape; the photo is never cropped.
   const FITS = ['off', '1:1', '4:5', '2:3', '9:16'];
   // JPEG quality for each choice in the Export sheet. The lossless path runs at High, or with PNG.
@@ -79,12 +80,14 @@
   function loadSettings() {
     try {
       const s = JSON.parse(localStorage.getItem('frame:settings')) || {};
-      // A format no longer offered (2 Dec 2026, 02.12.2026, 2026-12-02) falls back to the first.
-      if (!FORMATS.includes(s.dateFormat)) delete s.dateFormat;
       if (!FITS.includes(s.fit)) delete s.fit;
       if (!F.PAPERS[s.paper]) delete s.paper;
+      if (!CAPTIONS.some(([id]) => id === s.caption)) delete s.caption;
       s.artist = String(s.artist || '').slice(0, ARTIST_MAX);
-      delete s.frame; delete s.theme; // old keys: the frame is now chosen per photo (Style), the print's colour by its paper
+      // Old keys: the frame is now chosen per photo (Style), the print's colour by its paper, and the date is each photo's
+      // own (its Byline field).
+      delete s.frame; delete s.theme; delete s.clock; delete s.dateFormat; delete s.v;
+      if (s.show) { delete s.show.time; delete s.show.date; }
       return Object.assign({}, DEFAULTS, s, { show: Object.assign({}, DEFAULTS.show, s.show) });
     } catch (e) { return DEFAULTS; }
   }
@@ -145,8 +148,8 @@
     value && h('span', { className: 'gr-row__value' }, value),
     href && h(Ico, { name: 'external', size: 16 }));
 
-  // The tools that shape the picture, as Porter's tab bar: Frame also picks the photo alone or in slices, the frame's
-  // details live with the frame, and what the file carries lives with Export and Photo info.
+  // The tools that shape the picture, as Porter's tab bar: Frame picks the caption or slices and holds the frame's
+  // details, and what the file carries lives with Export and Photo info.
   const TOOLS = [
     { id: 'crop', label: 'Crop', icon: 'crop' },
     { id: 'frame', label: 'Frame', icon: 'frame' },
@@ -208,7 +211,7 @@
       found: [
         gps && ['map-pin', 'Location', gps.map((n) => n.toFixed(5)).join(', ')],
         alt != null && ['mountain', 'Altitude', alt + ' m'],
-        date && ['calendar', 'Taken', [F.fmtDate(date, 'iso'), F.fmtTime(date, '24'), str(e.OffsetTimeOriginal)].filter(Boolean).join(' ')],
+        date && ['calendar', 'Taken', [F.fmtDate(date), F.fmtTime(date), str(e.OffsetTimeOriginal)].filter(Boolean).join(' ')],
         F.fmtCamera(e) && ['camera', 'Camera', F.fmtCamera(e)],
         str(e.BodySerialNumber || e.SerialNumber) && ['hash', 'Camera serial', str(e.BodySerialNumber || e.SerialNumber)],
         str(e.LensModel) && ['aperture', 'Lens', str(e.LensModel)],
@@ -229,14 +232,15 @@
     };
   }
 
-  async function placeName([lat, lon]) {
+  // max: the longest place this photo's print holds on its line (limits() in frame.js).
+  async function placeName([lat, lon], max) {
     const r = await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&lat=' + lat + '&lon=' + lon);
     if (!r.ok) throw new Error('OpenStreetMap answered ' + r.status); // busy or rate-limited: the field keeps its words
     // '' where OpenStreetMap names nothing (the sea).
     const a = (await r.json()).address || {};
     const road = a.road || a.pedestrian || a.neighbourhood || a.suburb, town = a.city || a.town || a.village || a.municipality;
     // The street and the town, or the town alone (else the street) when both are longer than a place can be.
-    return [[road, town].filter(Boolean).join(', '), town, road].find((t) => t && t.length <= PLACE_MAX) || (town || road || '').slice(0, PLACE_MAX).trim();
+    return [[road, town].filter(Boolean).join(', '), town, road].find((t) => t && Array.from(t).length <= max) || Array.from(town || road || '').slice(0, max).join('').trim();
   }
 
   // Places a selection marker on the active item of `box`, springing to a new choice (Porter's 420ms spring) and
@@ -245,7 +249,7 @@
     const last = useRef(null);
     useLayoutEffect(() => {
       const on = box.current && box.current.querySelector(selector), thumb = box.current && box.current.querySelector('.marker');
-      if (thumb) thumb.style.opacity = on ? '' : '0'; // nothing chosen (the date while it isn't printed)
+      if (thumb) thumb.style.opacity = on ? '' : '0'; // nothing chosen
       if (!on || !thumb) return;
       thumb.style.transition = last.current !== null && last.current !== value && !still() ? '' : 'none';
       last.current = value;
@@ -338,11 +342,11 @@
     const [photo, setPhoto] = useState(null);
     const [loading, setLoading] = useState('');
     const [place, setPlace] = useState('');
-    const [artistEdit, setArtistEdit] = useState(null); // Artist changed for this photo; null: its own name, else Settings'
+    const [lineEdit, setLineEdit] = useState(null); // the Byline changed for this photo; null: the photo's own
     const [crop, setCrop] = useState({ ratio: 'orig', portrait: false, zoom: 1, cx: 0, cy: 0 });
     const [pose, setPose] = useState(UPRIGHT); // the photo turned q quarter turns clockwise, then mirrored
-    const [look, setLook] = useState('frame'); // what Export makes: 'frame', or the photo alone ('none'), or sliced ('slice')
-    const [slice, setSlice] = useState({ cols: 3 }); // Slices' columns, while look is 'slice'
+    const [look, setLook] = useState('frame'); // Style: 'frame' (its caption, opts.caption) or 'slice'
+    const [slice, setSlice] = useState({ cols: 3 }); // Slices' columns, while look is 'slice'; 0 (None): the photo alone, whole
     const [progress, setProgress] = useState(-1); // 0..1 while exporting
     const [ready, setReady] = useState(null); // exported files waiting for a tap to share
     const [notice, setNotice] = useState(null);
@@ -442,7 +446,6 @@
       return () => { removeEventListener('installer', on); removeEventListener('appinstalled', done); };
     }, []);
     const install = () => { const p = installer; installer = null; set('homeHinted', true); p.prompt().catch(() => {}); };
-    const show = (k, v) => setOpts((o) => Object.assign({}, o, { show: Object.assign({}, o.show, { [k]: v }) }));
     // A choice that reshapes the preview (a crop ratio, an orientation, Reset, a Fit shape) eases into its new shape;
     // a drag follows the finger. Cleared on the next frame, so a choice that changed nothing eases nothing.
     const ease = useRef(false), onScreen = useRef(null), painted = useRef(0), spin = useRef(null);
@@ -470,7 +473,7 @@
         // preferences.
         setCrop({ ratio: 'orig', portrait: p.H > p.W, zoom: 1, cx: p.W / 2, cy: p.H / 2 });
         setPose(UPRIGHT);
-        setLook('frame'); setTab('crop'); setPlace(''); setArtistEdit(null);
+        setLook('frame'); setTab('crop'); setPlace(''); setLineEdit(null);
         setOpts((o) => Object.assign({}, o, { border: DEFAULTS.border, radius: DEFAULTS.radius, fit: DEFAULTS.fit, paper: DEFAULTS.paper }));
         looked.current = null; // even if this photo is never looked up (no GPS), the last one's answer can't land
       } catch (err) {
@@ -487,7 +490,7 @@
     const locate = (again) => {
       const p = photo;
       looked.current = p; setLocating(true);
-      placeName(p.gps).then((name) => {
+      placeName(p.gps, F.limits(p).place).then((name) => {
         if (looked.current !== p) return;
         // Eased as the name lands, not at the tap: the answer comes long after the frame easeNext() covers.
         if (name) { if (again) easeNext(); setPlace((cur) => (again || !cur ? name : cur)); }
@@ -500,7 +503,7 @@
     // Back to the empty screen, as at the start; the next photo starts fresh (open, above).
     function close() {
       URL.revokeObjectURL(photo.url); photo.preview.width = 0; // iOS frees a canvas's memory late
-      setPhoto(null); setPreview(false); setPlace(''); setArtistEdit(null); setLocating(false);
+      setPhoto(null); setPreview(false); setPlace(''); setLineEdit(null); setLocating(false);
       looked.current = null;
     }
     // Esc leaves the preview, as a tap anywhere (its hint line included) does.
@@ -522,23 +525,27 @@
     const rect = photo && F.cropRect(pic.W, pic.H, ratio, crop.zoom, crop.cx, crop.cy);
 
     const date = photo && photo.date;
-    // Who took it: the name the photo carries (its EXIF Artist, else its Copyright), else the one in Settings; changed in
-    // the Frame tool, for this photo alone.
-    const artist = artistEdit != null ? artistEdit : (photo && photo.artist) || opts.artist;
-    const when = date ? [opts.show.date && F.fmtDate(date, opts.dateFormat), opts.show.time && F.fmtTime(date, opts.clock)].filter(Boolean).join(' · ') : '';
+    // What the two typed lines can hold and still print whole, each on its line, in either style at any border (limits()
+    // in frame.js, from this photo's camera and exposure).
+    const lim = photo ? F.limits(photo) : { place: 0, line: 0 };
+    // The Byline, under the place: "December 2, 2026 · @majid", the photo's day and who took it (its own name, else
+    // Settings'), the name left out when the two are longer than the line holds; changed in the Frame tool, for this
+    // photo alone.
+    const own = photo ? [date ? F.fmtWhen(date) : '', (photo.artist || opts.artist).trim()].filter(Boolean) : [];
+    const lineOwn = [own.join(' · '), own[0]].find((t) => t && Array.from(t).length <= lim.line) || '';
+    const line = lineEdit != null ? lineEdit : lineOwn;
     const L = photo && (look === 'frame'
       ? F.layout(rect, opts.border, {
         camera: opts.show.camera ? photo.camera : '',
-        artist: artist.trim(),
-        location: place.trim(),
         settings: opts.show.settings ? photo.settings : '',
-        when,
-      }, opts.radius, opts.fit === 'off' ? null : opts.fit.split(':').map(Number))
+        location: place.trim(),
+        line: line.trim(),
+      }, opts.radius, opts.fit === 'off' ? null : opts.fit.split(':').map(Number), opts.caption)
       : F.layout(rect, 0, {}));
     // Slices cut the photo alone into columns.
-    const parts = photo && look === 'slice' ? F.sliceRects(rect, slice.cols, 1) : null;
+    const parts = photo && look === 'slice' && slice.cols ? F.sliceRects(rect, slice.cols, 1) : null;
     const sliced = !!parts;
-    // Nothing around the photo (Style None, or a frame with no border, details or Fit): the output is the photo alone.
+    // Nothing around the photo (a frame with no border, details or Fit): the output is the photo alone.
     const bare = !!L && !sliced && L.W === rect.w && L.H === rect.h;
     // The photo alone, whole, from an upright JPEG neither rotated nor flipped: the original file (minus its metadata),
     // not a re-drawn copy.
@@ -559,7 +566,7 @@
       if (!fontsLoaded) { fontsReady.then(() => setSize((n) => n + 1)); return; }
       // New letters (Persian typed in) draw with what's loaded, then again once their face is in.
       const text = captionText(L);
-      if (text !== fontText.current && !['400', '500'].every((w) => document.fonts.check(w + ' 20px ' + F.MONO, text))) { fontText.current = text; loadFonts(text).then(() => setSize((n) => n + 1)); }
+      if (text !== fontText.current && !FACES.every((f) => document.fonts.check(f, text))) { fontText.current = text; loadFonts(text).then(() => setSize((n) => n + 1)); }
       const box = stage.current, dpr = window.devicePixelRatio || 1;
       const ctx = cv.getContext('2d', { colorSpace: photo.colorSpace });
       if (!cropView) cv.style.cursor = ''; // a resize cursor left by the crop view
@@ -684,7 +691,7 @@
       const go = () => ReactDOM.flushSync(() => setPreview(on));
       if (document.startViewTransition && !still()) document.startViewTransition(go); else go();
     };
-    // Crop ↔ Frame, None ↔ Frame: the print moves and reshapes into its new place instead of jumping there, while the
+    // Between tabs, Label ↔ Rows, Slices, a Turn off button: the print moves and reshapes into its new place instead of jumping there, while the
     // rest changes at once. The canvas animates itself (FLIP: drawn in its new place, then sent back to the old box and
     // let go), not a view transition: WebKit snapped the controls changed inside one (the Style marker, the tab bar's
     // pill) instead of sliding them. One scale for both sides, so a new shape is never squashed. With Motion off it cuts.
@@ -785,7 +792,7 @@
             const blob = await F.exportImage(photo.img, jobs[i], opts.paper, photo.colorSpace, photo.icc, {
               format: opts.format, quality: QUALITY[opts.quality], exif, m: pic.m, onProgress: (p) => setProgress((i + p) / jobs.length),
             });
-            const name = photo.name + (sliced ? '-' + (i + 1) + 'of' + jobs.length : bare ? '-clean' : '-frame');
+            const name = photo.name + (sliced ? '-' + (i + 1) + 'of' + jobs.length : look === 'frame' && !bare ? '-frame' : '-clean');
             files.push(new File([blob], name + '.' + ext, { type }));
           }
         }
@@ -835,16 +842,7 @@
     // A setting in steps, after its title; the print eases into its new shape. `off` dims it and takes no taps.
     const stepLine = (k, t, options, off) => h('div', { key: k, className: 'line' }, title(t),
       h(Seg, { label: t, off, value: String(opts[k]), onChange: (v) => { easeNext(); set(k, +v); }, options }));
-    // The date or the time: its label, then its formats as the frame will print them. The chosen one tapped again leaves
-    // it off (no segment chosen, the label dimmed): an Off segment left a long month (September 30) no room beside a
-    // label at 375px.
-    const stamp = (k, fk, label, ids, fmt) => h('div', { key: k, className: 'line stamp' + (opts.show[k] ? '' : ' is-off') }, title(label),
-      h(Seg, {
-        label: label + ' (tap the chosen format again to leave it off)', value: opts.show[k] ? opts[fk] : '',
-        onChange: (v) => { easeNext(); if (opts.show[k] && v === opts[fk]) show(k, false); else { set(fk, v); show(k, true); } },
-        options: ids.map((id) => ({ id, label: h('span', { className: 'seg-text' }, fmt(date, id)) })),
-      }));
-    // Words to print (the artist, the place): typed, at most `max` characters, and empty prints nothing; Persian runs
+    // Words to print (the place, the date, the credit): typed, at most `max` characters, and empty prints nothing; Persian runs
     // right to left as it's typed. Clear sits in the field while it holds any; from the keyboard, focus goes back to it.
     const typed = (name, label, value, onChange, max, placeholder) => h('div', { className: 'line__field clearable' },
       h(G.Field, { label, name, placeholder, enterKeyHint: 'done', autoComplete: 'off', dir: 'auto', maxLength: max, value, onChange: (e) => onChange(e.target.value) }),
@@ -958,12 +956,13 @@
           }),
           customBad && h('p', { id: 'ratio-error', className: 'gr-fineprint error', role: 'alert' }, 'Use two numbers above 0, like 4 and 3.')),
 
-        // What Export makes, then, for a frame, its settings in one list: the paper (Fit, Border, Colour, Corners), then
-        // what it prints (Camera, the date and the time, Place, Credit).
+        // Style: the frame with one of its captions (Label, Rows), or slices; then, for a frame, its settings in one list:
+        // the paper (Fit, Border, Colour, Corners), then what it prints (Camera, Place, Byline).
         tool('frame',
           h('div', { key: 'style', className: 'line' }, title('Style'), h(Seg, {
-            label: 'Style', value: look === 'frame' ? 'frame' : 'none', onChange: (v) => travel(() => setLook(v)),
-            options: [{ id: 'none', label: 'None' }, { id: 'frame', label: 'Frame' }],
+            label: 'Style', value: look === 'slice' ? 'slice' : opts.caption,
+            onChange: (v) => travel(() => { if (v === 'slice') setLook('slice'); else { setLook('frame'); set('caption', v); } }),
+            options: [...CAPTIONS.map(([id, label]) => ({ id, label })), { id: 'slice', label: 'Slice' }],
           })),
           ...(look === 'frame' ? [
             h('div', { key: 'paper', className: 'group' },
@@ -987,27 +986,22 @@
                 onChange: (v) => { easeNext(); setOpts((o) => Object.assign({}, o, { show: Object.assign({}, o.show, { camera: v !== 'off', settings: v === 'both' }) })); },
                 options: [['off', 'Off'], ['camera', 'Model'], ['both', 'Model and exposure']].map(([id, t]) => ({ id, label: h('span', { className: 'seg-text' }, t) })),
               })),
-              ...(date ? [stamp('date', 'dateFormat', 'Date', FORMATS, F.fmtDate), stamp('time', 'clock', 'Time', CLOCKS, F.fmtTime)]
-                : [h('div', { key: 'nodate', className: 'line' }, title('Date'), h('span', { className: 'line__value' }, 'No date in this photo'))]),
               // The place to print: OpenStreetMap's name for a photo with GPS, or what is typed.
-              words('place', 'Place', place, setPlace, PLACE_MAX, 'Type a place',
+              words('place', 'Place', place, setPlace, lim.place, 'Type a place',
                 h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': photo.gps ? 'Name the place from the photo’s location' : 'No location in this photo', title: photo.gps ? 'Name the place from the photo’s location' : 'No location in this photo', 'aria-busy': locating || undefined, disabled: locating || !photo.gps, onClick: () => locate(true) },
                   locating ? h(G.Spinner, { size: 20, label: 'Naming the place' }) : h(Ico, { name: 'map-pin', size: 22 }))),
-              // The credit, who took it: the photo's own name, else Settings'; a change here is this photo's alone. Its button
-              // puts Settings' name in, as Place's names the place again; dimmed while Settings holds none.
-              words('artist', 'Credit', artist, setArtistEdit, ARTIST_MAX, 'Name or @handle',
-                h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': opts.artist ? 'Use your name from Settings' : 'No name in Settings', title: opts.artist ? 'Use your name from Settings' : 'No name in Settings', disabled: !opts.artist, onClick: () => { easeNext(); setArtistEdit(opts.artist); } },
-                  h(Ico, { name: 'user', size: 22 })))),
+              // The Byline: the photo's day · who took it, or what is typed, at most what its line holds. Its button puts
+              // the photo's back, as Place's names the place again; dimmed for a photo with neither a date nor a name.
+              words('line', 'Byline', line, setLineEdit, lim.line, 'Date · name',
+                h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': lineOwn ? 'Use the photo’s date and credit' : 'No date or credit for this photo', title: lineOwn ? 'Use the photo’s date and credit' : 'No date or credit for this photo', disabled: !lineOwn, onClick: () => { easeNext(); setLineEdit(null); } },
+                  h(Ico, { name: 'calendar', size: 22 })))),
           ] : [
-            // The photo alone, whole or cut into columns side by side, a carousel's cut.
+            // The photo alone: whole (None, as it came in, its metadata as Export says), or cut into columns side by side,
+            // a carousel's cut.
             h('div', { key: 'cut', className: 'group' },
               h('div', { className: 'line' }, title('Slices'),
-                h(Seg, {
-                  label: 'Slices', value: look === 'slice' ? String(slice.cols) : 'off',
-                  onChange: (v) => { if (v !== 'off') setSlice({ cols: +v }); setLook(v === 'off' ? 'none' : 'slice'); },
-                  options: [{ id: 'off', label: 'Off' }, ...['2', '3', '4', '5'].map((n) => ({ id: n, label: n }))],
-                })),
-              h('p', { className: 'gr-fineprint line__note' }, look === 'slice' ? slice.cols + ' images, left to right.' : 'The photo alone, as cropped.')),
+                h(Seg, { label: 'Slices', value: String(slice.cols), onChange: (v) => setSlice({ cols: +v }), options: [{ id: '0', label: 'None' }, ...['2', '3', '4', '5'].map((n) => ({ id: n, label: n }))] })),
+              h('p', { className: 'gr-fineprint line__note' }, slice.cols ? slice.cols + ' images of the photo alone, left to right.' : 'The photo alone, whole, as cropped.')),
           ]))),
 
       // The tab bar, as Porter's: the tools in a floating pill, the current one an inverse pill with its name; then
@@ -1129,7 +1123,7 @@
           h('p', { className: 'gr-fineprint s-note' }, 'Your photos stay on this device. Only a photo’s location leaves it, sent to OpenStreetMap to name its place.'),
           h('p', { className: 'gr-fineprint s-note' }, 'Free and open source, as is, with no warranty. Keep your originals.'),
           h('p', { className: 'gr-fineprint s-foot' }, 'Place names ', h('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener' }, '© OpenStreetMap contributors'),
-            '. Built with React and exifr (MIT). Set in Inter, JetBrains Mono, Vazirmatn and Jomhuria (SIL OFL 1.1). Camera names are trademarks of their owners.'),
+            '. Built with React and exifr (MIT). Set in Inter, JetBrains Mono and Vazirmatn (SIL OFL 1.1). Camera names are trademarks of their owners.'),
         ]))),
         // Export's actions, pinned under the list so they stay in reach however far the list scrolls. iOS shares (to
         // Photos and anywhere else); elsewhere Save downloads, beside Share where the browser can share.

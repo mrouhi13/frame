@@ -13,8 +13,9 @@ It is made for an iPhone or iPad. In Safari, use Share → Add to Home Screen to
 - **Crop:** to the photo's own ratio, 1:1, 4:5, 2:3, 9:16 (or the other way round) or your own. Rotate in quarter turns, and flip.
 - **Frame:** the print on White, Slate, Frost, Sky or Mist paper, with four border widths and four corner sizes.
 - **Fit:** the frame's paper grows to 1:1, 4:5, 2:3 or 9:16, so the whole print shows. The photo is never cropped.
-- **Details:** camera (alone, or with its exposure), place, credit, date and time under the photo. The place comes from the photo's location and can be edited. The credit is the photographer named in the photo, or the name you set once in Settings, which a tap puts in. The date and time have a few formats, and each detail can be left off.
-- **Slices:** the photo alone, cut into 2 to 5 equal columns for a carousel.
+- **Details:** camera (alone, or with its exposure), place, and a byline under the photo. The place comes from the photo's location and can be edited. The byline, "December 2, 2026 · @you", is the photo's date and the photographer named in it, or the name you set once in Settings, and can be retyped. Each detail can be left off, and none ever runs onto a second line.
+- **Caption:** Label, the details centred in words, or Rows, two mono rows on the frame's edges.
+- **Slices:** the photo alone, cut into 2 to 5 equal columns for a carousel, or None: the photo as it is, only its metadata removed.
 - **Metadata:** see what the original carries, and remove it when you export.
 
 It opens JPEG, PNG and DNG. For a DNG it uses the full-size JPEG the camera stored inside it.
@@ -45,7 +46,7 @@ A push to `main` deploys to GitHub Pages. Bump `VERSION` in `sw.js` with every c
 ## Credits
 
 - Built with [React](https://react.dev) and [exifr](https://github.com/MikeKovarik/exifr) (both MIT).
-- Set in [Inter](https://rsms.me/inter/), [JetBrains Mono](https://www.jetbrains.com/lp/mono/), [Vazirmatn](https://github.com/rastikerdar/vazirmatn) and [Jomhuria](https://fonts.google.com/specimen/Jomhuria) (SIL Open Font License 1.1).
+- Set in [Inter](https://rsms.me/inter/), [JetBrains Mono](https://www.jetbrains.com/lp/mono/) and [Vazirmatn](https://github.com/rastikerdar/vazirmatn) (SIL Open Font License 1.1).
 - Place names © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 
 Camera names are trademarks of their owners.

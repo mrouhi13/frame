@@ -25,15 +25,15 @@ assert.equal(F.fmtArtist({ Artist: 'Ana Lima ', Copyright: 'Someone' }), 'Ana Li
 assert.equal(F.fmtArtist({ Artist: null, Copyright: 'Majid Rouhi' }), 'Majid Rouhi');
 assert.equal(F.fmtArtist({ Artist: '\0\0', Copyright: '© 2026 Ana Lima. All rights reserved.' }), 'Ana Lima');
 assert.equal(F.fmtArtist({ Copyright: 'Copyright (c) 2020-2026 Ana Lima, all rights reserved' }), 'Ana Lima');
+assert.equal(F.fmtArtist({ Copyright: 'Copyright: Ana Lima' }), 'Ana Lima');
 assert.equal(F.fmtArtist({}), '');
 const d = new Date(2026, 11, 2, 16, 8);
-assert.deepEqual(['mdy', 'my', 'md', 'iso', 'nope'].map((f) => F.fmtDate(d, f)), ['Dec 02, 2026', 'Dec 2026', 'December 02', '2026-12-02', 'Dec 02, 2026']);
-assert.equal(F.fmtTime(d, 'h'), '4 PM');
-assert.equal(F.fmtTime(new Date(2026, 0, 1, 0, 5), 'h'), '12 AM');
-assert.equal(F.fmtTime(d, '12'), '4:08 PM');
-assert.equal(F.fmtTime(d, '24'), '16:08');
-assert.equal(F.fmtTime(new Date(2026, 0, 1, 0, 5), '12'), '12:05 AM');
-assert.equal(F.fmtTime(new Date(2026, 0, 1, 12, 0), '12'), '12:00 PM');
+assert.equal(F.fmtDate(d), '2026-12-02');
+assert.equal(F.fmtTime(d), '16:08');
+assert.equal(F.fmtTime(new Date(2026, 0, 1, 0, 5)), '00:05');
+// When, in full: the date and its time; a file with no real time (00:00:00) gets the date alone
+assert.deepEqual([d, new Date(2027, 0, 1, 0, 30), new Date(2026, 8, 30)].map((t) => F.fmtWhen(t)),
+  ['December 2, 2026', 'January 1, 2027', 'September 30, 2026']);
 
 // Crop
 assert.deepEqual(F.cropRect(6000, 4000, 0, 1, 3000, 2000), { x: 0, y: 0, w: 6000, h: 4000 });
@@ -67,16 +67,17 @@ const crop = { x: 0, y: 0, w: 1000, h: 800 };
 const none = F.layout(crop, 4, {});
 assert.deepEqual([none.W, none.H, none.b], [1080, 880, 40]);
 const one = F.layout(crop, 4, { settings: '28mm' });
-const two = F.layout(crop, 4, { camera: 'GR', settings: '28mm' });
+const two = F.layout(crop, 4, { camera: 'GR', location: 'Leipzig' });
 assert.equal(one.lines.length, 1);
 assert.equal(two.lines.length, 2);
 assert.ok(two.H > one.H && one.H > none.H);
 assert.equal(F.layout(crop, 0, {}).H, 800);
-// As the reference: the camera name alone on top, the place stacked over the date on the bottom row's right
-const ref = F.layout(crop, 6, { camera: 'RICOH GR III', location: 'Inselstraße, Leipzig', settings: '28mm', when: 'Dec 2, 2026 · 4:08 PM' });
-assert.deepEqual(ref.lines.map((l) => [l.left || '', l.right || '', l.y]),
-  [['RICOH GR III', '', 925], ['', 'Inselstraße, Leipzig', 983], ['28mm', 'Dec 2, 2026 · 4:08 PM', 1014]]);
-assert.deepEqual([ref.inset, ref.H], [73, 1066]);
+// The label: the place as its title, the byline (when · by whom) under it, the camera and its exposure as the foot
+const EXP = F.fmtSettings({ FocalLengthIn35mmFormat: 28, FNumber: 2.8, ExposureTime: 1 / 60, ISO: 160 });
+const ref = F.layout(crop, 6, { camera: 'RICOH GR III', location: 'Inselstraße, Leipzig', settings: EXP, line: 'December 2, 2026 · @me' });
+assert.deepEqual(ref.lines.map((l) => [l.kind, l.text, l.y]), [
+  ['title', 'Inselstraße, Leipzig', 937], ['words', 'December 2, 2026 · @me', 977], ['foot', 'RICOH GR III   28mm   ƒ/2.8   1/60s   ISO 160', 1027]]);
+assert.deepEqual([ref.inset, ref.H], [73, 1081]);
 // Corners: the reference's 5.4% by default, adjustable, square when there's no border
 assert.deepEqual([ref.r, F.layout(crop, 6, {}, 2).r, F.layout(crop, 0, {}, 8).r], [54, 20, 0]);
 // Smooth corners: straight edges, each arc picking up where its easing leaves off, the curve starting (1 + s)·r from
@@ -107,32 +108,64 @@ for (const [fw, fh] of [[1, 1], [4, 5], [3, 4], [9, 16]]) {
 }
 assert.deepEqual([none.ox, none.oy, none.pw], [0, 0, none.W]);
 
-// No place: settings and date share the row under the camera name
-assert.deepEqual(F.layout(crop, 6, { camera: 'GR', settings: '28mm', when: 'Dec 2' }).lines.map((l) => l.y), [925, 983]);
-
-// Every set of details keeps the reference's grid: [left, right] by row, top to bottom
+// Every set of details: [kind, text] by line, top to bottom. Whatever is missing, the lines close up; each is one line.
 {
-  const D = { camera: 'GR', artist: '@me', settings: '28mm', location: 'Leipzig', when: 'Dec 2' };
-  const rows = (keys, d = D) => F.layout(crop, 6, Object.fromEntries(keys.map((k) => [k, d[k]]))).lines.map((l) => [l.left || '', l.right || '']);
-  // The artist beside the camera name, over the reference's rows
-  assert.deepEqual(rows(['camera', 'artist', 'settings', 'location', 'when']), [['GR', '@me'], ['', 'Leipzig'], ['28mm', 'Dec 2']]);
-  // Without the settings, the artist takes their place
-  assert.deepEqual(rows(['camera', 'artist', 'location', 'when']), [['GR', ''], ['', 'Leipzig'], ['@me', 'Dec 2']]);
-  // Without a camera, the two columns pair up
-  assert.deepEqual(rows(['artist', 'settings', 'location', 'when']), [['@me', 'Leipzig'], ['28mm', 'Dec 2']]);
-  // Nothing small on the left: the place moves left under the camera name; a lone right line shares the camera's row
-  assert.deepEqual(rows(['camera', 'location', 'when']), [['GR', ''], ['Leipzig', 'Dec 2']]);
-  assert.deepEqual(rows(['camera', 'when']), [['GR', 'Dec 2']]);
-  // Nothing on the left: no line sits alone on the right
-  assert.deepEqual(rows(['location', 'when']), [['Leipzig', 'Dec 2']]);
-  assert.deepEqual(rows(['when']), [['Dec 2', '']]);
-  // A place too long to share the settings' row gets its own, as the reference's
-  const long = Object.assign({}, D, { settings: '120mm   ƒ/22   1/8000s   ISO 102400', location: 'Avenida de los Insurgentes Sur, Ciudad' });
-  assert.deepEqual(rows(['camera', 'settings', 'location'], long), [['GR', ''], ['', long.location], [long.settings, '']]);
+  const D = { camera: 'GR', settings: EXP, location: 'Leipzig', line: 'Dec 2 · @me' };
+  const rows = (keys, d = D) => F.layout(crop, 6, Object.fromEntries(keys.map((k) => [k, d[k]]))).lines.map((l) => [l.kind, l.text]);
+  const FOOT = ['foot', 'GR   28mm   ƒ/2.8   1/60s   ISO 160'];
+  // No place: the byline is the title
+  assert.deepEqual(rows(['line', 'camera', 'settings']), [['title', 'Dec 2 · @me'], FOOT]);
+  assert.deepEqual(rows(['location', 'line']), [['title', 'Leipzig'], ['words', 'Dec 2 · @me']]);
+  assert.deepEqual(rows(['location', 'camera']), [['title', 'Leipzig'], ['foot', 'GR']]);
+  // Printed as typed
+  assert.deepEqual(rows(['line'], { line: 'last summer, by ana' }), [['title', 'last summer, by ana']]);
+  assert.deepEqual(rows(['camera', 'settings']), [FOOT]);
+  assert.deepEqual(rows(['settings'], { settings: 'ƒ/8   ISO 100' }), [['foot', 'ƒ/8   ISO 100']]);
+  assert.deepEqual(rows([]), []);
+  // The words 4% under the title, the foot 5% under what's above it
+  const ys = (keys, d = D) => F.layout(crop, 6, Object.fromEntries(keys.map((k) => [k, d[k]]))).lines.map((l) => l.y);
+  assert.deepEqual([ys(['location', 'line']), ys(['location', 'camera']), ys(['camera']), ys(['location', 'line', 'camera'])],
+    [[937, 977], [937, 987], [930], [937, 977, 1027]]);
+  // Label: every line centred, the first in ink
+  assert.ok(ref.lines.every((l, i) => l.align === 'center' && l.x === ref.pw / 2 && l.ink === !i));
 }
-// A panorama is framed as a 16:9 photo of its height; with no border the text keeps the photo-to-text gap from the edge
+// Rows: [kind, text, align, ink, y] by line. Two rows at most: the camera's name and the place, then the exposure and the
+// byline; each side's first line in ink; with no camera details the right side starts at the left edge
+{
+  const R = { camera: 'RICOH GR III', settings: EXP, location: 'Kreuzstraße, Leipzig', line: 'December 2, 2026 · Maged R.' };
+  const rows = (keys, b = 6, d = R) => F.layout(crop, b, Object.fromEntries(keys.map((k) => [k, d[k]])), undefined, null, 'rows').lines.map((l) => [l.kind, l.text, l.align, l.ink, l.y]);
+  const all = ['camera', 'settings', 'location', 'line'];
+  assert.deepEqual(rows(all), [
+    ['name', 'RICOH GR III', 'left', true, 934], ['foot', 'Kreuzstraße, Leipzig', 'right', true, 934],
+    ['foot', EXP, 'left', false, 973], ['foot', 'December 2, 2026 · Maged R.', 'right', false, 973]]);
+  assert.deepEqual(rows(all, 0).map((l) => l[2]), ['left', 'right', 'left', 'right']);
+  // A side missing leaves its place empty; the other side's first line leads
+  assert.deepEqual(rows(['settings', 'line']), [['foot', EXP, 'left', true, 930], ['foot', 'December 2, 2026 · Maged R.', 'right', true, 930]]);
+  assert.deepEqual(rows(['camera', 'line']), [['name', 'RICOH GR III', 'left', true, 934], ['foot', 'December 2, 2026 · Maged R.', 'right', true, 973]]);
+  assert.deepEqual(rows(['location', 'line']), [['foot', 'Kreuzstraße, Leipzig', 'left', true, 930], ['foot', 'December 2, 2026 · Maged R.', 'left', false, 969]]);
+  assert.deepEqual(rows([]), []);
+  // Two sides too wide for their row (a name no limit holds) share it: the shorter keeps its width
+  const W = F.layout(crop, 0, Object.assign({}, R, { camera: 'X'.repeat(60) }), undefined, null, 'rows'), room = W.pw - 2 * W.inset;
+  assert.deepEqual([W.lines.length, W.lines[1].max, Math.round(W.lines[0].max + F.K.side * W.u + 20 * 0.6 * F.K.foot * W.u)], [4, room, room]);
+}
+// Limits: the most letters the place and the byline hold and still print whole on their line, in either style at any
+// border: what a title line holds in capitals (38 at Border None), less, in Rows, what sits beside them
+{
+  const lim = F.limits({ camera: 'RICOH GR III', settings: EXP });
+  assert.deepEqual([F.limits({}), lim], [{ place: 38, line: 38 }, { place: 38, line: 29 }]);
+  const tooLong = (n) => 'M'.repeat(n);
+  for (const style of ['label', 'rows']) for (const b of [0, 3, 6]) {
+    const L = F.layout(crop, b, { camera: 'RICOH GR III', settings: EXP, location: tooLong(lim.place), line: tooLong(lim.line) }, undefined, null, style);
+    const wide = (ln) => Array.from(ln.text).length * (ln.kind === 'title' || ln.kind === 'words' ? 0.68 : 0.6) * F.K[ln.kind] * L.u;
+    assert.equal(L.lines.length, style === 'rows' ? 4 : 3);
+    assert.ok(L.lines.every((ln) => wide(ln) <= ln.max), style + ' ' + b);
+    // Rows: each row's two sides fit beside each other
+    if (style === 'rows') for (const r of [0, 2]) assert.ok(wide(L.lines[r]) + F.K.side * L.u + wide(L.lines[r + 1]) <= L.pw - 2 * L.inset);
+  }
+}
+// A panorama is framed as a 16:9 photo of its height; with no border a line stops as far from the edge as the photo's gap
 assert.equal(F.layout({ x: 0, y: 0, w: 3000, h: 1000 }, 6, {}).b, Math.round(6 * 1000 * 16 / 9 / 100));
-assert.deepEqual([F.layout(crop, 0, { camera: 'GR' }).inset, F.layout(crop, 3, { camera: 'GR' }).inset], [43, 43]);
+assert.deepEqual([0, 3, 6].map((b) => F.layout(crop, b, { camera: 'GR' }).inset), [52, 52, 73]);
 
 // Slices: equal parts in reading order, covering the crop exactly on whole pixels
 {
