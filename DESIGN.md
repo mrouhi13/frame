@@ -304,7 +304,7 @@ The screen is one editor stacked top to bottom, after Porter's pushed page and t
 - the current tool
 - the tab bar (Crop, Frame) and Export, which opens the Export sheet
 
-With no photo, the screen is the title (Frame), Settings and the empty state's button: no Photo info, no Close, no tab bar, no Export. Settings shows only then, since the app's choices are not the photo's. A new photo starts fresh: Crop, the whole photo, the frame at its measured defaults.
+With no photo, the screen is the title (Frame), Settings and the empty state's button: no Photo info, no Close, no tab bar, no Export. Settings shows only then, since the app's choices are not the photo's. A new photo starts fresh: Crop, the whole photo, the frame at its measured defaults, Slices at 3.
 
 Only the tool panel scrolls. The document never scrolls or zooms.
 
@@ -367,7 +367,8 @@ Tactile pills that press in under the thumb.
 - **Shape:** full pill (`{rounded.full}`).
 - **Primary:** the inverse fill, at most one per surface: Choose a photo.
 - **Secondary:** `surface-2` with a hairline, 34px: Install, on the Home Screen invitation. Export's Share is the large size, 50px, as tall as Save beside it.
-- **Pressed:** scales to 0.97 and darkens with the `press` overlay, 150ms in. Disabled sits at 40% opacity.
+- **Pressed:** scales to 0.97 and darkens with the `press` overlay, 150ms in. Disabled sits at 40% opacity and doesn't press.
+- **Hover:** under a pointer that hovers (a mouse, a trackpad), a muted choice comes up to Ink: an unselected tab, shape tile or segment, and a field's Clear. Nothing else changes; a phone never shows it.
 
 ### Shape tiles
 Frame has no chips. A choice of shape is shown as the shape.
@@ -379,9 +380,9 @@ Frame has no chips. A choice of shape is shown as the shape.
 ### Segmented control
 - **Style:** a 36px `surface-2` track at 12px radius, with options in Muted Ink; its marker sits 5px in (the track's 1px border and 4px padding) at 7px, concentric.
 - **Selected:** a single `control`-grey marker springs to the chosen option (420ms, ease-spring) with Ink text at 600. Segments are equal widths. At 36px:
-  - Style (Label, Rows), Border (None, Thin, Medium, Thick) and Corners (Square, Small, Medium, Large), each after its title. Medium is the measured value, the default; Thin and Small are half of it, Thick and Large half as much again.
+  - Style (Label, Rows, Slice), Border (None, Thin, Medium, Thick) and Corners (Square, Small, Medium, Large), each after its title. Medium is the measured value, the default; Thin and Small are half of it, Thick and Large half as much again.
   - Camera (Off, Model, Model and exposure), after its title: its segments take what their words need, 4px from their edges, and share the rest, within the 270px a 375px phone leaves. Its words cut short inside the segment (`.seg-text`), so each still takes taps 44px tall.
-  - Slices (Off, 2, 3, 4, 5), after its title
+  - Slices (None, 2, 3, 4, 5), after its title
   - Crop's Portrait and Landscape, 96px at the crop bar's end, each the shape drawn upright or lying
   - Settings choices, filling the rest of the row after its title.
 
@@ -447,7 +448,7 @@ The product's output, drawn on canvas by `frame.js`.
 - **Rows**, the owner's P: all mono on the line's edges, two rows, never more. The camera's name and the place ("RICOH GR III" · "Kreuzstraße, Leipzig"), then its exposure and the byline ("28mm   ƒ/2.8   1/60s   ISO 160" · "December 2, 2026 · @majid"). A side missing leaves its place empty, each side's first line in Ink, and with no camera details the right side starts at the left edge.
 - **Edges:** a Label line centres on the photo, a Rows line keeps to its edge; each is cut short with an ellipsis 1.33% inside its edges (at Thin and None, 5.2% from the paper's).
 - **Colours:** the print colours above, never interface tokens.
-- **Motion:** a choice that reshapes the preview eases into its new shape instead of cutting: in the crop view the box moves to a new ratio, a turn or Reset; in the framed view, a Border, Corners, Fit, Camera, Place or Date choice reshapes the paper while the print stays centred. It runs 320ms on the ease-out (`cubic-bezier(0.22, 1, 0.36, 1)`) and starts from what is on screen, so a second choice mid-way never jumps. A drag follows the finger with no ease. With Motion off or Reduce Motion it lands at once.
+- **Motion:** a choice that reshapes the preview eases into its new shape instead of cutting: in the crop view the box moves to a new ratio, a turn or Reset; in the framed view, a Border, Corners, Fit, Camera, Place or Byline choice reshapes the paper while the print stays centred. It runs 320ms on the ease-out (`cubic-bezier(0.22, 1, 0.36, 1)`) and starts from what is on screen, so a second choice mid-way never jumps. A drag follows the finger with no ease. With Motion off or Reduce Motion it lands at once.
 - **Between views:** a change of tab or of Style (Label, Rows, Slice) moves the print itself: drawn at once in its new shape, it travels and scales from where it was to where it lands (350ms, the iOS curve), one scale for both sides so it never squashes. Only the print moves; the rest of the screen changes at once, so the Style marker and the tab bar's pill slide as they do anywhere. The canvas animates itself, not a view transition: WebKit snapped the controls changed inside one. It cuts with Motion off and with Reduce Motion.
 
 ### Crop overlay (signature)
@@ -481,7 +482,7 @@ The box moves when dragged from inside and resizes from a dragged corner, and a 
 - **Do** set every readout in JetBrains Mono, with spaced middle dots between values: "JPEG · 6720 × 5598 · no metadata". A readout that wraps breaks after a dot, never inside a value (`dots()` in app.js), and any text that wraps leaves no lone word on its last line (`text-wrap: pretty`).
 - **Do** make what a finger presses a pill or circle that presses in to 0.97 (buttons, icon buttons, Export); shape tiles press in too; tabs take an ink wash instead.
 - **Do** spring selection markers (420ms, `cubic-bezier(0.32, 1.25, 0.5, 1)`), and run sheets on the iOS curve (`cubic-bezier(0.32, 0.72, 0, 1)`).
-- **Do** keep a row's place when its control doesn't apply (dim it to 40%), and keep a control that only serves another in its place too, dimmed while that one has nothing to act on (Colour while nothing surrounds the photo, the locate button for a photo without GPS, Credit's button while Settings holds no name).
+- **Do** keep a row's place when its control doesn't apply (dim it to 40%), and keep a control that only serves another in its place too, dimmed while that one has nothing to act on (Colour while nothing surrounds the photo, the locate button for a photo without GPS, the Byline's button for a photo with neither a date nor a credit).
 - **Do** show progress on the control that started the work, and confirm the result with the notice.
 - **Do** hide every scrollbar: a list that scrolls shows it by its fading edges, as an app's does.
 - **Do** let Motion off and Reduce Motion land everything at once; only the spinner keeps turning, slowed to 2.4s.

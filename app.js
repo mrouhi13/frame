@@ -473,7 +473,7 @@
         // preferences.
         setCrop({ ratio: 'orig', portrait: p.H > p.W, zoom: 1, cx: p.W / 2, cy: p.H / 2 });
         setPose(UPRIGHT);
-        setLook('frame'); setTab('crop'); setPlace(''); setLineEdit(null);
+        setLook('frame'); setSlice({ cols: 3 }); setTab('crop'); setPlace(''); setLineEdit(null);
         setOpts((o) => Object.assign({}, o, { border: DEFAULTS.border, radius: DEFAULTS.radius, fit: DEFAULTS.fit, paper: DEFAULTS.paper }));
         looked.current = null; // even if this photo is never looked up (no GPS), the last one's answer can't land
       } catch (err) {
@@ -691,10 +691,10 @@
       const go = () => ReactDOM.flushSync(() => setPreview(on));
       if (document.startViewTransition && !still()) document.startViewTransition(go); else go();
     };
-    // Between tabs, Label ↔ Rows, Slices, a Turn off button: the print moves and reshapes into its new place instead of jumping there, while the
-    // rest changes at once. The canvas animates itself (FLIP: drawn in its new place, then sent back to the old box and
-    // let go), not a view transition: WebKit snapped the controls changed inside one (the Style marker, the tab bar's
-    // pill) instead of sliding them. One scale for both sides, so a new shape is never squashed. With Motion off it cuts.
+    // Between tabs and between Styles (Label, Rows, Slice): the print moves and reshapes into its new place instead of
+    // jumping there, while the rest changes at once. The canvas animates itself (FLIP: drawn in its new place, then sent
+    // back to the old box and let go), not a view transition: WebKit snapped the controls changed inside one (the Style
+    // marker, the tab bar's pill) instead of sliding them. One scale for both sides, so a new shape is never squashed. With Motion off it cuts.
     const travel = (update) => {
       const a = !still() && canvas.current && canvas.current.getBoundingClientRect();
       ReactDOM.flushSync(update);
@@ -842,7 +842,7 @@
     // A setting in steps, after its title; the print eases into its new shape. `off` dims it and takes no taps.
     const stepLine = (k, t, options, off) => h('div', { key: k, className: 'line' }, title(t),
       h(Seg, { label: t, off, value: String(opts[k]), onChange: (v) => { easeNext(); set(k, +v); }, options }));
-    // Words to print (the place, the date, the credit): typed, at most `max` characters, and empty prints nothing; Persian runs
+    // Words to print (the place, the byline, the credit): typed, at most `max` characters, and empty prints nothing; Persian runs
     // right to left as it's typed. Clear sits in the field while it holds any; from the keyboard, focus goes back to it.
     const typed = (name, label, value, onChange, max, placeholder) => h('div', { className: 'line__field clearable' },
       h(G.Field, { label, name, placeholder, enterKeyHint: 'done', autoComplete: 'off', dir: 'auto', maxLength: max, value, onChange: (e) => onChange(e.target.value) }),

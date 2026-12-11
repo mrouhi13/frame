@@ -58,8 +58,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 :is(input, textarea) { -webkit-user-select: text; user-select: text; }
 
 /* An editor: the top band (the photo's name, Photo info and Close, or Settings), the output's size, the photo as
-   large as the room allows,
-   the current tool, then the tab bar. Nothing scrolls but the tool. */
+   large as the room allows, the current tool, then the tab bar. Nothing scrolls but the tool. */
 .app {
   display: grid; height: 100%; max-width: 760px; margin: 0 auto; box-sizing: border-box;
   padding: var(--sa-t) var(--sa-r) 0 var(--sa-l);
@@ -80,6 +79,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 /* Icon buttons are 36px; their taps are 44px. */
 .gr-icon-btn { position: relative; }
 .gr-icon-btn::after { content: ""; position: absolute; inset: -5px; }
+.gr-icon-btn:disabled { opacity: .4; cursor: default; }
 /* The other controls under 44px get the same: a small button (34px) reaches 44px; a switch reaches its 56px row
    (::before, as its knob is ::after). */
 .gr-btn--sm { position: relative; }
@@ -203,7 +203,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 /* At least 4.5em (Pharos's Settings title), so the controls in a group start in line. */
 .gr-row__title { flex: none; min-width: 4.5em; }
 .gr-row__text .gr-row__title { min-width: 0; }
-.gr-row .gr-seg { height: var(--size-control); }
+:is(.gr-row, .line) .gr-seg { height: var(--size-control); }
 /* What the camera or the file reports is set in mono, as the readout and the print are. */
 .mono, .found .gr-row__sub { font-family: var(--font-mono); font-size: 11px; line-height: 16px; letter-spacing: 0; }
 /* A tool's line: 44px, its title (at least 4.5em, so every control starts in line), then its control. No dividers:
@@ -212,10 +212,8 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .line__title { flex: none; min-width: 4.5em; font: 400 13px/18px var(--font-sans); letter-spacing: .01em; }
 /* A note on a line's control starts where the control does: past the title (4.5em at 13px) and the line's gap. */
 .line__note { margin-left: calc(13px * 4.5 + var(--space-14)); }
-/* Frame and Slice take turns: under the dimmed control, why, and the button that turns the other tool off. */
-.line .gr-seg { height: var(--size-control); }
 .line > :is(.seg, .tiles) { flex: 1; min-width: 0; }
-/* A field is the line's 36px control and takes the room left; its button (Place's, Date's, Credit's) sits after it. */
+/* A field is the line's 36px control and takes the room left; its button (Place's, Byline's) sits after it. */
 .line__field { flex: 1; min-width: 0; }
 /* A typed line's Clear: a plain × in Muted Ink at the field's trailing end while it holds words, its tap 44px. */
 .clearable { position: relative; }
@@ -229,7 +227,6 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
    time its tool comes back into view. */
 @starting-style { .clearable:focus-within .field-clear { opacity: 0; scale: .6; } }
 .field-clear::after { content: ""; position: absolute; inset: -8px; }
-@media (hover: hover) { .field-clear:hover { color: var(--ink); } }
 .line > .gr-icon-btn::after { content: ""; position: absolute; inset: -4px; }
 .line > .gr-icon-btn .gr-spinner { color: var(--ink-muted); }
 :is(.gr-row, .line) .gr-field { min-height: var(--size-control); padding: 0; }
@@ -256,7 +253,6 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .thumb { display: block; border-radius: 2px; outline: 1px solid var(--line); }
 .tile-thumb { position: absolute; top: 0; left: 0; z-index: 1; pointer-events: none; border-radius: var(--radius-md); background: var(--control);
   transition: transform 420ms var(--ease-spring), width 420ms var(--ease-spring); }
-
 
 /* Crop's bar: Rotate and Flip at the start, the box's way round (Portrait, Landscape) at the end, and between them
    the box's size in pixels, or Custom's two sides. */
@@ -319,7 +315,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .notice {
   position: absolute; top: calc(var(--sa-t) + 8px); left: calc(16px + var(--sa-l)); right: calc(16px + var(--sa-r)); z-index: 45;
   display: flex; align-items: center; gap: var(--space-12); max-width: 536px; margin: 0 auto; box-sizing: border-box;
-  padding: var(--space-12) var(--space-14); border-radius: var(--radius-lg); color: var(--ink);
+  padding: var(--space-12) var(--space-14); border-radius: var(--radius-lg); color: var(--ink); cursor: pointer;
   animation: notice-in var(--dur-panel) var(--ease-spring), notice-out 240ms var(--ease-out) 2960ms forwards;
 }
 .notice__text { display: grid; gap: 2px; min-width: 0; }
@@ -328,7 +324,6 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 /* A failure: its words and its glyph in danger, and it stays until it is tapped away. */
 .notice.is-danger > .gr-icon, .notice.is-danger .notice__title { color: var(--danger); }
 .notice.is-danger { animation: notice-in var(--dur-panel) var(--ease-spring); }
-.notice { cursor: pointer; }
 .notice__close { margin: -6px -6px -6px auto; border: 0; background: none; color: var(--ink-muted); }
 /* The invitation to the Home Screen, in the tab bar's place on the empty screen: a notice that stays until it is
    dismissed or followed. */
@@ -399,10 +394,15 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
   transition: scale 150ms var(--ease-out), background-color 150ms var(--ease-out), border-color 150ms var(--ease-out),
     color 150ms var(--ease-out), opacity 150ms var(--ease-out);
 }
-.gr-btn:active:not(:disabled), .gr-icon-btn:active, .export-btn:active:not(:disabled) { scale: .97; background-image: linear-gradient(var(--press), var(--press)); }
+.gr-btn:active:not(:disabled), .gr-icon-btn:active:not(:disabled), .export-btn:active:not(:disabled) { scale: .97; background-image: linear-gradient(var(--press), var(--press)); }
 .field-clear:active { scale: .97; }
 /* A tile has no fill of its own to darken: it presses in. */
 .tile:active:not(:disabled) { scale: .97; }
+/* Under a pointer that hovers (a mouse, a trackpad), a muted choice comes up to Ink, as Clear does; a chosen one is Ink
+   already, and a dimmed one (inert) takes no hover. */
+@media (hover: hover) {
+  :is(.tabbar > button:not([data-on]), .tile, .seg .gr-seg__opt, .field-clear):hover { color: var(--ink); }
+}
 
 /* Segmented control: equal segments, the selected one a marker that springs to the new choice. */
 .gr-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
@@ -493,7 +493,6 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 /* With Motion off or Reduce Motion the print doesn't travel, so its way out is there at once (the global rule keeps delays). */
 :root[data-motion="off"] .preview-hint { animation: none; }
 @media (prefers-reduced-motion: reduce) { .preview-hint { animation: none; } }
-.gr-icon-btn:disabled { opacity: .4; cursor: default; scale: 1; background-image: none; }
 /* A phone, upright or on its side (Porter's `phone`): the sheet shows its grabber and pulls down to close; Close is
    left to VoiceOver. Matches PHONE in app.js. */
 @media (pointer: coarse) and ((max-width: 739px) or (max-height: 500px)) {
