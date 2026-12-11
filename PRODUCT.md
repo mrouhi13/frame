@@ -39,8 +39,9 @@ Three things together set Frame apart:
 - **Crop:** to the photo's own ratio, a fixed one (1:1, 4:5, 2:3, 9:16, or turned), or a custom W:H; rotated in quarter turns, and flipped.
 - **Frame:** the photo alone, or the print in its frame with one of two captions (Label: centred words over the camera's; Rows: two mono rows on the edges) on one of five papers (White, Slate, Frost, Sky, Mist), with four border widths and four corner sizes.
 - **Fit:** the frame's paper grows to exactly 1:1, 4:5, 2:3 or 9:16, with the print centred on it. It adds paper only and never crops the photo.
-- **Details:** camera (alone, or with its settings), place, and a byline, each of which can be left off. The place is looked up from the photo's GPS as it opens, and can be edited. The byline starts as "{date} · {credit}": the photo's day ("December 2, 2026") and its own Artist or Copyright, else the name set once in Settings; its field takes any words, with a button that puts the photo's back. Every printed line stays one line: each field stops at what its line holds.
-- **Slices:** the photo alone cut into up to 5 columns, a Style beside the caption's two; with Slices None, the photo alone, whole: untouched, it goes out as it came in, only its metadata removed.
+- **Details:** camera (alone, or with its settings), place, and a byline, each of which can be left off. The place, the photo's town (never its street), is looked up from its GPS as it opens, and can be edited. The byline starts as "{date} · {credit}": the photo's day ("December 2, 2026") and its own Artist or Copyright, else the name set once in Settings; its field takes any words, with a button that puts the photo's back. Every printed line stays one line: each field stops at what its line holds.
+- **Slices:** the photo alone cut into up to 5 columns, each a carousel's shape if chosen (1:1, 4:5, 3:4), a Style beside the caption's two.
+- **None:** a Style too, the photo alone: whole and upright, it goes out as it came in, only its metadata removed.
 - **Metadata:** remove it (on by default), in the Export sheet beside Format and Quality, since it is about the file that leaves. What the original carries has its own sheet, from the top band.
 
 **Export:** JPEG by default, at High, Medium or Low quality (High unless changed), with PNG as an option. When nothing drawn changes and quality is High (or PNG is chosen), the original JPEG data is kept byte for byte.
@@ -55,7 +56,7 @@ Three things together set Frame apart:
 - iOS caps a canvas near 16.7 MP, while exports reach about 35 MP, so exports are rendered and encoded in strips.
 - Frame is a static site with no backend, open source under the MIT licence. It is served from GitHub Pages, at https://mrouhi13.github.io/frame/.
 
-**Network:** when a photo with GPS opens, and when its locate button is tapped, its coordinates are sent to OpenStreetMap Nominatim to look up a place name. This is the only data that leaves the device.
+**Network:** when a photo with GPS opens, and when its locate button is tapped, its coordinates are sent to OpenStreetMap Nominatim to look up a place name. This is the only data that leaves the device. The open photo and its edits are kept on the device (IndexedDB) so a relaunch opens where it was left; Close removes them.
 
 **Undecided:**
 - Batch framing of several photos at once.

@@ -31,55 +31,55 @@ colors:
   print-muted-light: "#5d5d5b"
 typography:
   display:
-    fontFamily: "Inter, SF Pro Text, -apple-system, system-ui, sans-serif"
+    fontFamily: "Inter, Vazirmatn, SF Pro Text, -apple-system, system-ui, sans-serif"
     fontSize: "28px"
     fontWeight: 700
     lineHeight: "34px"
     letterSpacing: "-0.02em"
   headline:
-    fontFamily: "Inter, SF Pro Text, -apple-system, system-ui, sans-serif"
+    fontFamily: "Inter, Vazirmatn, SF Pro Text, -apple-system, system-ui, sans-serif"
     fontSize: "16px"
     fontWeight: 700
     lineHeight: "20px"
     letterSpacing: "0"
   body:
-    fontFamily: "Inter, SF Pro Text, -apple-system, system-ui, sans-serif"
+    fontFamily: "Inter, Vazirmatn, SF Pro Text, -apple-system, system-ui, sans-serif"
     fontSize: "13px"
     fontWeight: 400
     lineHeight: "18px"
     letterSpacing: "0.01em"
   body-strong:
-    fontFamily: "Inter, SF Pro Text, -apple-system, system-ui, sans-serif"
+    fontFamily: "Inter, Vazirmatn, SF Pro Text, -apple-system, system-ui, sans-serif"
     fontSize: "13px"
     fontWeight: 600
     lineHeight: "18px"
     letterSpacing: "0"
   control:
-    fontFamily: "Inter, SF Pro Text, -apple-system, system-ui, sans-serif"
+    fontFamily: "Inter, Vazirmatn, SF Pro Text, -apple-system, system-ui, sans-serif"
     fontSize: "12px"
     fontWeight: 500
     lineHeight: "16px"
     letterSpacing: "0.01em"
   sub:
-    fontFamily: "Inter, SF Pro Text, -apple-system, system-ui, sans-serif"
+    fontFamily: "Inter, Vazirmatn, SF Pro Text, -apple-system, system-ui, sans-serif"
     fontSize: "12px"
     fontWeight: 400
     lineHeight: "16px"
     letterSpacing: "0.01em"
   label:
-    fontFamily: "Inter, SF Pro Text, -apple-system, system-ui, sans-serif"
+    fontFamily: "Inter, Vazirmatn, SF Pro Text, -apple-system, system-ui, sans-serif"
     fontSize: "11px"
     fontWeight: 600
     lineHeight: "14px"
     letterSpacing: "0.08em"
   mono:
-    fontFamily: "JetBrains Mono, SF Mono, ui-monospace, Menlo, monospace"
+    fontFamily: "JetBrains Mono, Vazirmatn, SF Mono, ui-monospace, Menlo, monospace"
     fontSize: "11px"
     fontWeight: 400
     lineHeight: "16px"
     letterSpacing: "0"
   mono-count:
-    fontFamily: "JetBrains Mono, SF Mono, ui-monospace, Menlo, monospace"
+    fontFamily: "JetBrains Mono, Vazirmatn, SF Mono, ui-monospace, Menlo, monospace"
     fontSize: "11px"
     fontWeight: 500
     lineHeight: 1
@@ -215,7 +215,7 @@ components:
 
 Frame is a dark, monochrome instrument that steps back so the photo leads. The photo is the biggest thing on every screen, and everything else sits low and quiet around it: one row of tools, a short readout in mono, and a floating tab bar that never moves. The controls are there when the thumb goes looking for them, and they disappear into the near-black the rest of the time.
 
-The interface wears the owner's GR III design system, the same one Porter and Pharos use. Colour comes in tonal layers, each a step lighter than the one beneath it and edged with a hairline. Ink is the only accent: selected and primary use the inverse fill, so hue only ever signals an error. Everything is set at phone scale and feels installed, not browsed: no page zoom, no selectable text, no white launch flash, sheets that rise, a notice that springs in. The Settings sheet offers Auto, Dark and Light; Auto follows the system, and Dark is the fallback.
+The interface wears the owner's GR III design system. Colour comes in tonal layers, each a step lighter than the one beneath it and edged with a hairline. Ink is the only accent: selected and primary use the inverse fill, so hue only ever signals an error. Everything is set at phone scale and feels installed, not browsed: no page zoom, no selectable text, no white launch flash, sheets that rise, a notice that springs in. The Settings sheet offers Auto, Dark and Light; Auto follows the system, and Dark is the fallback.
 
 Minimal is the first rule, in the owner's words: no extra control, text or feature. Each tool shows only what it needs. An option that depends on another folds away until it applies, and a hint disappears once its gesture has been learned.
 
@@ -267,7 +267,7 @@ The frame Frame exports has its own fixed colours, set in `PAPERS` in `frame.js`
 
 ### Hierarchy
 - **Display** (700, 28px/34px, −0.02em): the title in the top band, which names the photo (Frame, with none open).
-- **Headline** (700, 16px/20px): the sheet's title ("Export", "Photo info" or "Settings"), as Porter's.
+- **Headline** (700, 16px/20px): the sheet's title ("Export", "Photo info" or "Settings").
 - **Body** (400, 13px/18px): row and line titles, field text and the empty state's title (that one at 600).
 - **Control** (500, 12px/16px): buttons, segments and shape tiles' names, and the hints over the photo and under the preview. A selected segment or tile and the current tab's name set 600.
 - **Sub** (400, 12px/16px): row subtitles, values, the loading line and the fine print.
@@ -297,14 +297,14 @@ Rows:
 
 ## Layout
 
-The screen is one editor stacked top to bottom, after Porter's pushed page and tab bar. Its actions are placed by what they act on: the photo at the top, the picture's shape and the way out at the bottom, the app in Settings.
-- the top band: the photo's name, then Photo info (what the original carries) and Close on the trailing edge
+The screen is one editor stacked top to bottom, after an iOS pushed page and tab bar. Its actions are placed by what they act on: the photo at the top, the picture's shape and the way out at the bottom, the app in Settings.
+- the top band: the photo's name, then Settings, Photo info (what the original carries) and Close on the trailing edge
 - the output's size (W × H, each image's when sliced), as the title's mono meta line
 - the photo, as large as the room allows; a tap on the framed print shows it alone
 - the current tool
 - the tab bar (Crop, Frame) and Export, which opens the Export sheet
 
-With no photo, the screen is the title (Frame), Settings and the empty state's button: no Photo info, no Close, no tab bar, no Export. Settings shows only then, since the app's choices are not the photo's. A new photo starts fresh: Crop, the whole photo, the frame at its measured defaults, Slices at 3.
+With no photo, the screen is the title (Frame), Settings and the empty state's button: no Photo info, no Close, no tab bar, no Export. Settings stays in the top band with a photo open, so the credit can be set without closing it. A new photo starts fresh: Crop, the whole photo, the frame at its measured defaults, Slices at 3, Remove metadata on. The photo left open comes back at the next launch as it was left; Close forgets it, with Undo in the notice.
 
 Only the tool panel scrolls. The document never scrolls or zooms.
 
@@ -312,14 +312,14 @@ Only the tool panel scrolls. The document never scrolls or zooms.
 - The column is the screen width less 16px gutters plus the side safe areas, at most 760px.
 - Frame's panel holds one height whatever its Style, so its controls never move under the finger: 30% of the screen, 181px to 247px. Its list (526px for a frame of a dated photo) scrolls on a phone, about 280px at 393 × 852; on an iPad on its side and on a desk, the side column shows it whole. Crop's panel hugs its two lines (126px), so the photo being cropped takes the room; the print travels between the two (The print, Between views). Its lines fade out over its 24px foot while more is below; scrolled to the end, that foot is the gap above the tab bar. Scrolled down, they fade in under its top edge too, the fade growing from none to 24px over the first 24px of scroll (a scroll-driven animation; a hard edge without one). The sheet's body does the same under its head.
 
-**iPad upright:** the phone's editor with a larger photo. The tools and the tab bar row share one column, at most 528px wide (Porter's 560px less a phone's gutters), so their controls don't stretch and their edges line up.
+**iPad upright:** the phone's editor with a larger photo. The tools and the tab bar row share one column, at most 528px wide (560px less a phone's gutters), so their controls don't stretch and their edges line up.
 
 **On its side (560px and wider, in landscape):** any phone turned sideways, an iPhone SE's 667 × 375 included, an iPad, a desk or a small window. Stacked, a short screen leaves the photo no room.
 - The photo sits on the left and a 360px tool column on the right, 24px from the photo; the tab bar and Export sit under the tool.
 - The whole layout is at most 1440px wide.
-- Settings opens as Porter's right-hand panel (400px, 16px from the right edge), as it does on any screen from 740px wide.
+- Settings opens as a right-hand panel (400px, 16px from the right edge), as it does on any screen from 740px wide.
 
-**Desk (1180px and wider, not a touch screen):** the same layout with 64px gutters, the top band 16px lower. Porter and Pharos push their content in behind a sidebar; Frame has none, so its gutter does that work.
+**Desk (1180px and wider, not a touch screen):** the same layout with 64px gutters, the top band 16px lower. Frame has no sidebar to push its content in, so its gutter does that work.
 
 **Safe areas are physical edges.** Each piece of chrome adds the inset of the edge it touches. The tab bar floats `max(12px, inset − 13px)` above the bottom edge, in the home indicator's band. The notice sits 8px under the status bar, and the sheet floats 8px from the sides and the bottom.
 
@@ -328,7 +328,7 @@ Only the tool panel scrolls. The document never scrolls or zooms.
 - 12px between a tool's controls, 24px between the Frame list's groups (Style; the paper; what it prints); 24px above a sheet's section label, 12px under it.
 - 10px above and below a row's 36px control; a tool's line is 44px, its control centred.
 - 14px inside rows, and between a title and its control.
-- Screen gutters of 16px, 32px from 740px wide (as Porter's), and 64px on a desk (1180px and wider, not a touch screen), where the top band also sits 16px lower: Frame has no sidebar pushing its content in. Plus the side safe areas.
+- Screen gutters of 16px, 32px from 740px wide, and 64px on a desk (1180px and wider, not a touch screen), where the top band also sits 16px lower: Frame has no sidebar pushing its content in. Plus the side safe areas.
 - 24px around groups and the sheet.
 
 ## Elevation & Depth
@@ -366,7 +366,7 @@ Blur appears only behind overlays: the sheet's backdrop on a phone (the canvas a
 Tactile pills that press in under the thumb.
 - **Shape:** full pill (`{rounded.full}`).
 - **Primary:** the inverse fill, at most one per surface: Choose a photo.
-- **Secondary:** `surface-2` with a hairline, 34px: Install, on the Home Screen invitation. Export's Share is the large size, 50px, as tall as Save beside it.
+- **Secondary:** `surface-2` with a hairline, 34px: Install, on the Home Screen invitation, and Undo, in the notice after Close. Export's Share is the large size, 50px, as tall as Save beside it.
 - **Pressed:** scales to 0.97 and darkens with the `press` overlay, 150ms in. Disabled sits at 40% opacity and doesn't press.
 - **Hover:** under a pointer that hovers (a mouse, a trackpad), a muted choice comes up to Ink: an unselected tab, shape tile or segment, and a field's Clear. Nothing else changes; a phone never shows it.
 
@@ -374,15 +374,16 @@ Tactile pills that press in under the thumb.
 Frame has no chips. A choice of shape is shown as the shape.
 - **Style:** equal columns across the line, no track. Each tile is a picture over its name in Control type, in Muted Ink.
 - **Crop ratios: the photo itself.** Original, 1:1, the presets in their current orientation (4:5, 2:3, 9:16 or 5:4, 3:2, 16:9) and Custom, each the photo cut that way, its long side 40px, 2px corners, edged in a Hairline so a dark photo holds its shape on the dark canvas. The chosen one shows the box itself as it moves; the others show the centred cut a tap would give. A contact sheet of the photo: the choice is made by looking at what each ratio keeps. Custom with bad numbers draws a dashed outline instead.
+- **Shape** (in the Frame list with Slice, after Slices): 1:1, 4:5, 3:4, each the photo cut into the images that shape gives at the current count, the cuts drawn as a 1px white line over a 2px dark one so they read on any photo. A tap sets the crop to Custom, the count times the shape; the shape holds as the count changes, and a tile shows chosen whenever the crop gives its shape.
 - **Fit** (in the Frame list, after its title): Off, 1:1, 4:5, 2:3, 9:16 (square to tallest, as Crop's), each a glyph: the paper at the fit's shape as a 1.5px outline (its long side 24px in a 28px box), the photo a filled block inside it, so the tile says that Fit adds paper and never crops. Off draws the paper following the photo.
 - **Selected:** Ink, the name at 600, on a `control`-grey 12px marker that springs to it (420ms, ease-spring), as a segment's does. A tile presses in to 0.97. At 375px six crop tiles share the line, each 57px wide; "Original" measures 45px.
 
 ### Segmented control
 - **Style:** a 36px `surface-2` track at 12px radius, with options in Muted Ink; its marker sits 5px in (the track's 1px border and 4px padding) at 7px, concentric.
 - **Selected:** a single `control`-grey marker springs to the chosen option (420ms, ease-spring) with Ink text at 600. Segments are equal widths. At 36px:
-  - Style (Label, Rows, Slice), Border (None, Thin, Medium, Thick) and Corners (Square, Small, Medium, Large), each after its title. Medium is the measured value, the default; Thin and Small are half of it, Thick and Large half as much again.
+  - Style (Label, Rows, Slice, None), Border (None, Thin, Medium, Thick) and Corners (Square, Small, Medium, Large), each after its title. Medium is the measured value, the default; Thin and Small are half of it, Thick and Large half as much again.
   - Camera (Off, Model, Model and exposure), after its title: its segments take what their words need, 4px from their edges, and share the rest, within the 270px a 375px phone leaves. Its words cut short inside the segment (`.seg-text`), so each still takes taps 44px tall.
-  - Slices (None, 2, 3, 4, 5), after its title
+  - Slices (2, 3, 4, 5), after its title
   - Crop's Portrait and Landscape, 96px at the crop bar's end, each the shape drawn upright or lying
   - Settings choices, filling the rest of the row after its title.
 
@@ -392,7 +393,7 @@ Frame has no chips. A choice of shape is shown as the shape.
 - **Corner style:** 20px (`{rounded.lg}`) for groups.
 - **Background:** `surface`, with a 1px hairline.
 - **Shadow strategy:** none; see Elevation & Depth.
-- **Internal padding:** 56px rows, as Porter's: 10px, a 36px control, 10px, and 14px at the sides. Each row is its title (at least 4.5em, so the controls in a group start in line) and its control at the end. Row dividers are inset 14px from the leading edge.
+- **Internal padding:** 56px rows: 10px, a 36px control, 10px, and 14px at the sides. Each row is its title (at least 4.5em, so the controls in a group start in line) and its control at the end. Row dividers are inset 14px from the leading edge.
 - **Groups are for the sheets only.** The tools have no cards.
 
 ### Tools
@@ -400,44 +401,44 @@ The tools are bare lines on the canvas, with no cards, subtitles or section labe
 - **Lines:** 44px, a Body title of at least 4.5em (so every control starts in line), then its control. The tools have no switches: Place and Byline print what their fields hold. Fine print sits 8px under its control.
 - **Crop** (where a photo opens): a bar, then the ratio tiles. The bar holds what acts on the photo at its start, Rotate and Flip as 36px round icon buttons; the box's way round at its end, Portrait and Landscape; and between them the box's size in the photo's pixels, in mono and Muted Ink (2000 × 1600), or with Custom its two fields around a mono colon. Rotate is a quarter turn to the left, as Photos' is, the box turning with the photo; Flip mirrors left to right. Rotate shows the photo turning a quarter round from where it was, and Flip shows it mirroring, 420ms on the ease-out. Moving the box brings the Reset crop pill onto the photo's top edge; the hint pill teaches the drag until it has been made once. Either pill leaves as it came, fading as it shrinks to 0.9 (200ms, the iOS curve), never with a cut.
 - **Frame:** one list, in the owner's order.
-  - Style: Label or Rows, the caption's two designs, or Slice: the photo alone, whole (Slices None: an untouched photo goes out as it came in, only its metadata removed) or cut into 2 to 5 columns (3 to start), and under it what it will export, in place of the frame's list.
+  - Style: Label or Rows, the caption's two designs; Slice, the photo alone cut into 2 to 5 columns (3 to start), each a carousel's shape if chosen (Shape: 1:1, 4:5, 3:4); or None, no style: the photo alone, as cropped (whole and upright, it goes out as it came in, only its metadata removed). Under Slice and None, what it will export, in place of the frame's list.
   - For a frame, the paper: the Fit tiles, then Border, Colour (White, Slate, Frost, Sky, Mist as a segmented control, names only, as the print shows the colour; dimmed while nothing surrounds the photo) and Corners. Fit's paper grows to exactly its shape, the print centred and the tight side keeping its border; it adds paper, never crops.
-  - Then what it prints: Camera (Off, Model, Model and exposure); then, last, the two fields typed into: Place, its name in a field, filled from OpenStreetMap as a photo with GPS opens, with a locate button after it that names the place again (dimmed for a photo without GPS); Byline, "{date} · {credit}": the photo's day ("December 2, 2026") and the photographer's name or @handle (the photo's own EXIF Artist, else its Copyright, else the one in Settings), a change here for this photo alone, with a button after it (a calendar) that puts the photo's back (dimmed for a photo with neither). Each field stops at what its line holds on this photo's print, in either style at any border, so no line is ever broken or cut.
+  - Then what it prints: Camera (Off, Model, Model and exposure; dimmed at Off for a photo with neither, as nothing prints); then, last, the two fields typed into: Place, its name in a field, filled from OpenStreetMap as a photo with GPS opens with its town (never the street), with a locate button after it that names the place again (dimmed for a photo without GPS); Byline, "{date} · {credit}": the photo's day ("December 2, 2026") and the photographer's name or @handle (the photo's own EXIF Artist, else its Copyright, else the one in Settings), a change here for this photo alone, with a button after it (a calendar) that puts the photo's back (dimmed for a photo with neither). Each field stops at what its line holds on this photo's print, in either style at any border, so no line is ever broken or cut; full, a note under it says so ("Its line on the frame holds 38 letters.").
 - A pinch or drag on the framed print changes the crop; the Reset crop pill then sits at the print's top edge. What the file carries is not a tool: removing it lives in the Export sheet, and what the original carries in its own sheet.
 
 ### Inputs / Fields
-- **Style:** `surface-2`, a hairline, 12px radius, body type; 36px as a line's control (Place, Byline, the custom ratio). The custom ratio fields set JetBrains Mono and centre their text around a mono colon. An empty or bad number edges only its own field in Signal Red (and marks it `aria-invalid`), with the error words under the line.
+- **Style:** `surface-2`, a hairline, 12px radius, body type; 36px as a line's control (Place, Byline, the custom ratio). The custom ratio fields set JetBrains Mono and centre their text around a mono colon. An empty or bad number edges only its own field in Signal Red at once (and marks it `aria-invalid`); the error words come under the tiles once focus leaves the two fields, so a field emptied to be retyped doesn't move the photo.
 - **Focus:** no ring, from a tap or the keyboard, as GR III's components (the owner's choice: some phone browsers ringed a tapped control). A text field shows its caret, in Ink. In the crop view the photo takes focus: arrows move the box (Shift for bigger steps), plus and minus resize it. Cmd, Ctrl and Alt combinations stay the browser's.
 - **Toggle:** a 52 × 32 pill, `control` grey when off (on Light, edged inside in Faint Ink so it can be found on a white row) and the ink fill when on. Its knob slides in 0.2s. It takes taps out to its row's 56px height. Only the sheets have toggles.
 - **Arrivals:** a field's Clear comes in with the first letter typed, from 0.6 scale and transparent, in 150ms (CSS `@starting-style`, in a focused field only, so it doesn't replay each time its tool comes back into view).
 - **No sliders.** A setting with a few good values is a segmented control of them; a drag to an exact percentage was more choice than a print needs.
 
 ### Navigation
-Porter's tab bar and top band.
+The tab bar and the top band.
 - **The tab bar:** a 56px floating pill (`surface-float` with a `control` edge) at the leading edge, hugging the two tools that shape the picture (Crop, Frame), each a 46 × 40 icon tab in Muted Ink, 4px apart.
 - **The current tab:** opens into an inverse pill with its name beside the icon; the old one folds back as the new one opens (320ms). A pressed tab takes a light ink wash. A finger sliding across the bar switches as it goes.
 - **Export:** a 56px floating pill at the trailing edge, its share glyph and its name in Control type at 600, so it reads as the way out and not as another tab. It opens the Export sheet.
 - **Placement:** the tab bar never moves, whatever the tool.
-- **The top band:** the title in Display type 4px inside the gutter (20px from the edge on a phone, 36px from 740px, 68px on a desk): the photo's name, or Frame with none open. It is centred on a 52px band with the output's size under it. On the trailing edge, where Porter keeps Settings: Photo info (an info glyph; the original's metadata and file, in the sheet) and Close (back to the empty screen) once a photo is open, Settings with none. All are 36px `surface-2` icon buttons, 8px apart, each with a 44px hit area.
+- **The top band:** the title in Display type 4px inside the gutter (20px from the edge on a phone, 36px from 740px, 68px on a desk): the photo's name, or Frame with none open. It is centred on a 52px band with the output's size under it. On the trailing edge, Settings, then Photo info (an info glyph; the original's metadata and file, in the sheet) and Close (back to the empty screen, "Photo closed." with Undo in the notice) once a photo is open. All are 36px `surface-2` icon buttons, 8px apart, each with a 44px hit area.
 - **Preview:** a tap on the framed print (Enter or Space from the keyboard) shows the output alone, filling the screen inside the safe areas, with one line under it in Muted Ink, 12px at 500: "Tap anywhere to close" ("Click" with a mouse), centred over the home indicator. It fades in once the print has landed. A tap anywhere or Esc leaves it; the line is a button, so a keyboard and VoiceOver have a way out. Going in, the print travels and grows to the middle (350ms, the iOS curve) while the editor fades around it (220ms, ease-out); coming out reverses it. A view transition, so it cuts where they don't exist, and with Motion off. A finger that moves less than 6px is a tap and moves nothing; past that it drags the photo, as before. The crop view takes no tap.
 
 ### Export button (signature)
 The primary pill opens the Export sheet, then shows the progress of the work the sheet started. It keeps one width (at least 112px) throughout, so the dock never moves.
 - **While exporting:** the percentage in mono count type stands in for its name, and an ink wash (14%) sweeps across its fill from the leading edge as the work goes, gliding between the encoder's steps (a 200ms linear transform), so it never stalls in jumps.
 - **Done:** the notice confirms the result and what the file kept ("Shared." over "4480 × 6940 · colour profile kept · no metadata · 3.4 MB").
-- **When iOS needs a fresh tap to share:** its name turns to Share and Porter's 7px accent lamp pulses near its top end; the tap shares at once, without the sheet.
+- **When iOS needs a fresh tap to share:** its name turns to Share and a 7px accent lamp pulses near its top end; the tap shares at once, without the sheet.
 
 ### Notice
-- **Style:** Porter's: a floating-chrome card (20px corners) with a 20px ink icon, a title in body-strong ("Shared.") and a muted note. A failure sets its title and glyph in Signal Red ("Couldn’t open this photo.").
-- **Motion:** it springs in from above, 8px under the status bar (320ms, ease-spring), stays 3.2s and leaves upward (240ms); a tap sends it the same way, sooner. A failure stays until tapped, with a close glyph at its end. Hidden live regions read every notice out: a failure at once as an alert, the rest politely. It is absolutely placed, never fixed, so iOS never colours the status bar from it.
+- **Style:** a floating-chrome card (20px corners) with a 20px ink icon, a title in body-strong ("Shared.") and a muted note. A failure sets its title and glyph in Signal Red ("Couldn’t open this photo."). After Close it reads "Photo closed." beside a photo glyph, with Undo (⌘Z too) at its end.
+- **Motion:** it springs in from above, 8px under the status bar (320ms, ease-spring), stays 3.2s (10s with Undo, its one action, a secondary Button at its end) and leaves upward (240ms); a tap sends it the same way, sooner. It swipes away too, following the finger: up past 24px (leaving upward from there), or left or right past 80px or on a flick (sliding off that side as it fades); short of that it springs back, and a swipe is never a tap, so it can't run Undo. Its way out waits while a finger, the pointer or keyboard focus is on it. A failure stays until tapped, with a close glyph at its end. Hidden live regions read every notice out: a failure at once as an alert, the rest politely. It is absolutely placed, never fixed, so iOS never colours the status bar from it.
 
 ### Sheet: Export, Photo info and Settings
-- **Style:** Porter's phone sheet: a `surface` dialog with a `control` edge and 38px corners, floating 8px from the sides and the bottom, a 56 × 5 grabber, then a 52px head row (the title in Headline type, a Close icon button). On a phone the grabber shows and Close is kept for VoiceOver only; from 740px, or with a mouse, there is no grabber and Close shows. Pharos's body: a plain block 16px in from the sheet's sides that scrolls under the fixed grabber and head (its groups never shrink). Each section label sits 6px in, in a 32px row 12px above its group, 24px between sections. Groups of 56px rows with 32px `surface-3` icon tiles; a choice fills the rest of its row after a 4.5em title, so the controls in a group start in line. Notes sit 8px under their group.
+- **Style:** a `surface` dialog with a `control` edge and 38px corners, floating 8px from the sides and the bottom, a 56 × 5 grabber, then a 52px head row (the title in Headline type, a Close icon button). On a phone the grabber shows and Close is kept for VoiceOver only; from 740px, or with a mouse, there is no grabber and Close shows. Its body: a plain block 16px in from the sheet's sides that scrolls under the fixed grabber and head (its groups never shrink). Each section label sits 6px in, in a 32px row 12px above its group, 24px between sections. Groups of 56px rows with 32px `surface-3` icon tiles; a choice fills the rest of its row after a 4.5em title, so the controls in a group start in line. Notes sit 8px under their group.
 - **One dialog, three faces.** Export opens from the Export button, Photo info from the info button, Settings from the gear; each sets the title, and the same body, detents and motion serve all three.
 - **Export contents:** the readout in mono under its title, following every choice below; Metadata (Remove metadata, first, so it is in sight at the sheet's first height); File (Format: JPEG or PNG; Quality: High q92, Medium q80, Low q60, dimmed for PNG), with its note. Under the list, clear of the home indicator, the actions as block buttons: on iOS Share alone, across (its sheet saves to Photos; a download only reaches Files); elsewhere Save, a download, primary (an Android gallery shows Downloads), with Share beside it, as wide, where the browser can share files. Either closes the sheet and starts the export.
 - **Photo info contents:** Metadata (location, altitude, when, camera and lens with their serials, exposure, mode, software, artist, copyright, description: whichever it has), with a note on whether the export keeps it; File (Format and size, Pixels, Colour profile).
 - **Settings contents:** Appearance (Theme, Motion), Print (Credit: your name or @handle, set once, printed under a photo that doesn't carry its photographer's name, with Clear), About (Version, from the service worker's cache name; Made by, Source code, Licence and Report a problem, each a link out to GitHub with an arrow), then the notes: privacy first (photos stay on the device; only a location leaves it, to name its place), then no warranty, and at the foot the colophon (OpenStreetMap attribution; the libraries' and fonts' licences; camera names as their owners' trademarks).
-- **Placement:** upright under 740px, Porter's detents: it opens at medium (its top 48% down) and drags up to large (10px under the status bar); between them it follows the finger and settles on the nearer one, and pulled down from medium it closes. Export is short, so it opens as tall as its content, whole at once, and only drags down, to close. From 740px, and on its side from 560px, Porter's right-hand panel, 400px, 16px from the right edge and `--float-y` from the top and bottom (16px past the larger of the top and bottom insets), 20px corners. A phone on its side gets the panel, with its grabber and no detents.
+- **Placement:** upright under 740px, two detents: it opens at medium (its top 48% down) and drags up to large (10px under the status bar); between them it follows the finger and settles on the nearer one, and pulled down from medium it closes. Export is short, so it opens as tall as its content, whole at once, and only drags down, to close. From 740px, and on its side from 560px, a right-hand panel, 400px, 16px from the right edge and `--float-y` from the top and bottom (16px past the larger of the top and bottom insets), 20px corners. A phone on its side gets the panel, with its grabber and no detents.
 - **Backdrop:** the canvas at 70% with a 6px blur on a phone; the wide scrim (no blur) wherever the sheet is the 400px right-hand panel.
 - **Motion:** it rises in 350ms on the iOS curve and drops out in 220ms. On a phone it follows the finger from the grabber, the head, or a list scrolled to its top: up from medium to large, down from large to medium, and down from medium (or on a phone on its side, which has no detents) to close, past 120px or on a flick. Short of that it springs back. The panel comes in from 40px right. The theme cross-fades where View Transitions exist.
 
@@ -449,7 +450,7 @@ The product's output, drawn on canvas by `frame.js`.
 - **Edges:** a Label line centres on the photo, a Rows line keeps to its edge; each is cut short with an ellipsis 1.33% inside its edges (at Thin and None, 5.2% from the paper's).
 - **Colours:** the print colours above, never interface tokens.
 - **Motion:** a choice that reshapes the preview eases into its new shape instead of cutting: in the crop view the box moves to a new ratio, a turn or Reset; in the framed view, a Border, Corners, Fit, Camera, Place or Byline choice reshapes the paper while the print stays centred. It runs 320ms on the ease-out (`cubic-bezier(0.22, 1, 0.36, 1)`) and starts from what is on screen, so a second choice mid-way never jumps. A drag follows the finger with no ease. With Motion off or Reduce Motion it lands at once.
-- **Between views:** a change of tab or of Style (Label, Rows, Slice) moves the print itself: drawn at once in its new shape, it travels and scales from where it was to where it lands (350ms, the iOS curve), one scale for both sides so it never squashes. Only the print moves; the rest of the screen changes at once, so the Style marker and the tab bar's pill slide as they do anywhere. The canvas animates itself, not a view transition: WebKit snapped the controls changed inside one. It cuts with Motion off and with Reduce Motion.
+- **Between views:** a change of tab or of Style (Label, Rows, Slice, None) moves the print itself: drawn at once in its new shape, it travels and scales from where it was to where it lands (350ms, the iOS curve), one scale for both sides so it never squashes. Only the print moves; the rest of the screen changes at once, so the Style marker and the tab bar's pill slide as they do anywhere. The canvas animates itself, not a view transition: WebKit snapped the controls changed inside one. It cuts with Motion off and with Reduce Motion.
 
 ### Crop overlay (signature)
 In the crop view, the whole photo shows with the crop box over it:
@@ -464,14 +465,14 @@ The box moves when dragged from inside and resizes from a dragged corner, and a 
 - **Purpose:** it explains the crop gesture until the first drag, its arrow icon nudging the way a finger would. On a narrow photo the words wrap, and the icon takes a line of its own, centred above them.
 
 ### Empty state
-- **Drawing:** the app icon's two corner marks in Faint Ink (24px, 4px round-capped strokes) at the corners of a 3:2 frame, at most 320px wide: an empty viewfinder. The title ("No photo yet"), the line under it ("Drag a JPEG, PNG or DNG here.": what opens, and that a drop anywhere on the window opens it) and Choose a photo sit centred inside.
+- **Drawing:** the app icon's two corner marks in Faint Ink (24px, 4px round-capped strokes) at the corners of a 3:2 frame, at most 320px wide: an empty viewfinder. The title ("No photo yet"), the line under it ("Drag a JPEG, PNG or DNG here.": what opens, and that a drop anywhere on the window opens it; on a phone, which has nothing to drag, "A JPEG, PNG or DNG, from Photos or Files.") and Choose a photo sit centred inside.
 - **Motion:** at each launch the marks draw themselves along their stroke, top-left at 120ms and bottom-right at 240ms, each over 600ms on an ease-out. With Motion off or Reduce Motion they are there from the first frame.
 - **The invitation to the Home Screen:** in a browser tab, the empty screen's dock holds one card, as a notice that stays: its icon, a title and the way there, and Dismiss. On iOS it gives the steps as that browser words them (Safari 26 on iPhone: "Tap ••• › Share › Add to Home Screen.", the ••• read as More; an app's own browser: "Open Frame in Safari"); where Chromium offers its install prompt, "Install Frame" with an Install button that opens it. Dismissed, or installed through Chromium's prompt, it never shows again (`homeHinted`); Safari can't tell when its steps were followed, so there it stays until dismissed. It holds while the first photo opens, so the frame doesn't move. Never in the installed app, over a photo, or as anything that blocks Choose a photo. On a phone on its side 375px tall, the empty frame steps down to 280px; shorter still (a browser tab's bars taking the rest), the card waits until the phone is upright.
 - **Opening the first photo:** the frame holds. After 120ms its words and button hide and the spinner takes their place inside the marks, so a failed open never draws the marks again.
 
 ### App icon
 - **Drawing:** two corner marks in Print Paper (`#f3f1ed`, 28px round-capped strokes on a 512px canvas) framing an empty space, on Darkroom Black. Nothing else.
-- **Shape:** Porter's rounded square, corners 3.5/16 of the width, for the favicon and the 192 and 512 PNGs. The Home Screen icon (`icon-180.png`, apple-touch-icon) and the maskable PNG are the same drawing on a full, opaque square, since iOS and Android apply their own mask (iOS fills a transparent corner with black); the marks sit inside the maskable safe zone. The manifest's `id` is `/frame/`, the identity installs already have (`./` would resolve to the site's root: another app).
+- **Shape:** a rounded square, corners 3.5/16 of the width, for the favicon and the 192 and 512 PNGs. The Home Screen icon (`icon-180.png`, apple-touch-icon) and the maskable PNG are the same drawing on a full, opaque square, since iOS and Android apply their own mask (iOS fills a transparent corner with black); the marks sit inside the maskable safe zone. The manifest's `id` is `/frame/`, the identity installs already have (`./` would resolve to the site's root: another app).
 - **Source:** `icons/icon.svg`; the PNGs are rendered from it.
 
 ## Do's and Don'ts

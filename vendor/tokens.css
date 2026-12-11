@@ -83,7 +83,7 @@
     --scrim: #00000052;
   }
 }
-/* A theme chosen in Settings overrides the system's (Porter's Auto, Dark and Light). */
+/* A theme chosen in Settings overrides the system's (Auto, Dark and Light). */
 :root[data-theme="dark"] {
   color-scheme: dark;
   --canvas: #0a0a0a;

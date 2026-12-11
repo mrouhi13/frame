@@ -10,7 +10,7 @@
           "index.html"
         ],
         "createdAt": "2026-12-06T08:16:43.262Z",
-        "reason": "DESIGN.md (owner's spec): Porter's lamp on Export pulses only while an export waits for the fresh tap iOS needs to share, which is real state, not decoration"
+        "reason": "DESIGN.md (owner's spec): The lamp on Export pulses only while an export waits for the fresh tap iOS needs to share, which is real state, not decoration"
       }
     ]
   }

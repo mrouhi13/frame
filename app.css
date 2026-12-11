@@ -1,7 +1,7 @@
-/* Frame's own layout and motion, after Porter's shell (Porter's docs/design-system.md). Everything else comes from the
+/* Frame's own layout and motion. Everything else comes from the
    GR III tokens and components. */
 :root {
-  /* Motion, as Porter: ease-out for most, iOS's curve for sheets, a small overshoot (spring) for selection markers. */
+  /* Motion: ease-out for most, iOS's curve for sheets, a small overshoot (spring) for selection markers. */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
   --ease-spring: cubic-bezier(0.32, 1.25, 0.5, 1);
@@ -10,12 +10,12 @@
   --dur-push: 350ms;
   /* Pressed: a brief darkening of whatever fill is there. */
   --press: #0000001f;
-  /* Safe areas are physical edges (as Porter and Pharos). */
+  /* Safe areas are physical edges. */
   --sa-t: env(safe-area-inset-top, 0px);
   --sa-r: env(safe-area-inset-right, 0px);
   --sa-b: env(safe-area-inset-bottom, 0px);
   --sa-l: env(safe-area-inset-left, 0px);
-  /* The tab bar sits in the home indicator's band as Porter's does, never closer to the edge than 12px. */
+  /* The tab bar sits in the home indicator's band, never closer to the edge than 12px. */
   --dock-y: max(12px, calc(var(--sa-b) - 13px));
   --gutter: 16px;
   /* GR III's faces with Vazirmatn next, ahead of any system font, for Persian (a place, the artist, a file's name): its
@@ -23,7 +23,7 @@
      frame.js). */
   --font-sans: Inter, Vazirmatn, "SF Pro Text", -apple-system, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", Vazirmatn, "SF Mono", ui-monospace, Menlo, monospace;
-  /* Porter's and Pharos's floating side panels: one gap above and below, clear of the status bar and home indicator. */
+  /* The floating side panels: one gap above and below, clear of the status bar and home indicator. */
   --float-y: calc(16px + max(var(--sa-t), var(--sa-b)));
   /* The Frame panel's one height, whatever its Style, so its controls never move under the finger: 30% of the screen,
      181px to 247px. Its list scrolls. */
@@ -39,7 +39,7 @@
 .gr-fineprint, .gr-row__sub { font-size: 12px; line-height: 16px; }
 .gr-section-label { font-size: 11px; line-height: 14px; letter-spacing: .08em; }
 
-/* The shell, as Pharos and Porter. No zoom: iOS ignores user-scalable=no, so pan-x pan-y is what stops pinch and
+/* The shell. No zoom: iOS ignores user-scalable=no, so pan-x pan-y is what stops pinch and
    double-tap zoom. iOS colours the status bar from the root fixed element, so #root carries a plain canvas. */
 html { background: var(--canvas); touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
 /* WebKit starts touch-action over at each scroller, so the two that scroll repeat html's: a pinch that starts on a list
@@ -68,9 +68,8 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
   grid-template-areas: "top" "meta" "stage" "panel" "dock";
 }
 
-/* The top band, as Porter's top-level page: the display title 4px inside the gutter (20px from the edge on a phone, 36px wide), centred on the 52px band,
-   and the icon buttons on the trailing edge: Photo info and Close where Porter's Settings button sits, or
-   Settings itself with no photo open. */
+/* The top band, as a top-level page's: the display title 4px inside the gutter (20px from the edge on a phone, 36px wide), centred on the 52px band,
+   and the icon buttons on the trailing edge: Settings, then Photo info and Close once a photo is open. */
 .top { grid-area: top; display: flex; align-items: center; gap: var(--space-12); height: 52px; padding: 0 var(--gutter) 0 calc(var(--gutter) + var(--space-4)); }
 .top h1 { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 28px/34px var(--font-sans); letter-spacing: -.02em; }
 .top__actions { display: flex; gap: var(--space-8); }
@@ -101,7 +100,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .stage canvas:active { cursor: grabbing; }
 .stage canvas.is-crop { box-shadow: none; cursor: move; }
 
-/* No photo yet: Porter's empty state, a strong line over a muted one, and the one way in. */
+/* No photo yet: the empty state, a strong line over a muted one, and the one way in. */
 .empty {
   position: relative; display: grid; justify-items: center; align-content: center; gap: var(--space-4);
   /* A 3:2 frame, a camera's own shape, that grows with its content if it must. */
@@ -164,7 +163,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 /* Let go or dropped, it fades away as the pills do. */
 .drop.is-off { display: none; opacity: 0; }
 
-/* The tool, under the photo: at most a phone's column (Porter's 560px), so an upright iPad's photo grows but its
+/* The tool, under the photo: at most a phone's column (560px), so an upright iPad's photo grows but its
    controls don't stretch. Bare lines on the canvas, no cards: each a title and its control, or a control alone. */
 .panel { grid-area: panel; display: grid; width: 100%; max-width: calc(528px + 2 * var(--gutter)); justify-self: center; box-sizing: border-box; padding: 0 var(--gutter); }
 .tool {
@@ -206,9 +205,9 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .tool .gr-fineprint { padding: 0; }
 .error { color: var(--danger); animation: fade-in var(--dur-base) var(--ease-out); }
 
-/* Rows, as Porter's (in the sheets): 10px, a 36px control, 10px. */
+/* Rows (in the sheets): 10px, a 36px control, 10px. */
 .gr-row { padding: 10px var(--space-14); }
-/* At least 4.5em (Pharos's Settings title), so the controls in a group start in line. */
+/* At least 4.5em, so the controls in a group start in line. */
 .gr-row__title { flex: none; min-width: 4.5em; }
 .gr-row__text .gr-row__title { min-width: 0; }
 :is(.gr-row, .line) .gr-seg { height: var(--size-control); }
@@ -278,7 +277,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .seg-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .fitted .gr-seg__opt:first-child { padding: 0 var(--space-12); }
 
-/* The tab bar, as Porter's: a floating 56px pill that hugs the tools, each its icon alone, the current one opened into
+/* The tab bar: a floating 56px pill that hugs the tools, each its icon alone, the current one opened into
    an inverse pill with its name; then Export, a labelled pill as tall as the bar, at the trailing edge. It never moves. */
 .dock {
   grid-area: dock; display: flex; justify-content: space-between; align-items: center; gap: var(--space-8);
@@ -323,7 +322,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .export-btn__pct { font: 500 11px/1 var(--font-mono); font-variant-numeric: tabular-nums; }
 .lamp { position: absolute; top: 8px; right: 12px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: pulse 1.6s ease-in-out infinite; }
 
-/* A notice, as Porter's: one floating banner under the status bar, its icon, a title and a note. Absolute, not fixed
+/* A notice: one floating banner under the status bar, its icon, a title and a note. Absolute, not fixed
    (the document never scrolls), so iOS never colours the status bar from it. */
 .notice {
   position: absolute; top: calc(var(--sa-t) + 8px); left: calc(16px + var(--sa-l)); right: calc(16px + var(--sa-r)); z-index: 45;
@@ -337,9 +336,16 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 /* A failure: its words and its glyph in danger, and it stays until it is tapped away. */
 .notice.is-danger > .gr-icon, .notice.is-danger .notice__title { color: var(--danger); }
 .notice.is-danger { animation: notice-in var(--dur-panel) var(--ease-spring); }
+/* Undo, the one action a notice holds: it stays 10s, so it leaves later. */
+.notice.has-undo { animation: notice-in var(--dur-panel) var(--ease-spring), notice-out 240ms var(--ease-out) 9760ms forwards; }
+/* Its way out waits while the pointer, a finger (.is-held) or keyboard focus is on it (Undo stays reachable); its way in
+   never does. It takes the finger itself, for a swipe away (swipeAway in app.js). */
+.notice { touch-action: none; }
+.notice:not(.is-gone):is(:hover, :focus-within, .is-held) { animation-play-state: running, paused; }
 /* Tapped away, it leaves upward as a timed one does, sooner. */
-.notice.is-gone { animation: notice-out 240ms var(--ease-out) forwards; pointer-events: none; }
+.notice.is-gone { animation: notice-gone 240ms var(--ease-out) forwards; pointer-events: none; }
 .notice__close { margin: -6px -6px -6px auto; border: 0; background: none; color: var(--ink-muted); }
+.notice__action { margin-left: auto; flex: none; }
 /* The invitation to the Home Screen, in the tab bar's place on the empty screen: a notice that stays until it is
    dismissed or followed. */
 .invite { display: flex; align-items: center; gap: var(--space-12); width: 100%; box-sizing: border-box; padding: var(--space-12) var(--space-14); border-radius: var(--radius-lg); color: var(--ink); animation: fade-in var(--dur-base) var(--ease-out); }
@@ -353,7 +359,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 :root { caret-color: var(--ink); }
 ::selection { background: color-mix(in srgb, var(--ink) 24%, transparent); }
 
-/* The sheet (Export, Photo info, Settings): Pharos's (Porter's, in plain CSS). On a phone it floats 8px from the sides and the bottom, all four
+/* The sheet (Export, Photo info, Settings). On a phone it floats 8px from the sides and the bottom, all four
    corners concentric with the screen's, over a screen frosted toward the canvas. Its grabber and head row hold still and
    only the body under them scrolls. */
 .sheet {
@@ -363,7 +369,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
   /* Follows a finger pulling it down (--drag) or up from the medium detent (--lift), and springs back when let go short. */
   translate: 0 var(--drag, 0px); transition: translate var(--dur-push) var(--ease-ios), top var(--dur-push) var(--ease-ios);
 }
-/* Porter's detents, upright: it opens at medium (from 48% down) and drags up to large (10px under the status bar).
+/* The detents, upright: it opens at medium (from 48% down) and drags up to large (10px under the status bar).
    Export opens at "fit", which sets no top: the sheet is as tall as its content. Matches DETENTS in app.js; a phone on
    its side gets the panel. */
 @media (max-width: 559px), (max-width: 739px) and (orientation: portrait) {
@@ -386,7 +392,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 /* A section: its label 6px in from its group's edge, in a 32px row 12px above the group; 24px between sections. */
 .s-body .gr-section-label { display: flex; align-items: center; min-height: 32px; box-sizing: border-box; margin: var(--space-24) 0 0; padding: 0 var(--space-6) var(--space-12); }
 .s-body .gr-section-label:first-child { margin-top: 0; }
-/* A row's title before a choice keeps one width, so the controls in a group start in line (Pharos's 4.5em). */
+/* A row's title before a choice keeps one width, so the controls in a group start in line (4.5em). */
 .s-body .gr-row > .gr-row__title { width: 4.5em; }
 .s-body .gr-row__value { flex: none; margin-left: auto; font: 400 11px/16px var(--font-mono); letter-spacing: 0; color: var(--ink-muted); }
 .s-body a.gr-row { text-decoration: none; cursor: pointer; }
@@ -448,6 +454,8 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 @keyframes pill-in { from { opacity: 0; translate: -50% calc(-50% + 8px); scale: .9; } }
 @keyframes notice-in { from { transform: translateY(calc(-100% - var(--sa-t) - 16px)); } }
 @keyframes notice-out { to { transform: translateY(calc(-100% - var(--sa-t) - 16px)); } }
+/* The same way out under its own name, so a tap starts it afresh: under notice-out's it would take over the timed one's clock, already past its 240ms, and snap. */
+@keyframes notice-gone { to { transform: translateY(calc(-100% - var(--sa-t) - 16px)); } }
 @keyframes sheet-in { from { transform: translateY(calc(100% + 16px)); } }
 @keyframes sheet-out { to { transform: translateY(calc(100% + 16px)); } }
 @keyframes panel-in { from { opacity: 0; translate: 40px 0; } }
@@ -455,9 +463,9 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 @keyframes nudge { 0%, 55%, 100% { translate: 0 0; } 20% { translate: -3px 0; } 38% { translate: 3px 0; } }
 @keyframes pulse { 50% { opacity: .35; } }
 
-/* Porter's wide gutter: cards and controls 32px from the edge (plus the side inset), titles 36px. */
+/* The wide gutter: cards and controls 32px from the edge (plus the side inset), titles 36px. */
 @media (min-width: 740px) { :root { --gutter: 32px; } }
-/* Wide screens, and a phone on its side: the sheet is Porter's right-hand panel, 400px, the full height less --float-y at
+/* Wide screens, and a phone on its side: the sheet is a right-hand panel, 400px, the full height less --float-y at
    each end, over a dimmed screen. */
 @media (min-width: 740px), (min-width: 560px) and (orientation: landscape) {
   .sheet { inset: var(--float-y) calc(16px + var(--sa-r)) var(--float-y) auto; width: 400px; height: calc(100dvh - 2 * var(--float-y));
@@ -468,7 +476,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
   .s-body { padding-bottom: var(--space-12); }
   .s-action { padding-bottom: var(--space-16); }
 }
-/* A desk (a mouse and room to spare): Frame has no sidebar to push its content in as Porter's and Pharos's do,
+/* A desk (a mouse and room to spare): Frame has no sidebar to push its content in,
    so the gutter doubles and the top band sits 16px lower. An iPad keeps the 32px gutter. */
 @media (min-width: 1180px) and (not (pointer: coarse)) {
   :root { --gutter: 64px; }
@@ -508,7 +516,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 /* With Motion off or Reduce Motion the print doesn't travel, so its way out is there at once (the global rule keeps delays). */
 :root[data-motion="off"] .preview-hint { animation: none; }
 @media (prefers-reduced-motion: reduce) { .preview-hint { animation: none; } }
-/* A phone, upright or on its side (Porter's `phone`): the sheet shows its grabber and pulls down to close; Close is
+/* A phone, upright or on its side: the sheet shows its grabber and pulls down to close; Close is
    left to VoiceOver. Matches PHONE in app.js. */
 @media (pointer: coarse) and ((max-width: 739px) or (max-height: 500px)) {
   .grab { display: flex; }

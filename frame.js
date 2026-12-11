@@ -43,6 +43,9 @@
   const fmtTime = (d) => p2(d.getHours()) + ':' + p2(d.getMinutes());
   // The day it was taken, as the print says it: "December 2, 2026" (the Date field's first words, which it can change).
   const fmtWhen = (d) => MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear();
+  // When the photo was taken (exifr's Date), or null. A camera whose clock was never set writes 0000:00:00 (or blanks),
+  // which exifr reads as November 30, 1899: no date at all.
+  const taken = (e) => [e.DateTimeOriginal, e.CreateDate].find((d) => d instanceof Date && d.getFullYear() >= 1900) || null;
 
   // ---- Crop ---------------------------------------------------------------
 
@@ -481,5 +484,5 @@
     return out;
   }
 
-  root.Frame = { MONO, SANS, smoothRect, fmtCamera, fmtArtist, fmtSettings, fmtDate, fmtTime, fmtWhen, ratios, cropRect, clamp, turn, unturn, layout, limits, draw, jpegICC, pngICC, iccName, cleanJPEG, rawPreview, withOrientation, crc32, encodePNG, exportImage, sliceRects, fit, K, PAPERS };
+  root.Frame = { MONO, SANS, smoothRect, fmtCamera, fmtArtist, fmtSettings, fmtDate, fmtTime, fmtWhen, taken, ratios, cropRect, clamp, turn, unturn, layout, limits, draw, jpegICC, pngICC, iccName, cleanJPEG, rawPreview, withOrientation, crc32, encodePNG, exportImage, sliceRects, fit, K, PAPERS };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -34,6 +34,13 @@ assert.equal(F.fmtTime(new Date(2026, 0, 1, 0, 5)), '00:05');
 // When, in full: the date and its time; a file with no real time (00:00:00) gets the date alone
 assert.deepEqual([d, new Date(2027, 0, 1, 0, 30), new Date(2026, 8, 30)].map((t) => F.fmtWhen(t)),
   ['December 2, 2026', 'January 1, 2027', 'September 30, 2026']);
+// Taken: DateTimeOriginal, else CreateDate; an unset clock (0000:00:00, which exifr reads as 1899) or a date exifr
+// couldn't read (left a string) is none
+assert.equal(F.taken({ DateTimeOriginal: d, CreateDate: new Date(2020, 0, 1) }), d);
+assert.equal(F.taken({ DateTimeOriginal: new Date(0, -1, 0), CreateDate: d }), d);
+assert.equal(F.taken({ DateTimeOriginal: '    :  :     :  :  ' }), null);
+assert.equal(F.taken({ DateTimeOriginal: new Date(NaN) }), null);
+assert.equal(F.taken({}), null);
 
 // Crop
 assert.deepEqual(F.cropRect(6000, 4000, 0, 1, 3000, 2000), { x: 0, y: 0, w: 6000, h: 4000 });

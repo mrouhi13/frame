@@ -13,9 +13,10 @@ It is made for an iPhone or iPad. In Safari, use Share → Add to Home Screen to
 - **Crop:** to the photo's own ratio, 1:1, 4:5, 2:3, 9:16 (or the other way round) or your own. Rotate in quarter turns, and flip.
 - **Frame:** the print on White, Slate, Frost, Sky or Mist paper, with four border widths and four corner sizes.
 - **Fit:** the frame's paper grows to 1:1, 4:5, 2:3 or 9:16, so the whole print shows. The photo is never cropped.
-- **Details:** camera (alone, or with its exposure), place, and a byline under the photo. The place comes from the photo's location and can be edited. The byline, "December 2, 2026 · @you", is the photo's date and the photographer named in it, or the name you set once in Settings, and can be retyped. Each detail can be left off, and none ever runs onto a second line.
+- **Details:** camera (alone, or with its exposure), place, and a byline under the photo. The place is the town the photo was taken in (never the street), from its location, and can be edited. The byline, "December 2, 2026 · @you", is the photo's date and the photographer named in it, or the name you set once in Settings, and can be retyped. Each detail can be left off, and none ever runs onto a second line.
 - **Caption:** Label, the details centred in words, or Rows, two mono rows on the frame's edges.
-- **Slices:** the photo alone, cut into 2 to 5 equal columns for a carousel, or None: the photo as it is, only its metadata removed.
+- **Slices:** the photo alone, cut into 2 to 5 equal columns for a carousel, each 1:1, 4:5 or 3:4 if you choose.
+- **None:** no frame and no slices: the photo as it is, only its metadata removed.
 - **Metadata:** see what the original carries, and remove it when you export.
 
 It opens JPEG, PNG and DNG. For a DNG it uses the full-size JPEG the camera stored inside it.
@@ -29,7 +30,7 @@ It opens JPEG, PNG and DNG. For a DNG it uses the full-size JPEG the camera stor
 
 ## Privacy
 
-Everything happens in your browser: no account, no upload, no tracking. The one exception: when you open a photo with a GPS position, Frame sends that position to [OpenStreetMap Nominatim](https://nominatim.org) to look up the place name, and again if you tap the locate button beside Place.
+Everything happens in your browser: no account, no upload, no tracking. The photo you have open is kept on your device, so it is still there when you come back; Close removes it. The one exception: when you open a photo with a GPS position, Frame sends that position to [OpenStreetMap Nominatim](https://nominatim.org) to look up the place name, and again if you tap the locate button beside Place.
 
 ## Development
 
