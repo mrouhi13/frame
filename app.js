@@ -163,6 +163,17 @@
     { id: 'frame', label: 'Frame', icon: 'frame' },
   ];
 
+  // A canvas that really holds Display P3: sRGB's red reads back as about 234, 51, 35 in P3. Firefox ignores the colour
+  // space asked for and reads back 255, 0, 0: there a P3 photo is drawn and exported as sRGB, rather than as sRGB pixels
+  // tagged with its P3 profile, every colour shifted.
+  const P3 = (() => {
+    try {
+      const ctx = document.createElement('canvas').getContext('2d', { colorSpace: 'display-p3' });
+      ctx.fillStyle = '#f00'; ctx.fillRect(0, 0, 1, 1);
+      return ctx.getImageData(0, 0, 1, 1, { colorSpace: 'display-p3' }).data[0] < 250;
+    } catch (e) { return false; }
+  })();
+
   async function readPhoto(file) {
     const buf = await file.arrayBuffer();
     // From the bytes, not the File: exifr's chunked file reading misses the EXIF of some DNGs.
@@ -180,7 +191,7 @@
     // Keep the photo's own colour space: Display P3 photos are drawn and exported in P3 with their own profile.
     // shortcut: other wide profiles (Adobe RGB) are converted to sRGB; embed a P3 profile to keep more of them.
     const icc = F.jpegICC(bytes) || await F.pngICC(bytes);
-    const p3 = !!icc && /P3/i.test(e.ProfileDescription || F.iccName(icc));
+    const p3 = P3 && !!icc && /P3/i.test(e.ProfileDescription || F.iccName(icc));
     const colorSpace = p3 ? 'display-p3' : 'srgb';
     let url = URL.createObjectURL(image), img = new Image();
     img.src = url;
@@ -205,8 +216,6 @@
     const date = F.taken(e);
     // A receiver without a fix writes 0, 0 (or nothing a number can be read from): no location, nothing to look up.
     const gps = Number.isFinite(e.latitude) && Number.isFinite(e.longitude) && (e.latitude || e.longitude) ? [e.latitude, e.longitude] : null;
-    // Cameras pad empty text tags with spaces or NULs.
-    const str = (v) => (v == null ? '' : String(v).replace(/\0/g, '').trim());
     const alt = Number.isFinite(e.GPSAltitude) ? Math.round(e.GPSAltitude) * (e.GPSAltitudeRef === 1 ? -1 : 1) : null;
     const ev = Math.round((+e.ExposureCompensation || 0) * 10) / 10;
     const mode = [EXPOSURE_PROGRAMS[e.ExposureProgram], ev && (ev > 0 ? '+' : '−') + Math.abs(ev) + ' EV', e.Flash & 1 && 'Flash fired'].filter(Boolean).join(' · ');
@@ -214,29 +223,31 @@
       id: url, url, img, preview, sf: preview.width / W, W, H, colorSpace, icc: p3 ? icc : null, src,
       // An upright JPEG cleanJPEG can follow is cleaned without decoding it; anything else is re-drawn.
       jpeg: !raw && (e.Orientation || 1) === 1 && F.cleanJPEG(bytes) ? bytes : null,
+      // Whether a drawn export can carry the original's metadata: exifFrom reads a JPEG's or a DNG's EXIF, not a PNG's.
+      carries: !!window.JPEG.exifFrom(src),
       name: file.name.replace(/\.[^.]+$/, '') || 'photo',
       camera: F.fmtCamera(e), settings: F.fmtSettings(e), date, gps, artist: F.fmtArtist(e).slice(0, ARTIST_MAX).trim(),
       // What the file tells about you and how it was taken, for Photo info: all of it goes with Remove metadata.
       found: [
         gps && ['map-pin', 'Location', gps.map((n) => n.toFixed(5)).join(', ')],
         alt != null && ['mountain', 'Altitude', alt + ' m'],
-        date && ['calendar', 'Taken', [F.fmtDate(date), F.fmtTime(date), str(e.OffsetTimeOriginal)].filter(Boolean).join(' ')],
+        date && ['calendar', 'Taken', [F.fmtDate(date), F.fmtTime(date), F.str(e.OffsetTimeOriginal)].filter(Boolean).join(' ')],
         F.fmtCamera(e) && ['camera', 'Camera', F.fmtCamera(e)],
-        str(e.BodySerialNumber || e.SerialNumber) && ['hash', 'Camera serial', str(e.BodySerialNumber || e.SerialNumber)],
-        str(e.LensModel) && ['aperture', 'Lens', str(e.LensModel)],
-        str(e.LensSerialNumber) && ['hash', 'Lens serial', str(e.LensSerialNumber)],
+        F.str(e.BodySerialNumber || e.SerialNumber) && ['hash', 'Camera serial', F.str(e.BodySerialNumber || e.SerialNumber)],
+        F.str(e.LensModel) && ['aperture', 'Lens', F.str(e.LensModel)],
+        F.str(e.LensSerialNumber) && ['hash', 'Lens serial', F.str(e.LensSerialNumber)],
         F.fmtSettings(e) && ['exposure', 'Exposure', dots(...F.fmtSettings(e).split('   '))],
         mode && ['adjustments', 'Mode', mode],
-        str(e.Software) && ['app', 'Software', str(e.Software)],
-        str(e.Artist) && ['user', 'Artist', str(e.Artist)],
-        str(e.Copyright) && ['copyright', 'Copyright', str(e.Copyright)],
-        str(e.ImageDescription) && ['notes', 'Description', str(e.ImageDescription)],
+        F.str(e.Software) && ['app', 'Software', F.str(e.Software)],
+        F.str(e.Artist) && ['user', 'Artist', F.str(e.Artist)],
+        F.str(e.Copyright) && ['copyright', 'Copyright', F.str(e.Copyright)],
+        F.str(e.ImageDescription) && ['notes', 'Description', F.str(e.ImageDescription)],
       ].filter(Boolean),
       // The file itself, which every export has.
       file: [
         ['file', 'Format', (raw ? 'DNG' : (file.type.split('/')[1] || 'image').toUpperCase()) + ' · ' + MB(buf.byteLength)],
         ['pixels', 'Pixels', W + ' × ' + H + ' · ' + (W * H / 1e6).toFixed(1) + ' MP'],
-        ['palette', 'Colour profile', str(e.ProfileDescription) || (p3 ? 'Display P3' : 'sRGB')],
+        ['palette', 'Colour profile', F.str(e.ProfileDescription) || (p3 ? 'Display P3' : 'sRGB')],
       ],
     };
   }
@@ -689,6 +700,8 @@
     // The photo alone, whole, from an upright JPEG neither rotated nor flipped: the original file (minus its metadata),
     // not a re-drawn copy.
     const lossless = !!(bare && photo.jpeg && !pose.q && !pose.flip && rect.w === pic.W && rect.h === pic.H && (opts.format === 'png' || opts.quality === 'high'));
+    // The export carries the original's metadata: Remove metadata off, and the original's bytes reused or its EXIF rebuilt.
+    const keeps = !!photo && !opts.clean && (lossless || photo.carries);
     const cropView = tab === 'crop' && !preview;
     const key = L ? JSON.stringify([L.W, L.H, L.ox, L.oy, L.b, L.crop, L.lines, L.r, look, opts.paper, opts.clean, opts.format, opts.quality, slice, pose, photo.id]) : '';
 
@@ -927,23 +940,20 @@
       if (ready) return share(ready, key).catch(() => fail('Couldn’t share.', 'Try again.')).finally(() => { running.current = false; });
       setBusy(true);
       try {
-        const exif = opts.clean ? null : window.JPEG.exifFrom(photo.src);
+        const out = F.output({ name: photo.name, src: photo.src, jpeg: lossless ? photo.jpeg : null, clean: opts.clean, framed: look === 'frame' && !bare, n: sliced ? parts.length : 1 });
         const ext = opts.format === 'png' ? 'png' : 'jpg', type = opts.format === 'png' ? 'image/png' : 'image/jpeg';
         let files;
-        if (lossless) {
-          const bytes = opts.clean ? F.cleanJPEG(photo.jpeg) : photo.jpeg;
-          files = [new File([bytes], photo.name + (opts.clean ? '-clean' : '') + '.jpg', { type: 'image/jpeg' })];
-        } else {
+        if (out.bytes) files = [new File([out.bytes], out.names[0] + '.jpg', { type: 'image/jpeg' })];
+        else {
           await fontsReady;
           await loadFonts(captionText(L));
           const jobs = sliced ? parts.map((r) => F.layout(r, 0, {})) : [L];
           files = [];
           for (let i = 0; i < jobs.length; i++) {
             const blob = await F.exportImage(photo.img, jobs[i], opts.paper, photo.colorSpace, photo.icc, {
-              format: opts.format, quality: QUALITY[opts.quality], exif, m: pic.m, onProgress: (p) => setProgress((i + p) / jobs.length),
+              format: opts.format, quality: QUALITY[opts.quality], exif: out.exif, m: pic.m, onProgress: (p) => setProgress((i + p) / jobs.length),
             });
-            const name = photo.name + (sliced ? '-' + (i + 1) + 'of' + jobs.length : look === 'frame' && !bare ? '-frame' : '-clean');
-            files.push(new File([blob], name + '.' + ext, { type }));
+            files.push(new File([blob], out.names[i] + '.' + ext, { type }));
           }
         }
         setProgress(1);
@@ -977,7 +987,7 @@
     const moved = !!(rect && (rect.x !== def.x || rect.y !== def.y || rect.w !== def.w));
     const isPreset = crop.ratio !== 'orig' && crop.ratio !== 'custom' && crop.ratio !== '1:1';
     const has = photo && { camera: !!photo.camera, settings: !!photo.settings };
-    const fmt = opts.format === 'png' ? 'PNG' : 'JPEG q' + QUALITY[opts.quality], meta = opts.clean ? 'no metadata' : 'metadata kept';
+    const fmt = opts.format === 'png' ? 'PNG' : 'JPEG q' + QUALITY[opts.quality], meta = keeps ? 'metadata kept' : 'no metadata';
     const readout = !photo ? ''
       : lossless ? dots('JPEG', 'original image data', meta)
       : sliced ? dots(parts.length + ' images', fmt, parts[0].w + ' × ' + parts[0].h + ' each', meta)
@@ -1250,7 +1260,8 @@
           h(G.SectionLabel, null, 'Metadata'),
           h(G.ListGroup, null, h(G.ListRow, {
             icon: 'shield', title: 'Remove metadata',
-            subtitle: opts.clean ? 'The file stores no location, camera or date' : 'The file keeps the photo’s location, camera and date',
+            subtitle: opts.clean ? 'The file stores no location, camera or date' : keeps ? 'The file keeps the photo’s location, camera and date'
+              : 'This photo’s metadata can’t be carried over, so the file stores none',
             trailing: toggle('Remove metadata', opts.clean, (v) => set('clean', v)),
           })),
           // What the switch can't take out: the words printed on the frame, which anyone who sees the image reads.
@@ -1273,7 +1284,9 @@
           h(G.SectionLabel, null, 'Metadata'),
           ...(photo.found.length ? [
             h(G.ListGroup, { className: 'found' }, photo.found.map(([icon, title, sub]) => h(Row, { key: title, icon, title, sub }))),
-            h('p', { className: 'gr-fineprint s-note' }, opts.clean ? 'Remove metadata is on, so the export stores none of this.' : 'Remove metadata is off, so the export keeps all of this.'),
+            h('p', { className: 'gr-fineprint s-note' }, opts.clean ? 'Remove metadata is on, so the export stores none of this.'
+              : keeps ? 'Remove metadata is off, so the export keeps all of this.'
+              : 'Remove metadata is off, but this photo’s metadata can’t be carried over, so the export stores none of it.'),
           ] : [
             h('p', { className: 'gr-fineprint s-note' }, 'No location, camera or date in this photo.'),
           ]),

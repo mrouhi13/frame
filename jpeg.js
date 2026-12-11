@@ -251,7 +251,7 @@
   // ICC profile (APP2) when given, the tables, the scan and EOI: no JFIF, no comments, nothing else. icc: raw profile
   // bytes or null. exif: 'Exif\0\0' + TIFF, or null. onProgress(done 0..1) as the bands are encoded.
   // The rows go out in pieces of 64 to the workers (jpeg.js again), one piece each at a time, at most two per worker
-  // held; without workers (Node, none would start, or another encode has them) each piece is encoded here as it fills.
+  // held; without workers (Node, none would start, one failed, or another encode has them) each piece is encoded here.
   async function encode(width, height, strips, { quality = 92, icc = null, exif = null, onProgress = null } = {}) {
     if (!(width >= 1 && width <= 65535 && height >= 1 && height <= 65535)) throw new Error('JPEG: bad size ' + width + 'x' + height);
     if (!(quality >= 1 && quality <= 100)) throw new Error('JPEG: bad quality ' + quality);
@@ -282,12 +282,13 @@
     const done = (rows) => { encoded += rows; if (onProgress) onProgress(encoded / height); };
     async function send(rgba, first) {
       const rows = rgba.length / stride;
-      if (!pool.length) { pieces.push(scan(width, rgba, first, quality)); return done(rows); }
-      if (pieces.length >= 2 * pool.length) await pieces[pieces.length - 2 * pool.length];
-      const w = await idle();
+      if (pool.length && pieces.length >= 2 * pool.length) await pieces[pieces.length - 2 * pool.length];
+      const w = pool.length && !broken && await idle();
+      // No workers, or one failed before it had a job (its script couldn't load): this piece is encoded here.
+      if (!w || broken) { pieces.push(scan(width, rgba, first, quality)); return done(rows); }
       const job = new Promise((resolve, reject) => {
-        w.onmessage = (e) => { free.push(w); done(rows); resolve(e.data); if (wake) wake(); };
-        w.onerror = (e) => { e.preventDefault(); failed = new Error('JPEG: ' + (e.message || 'a worker failed')); reject(failed); if (wake) wake(); };
+        w.onmessage = (e) => { w.fail = null; free.push(w); done(rows); resolve(e.data); if (wake) wake(); };
+        w.fail = (err) => { failed = err; reject(err); if (wake) wake(); };
       });
       job.catch(() => {}); // seen by Promise.all below, or by idle()
       w.postMessage([width, rgba, first, quality], [rgba.buffer]);
@@ -320,13 +321,19 @@
 
   // encode()'s workers, started at the first export and kept for the next: each start fetches jpeg.js again, through the
   // service worker, which waits on the network first. None in Node, or if they won't start; none while another has them.
-  let workers = null, hired = false;
+  // Each is heard from the start: one whose script can't load (offline, uncached) fails before any job, and that error,
+  // unheard, left its first job waiting forever. After any failure (broken) this page encodes on its own.
+  let workers = null, hired = false, broken = false;
   function hire() {
-    if (hired) return [];
+    if (hired || broken) return [];
     if (!workers) {
       workers = [];
       try {
-        if (WORKER_SRC && typeof Worker !== 'undefined') for (let i = 0; i < Math.min(4, navigator.hardwareConcurrency || 2); i++) workers.push(new Worker(WORKER_SRC));
+        if (WORKER_SRC && typeof Worker !== 'undefined') for (let i = 0; i < Math.min(4, navigator.hardwareConcurrency || 2); i++) {
+          const w = new Worker(WORKER_SRC);
+          w.onerror = (e) => { e.preventDefault(); broken = true; if (w.fail) w.fail(new Error('JPEG: ' + (e.message || 'a worker failed'))); };
+          workers.push(w);
+        }
       } catch (err) { workers.forEach((w) => w.terminate()); workers = []; }
     }
     hired = workers.length > 0;
@@ -354,13 +361,13 @@
 
   const SIZE = [0, 1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8]; // bytes per value, by TIFF type
   const UNIT = [0, 1, 1, 2, 4, 4, 1, 1, 2, 4, 4, 4, 8]; // byte-swap unit: a rational is two LONGs
-  const IFD0_TAGS = [0x010f, 0x0110, 0x0131, 0x0132, 0x013b, 0x8298]; // Make, Model, Software, DateTime, Artist, Copyright
+  const IFD0_TAGS = [0x010e, 0x010f, 0x0110, 0x0131, 0x0132, 0x013b, 0x8298]; // Description, Make, Model, Software, DateTime, Artist, Copyright
   const EXIF_IFD = 0x8769, GPS_IFD = 0x8825;
 
   // A fresh 'Exif\0\0' + big-endian TIFF for our export, from the original file (a JPEG, or a DNG/TIFF); null when it has
-  // no EXIF. Rebuilt, not copied: IFD0 keeps the camera, software, date and author tags and gets Orientation 1 (our
-  // pixels are upright), the Exif IFD loses the MakerNote, large UNDEFINED blobs and the Interop pointer (its offset
-  // would dangle), GPS is kept whole, and there is no thumbnail IFD.
+  // no EXIF. Rebuilt, not copied: IFD0 keeps the description, camera, software, date and author tags and gets Orientation
+  // 1 (our pixels are upright), the Exif IFD loses the MakerNote, large UNDEFINED blobs and the Interop pointer (its
+  // offset would dangle), GPS is kept whole, and there is no thumbnail IFD.
   function exifFrom(buf) {
     let t = buf;
     if (buf[0] === 0xff && buf[1] === 0xd8) {
@@ -422,7 +429,7 @@
     return out;
   }
 
-  root.JPEG = { encode, exifFrom, segments };
+  root.JPEG = { encode, exifFrom, segments, ascii, scan }; // ascii for frame.js; scan for test-jpeg.js's fake workers
   // In a worker of encode()'s pool, jpeg.js encodes the pieces it is sent.
   if (typeof WorkerGlobalScope !== 'undefined' && root instanceof WorkerGlobalScope) {
     root.onmessage = ({ data: [width, rgba, first, quality] }) => { const out = scan(width, rgba, first, quality); root.postMessage(out, [out.buffer]); };

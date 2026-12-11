@@ -210,6 +210,18 @@ assert.deepEqual([...F.jpegICC(Uint8Array.from([0xff, 0xd8, 0xff, ...seg(1, [5])
   assert.deepEqual([...F.cleanJPEG(jpeg)], [0xff, 0xd8, ...kept, ...scan]);
   assert.equal(F.cleanJPEG(Uint8Array.from([0x89, 0x50])), null);
   assert.equal(F.cleanJPEG(Uint8Array.from([0xff, 0xd8, ...seg(0xe1, 'Exif'), 0xff, 0xda, 0, 2, 1])), null); // no end: refuse, don't guess
+
+  // What leaves: with Remove metadata on, the original's bytes lose their EXIF and a drawn export embeds none; off, the
+  // bytes stay the original's and a drawn export gets its EXIF. Only a file without metadata is named -clean.
+  const tiff = [0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1, 0x01, 0x0f, 0, 2, 0, 0, 0, 3, 0x47, 0x52, 0, 0, 0, 0, 0, 0]; // Make: GR
+  const src = Uint8Array.from([0xff, 0xd8, ...seg(0xe1, 'Exif\0\0', tiff), ...scan]);
+  const out = (clean, framed = false, n = 1, jpeg = null) => F.output({ name: 'p', src, jpeg, clean, framed, n });
+  assert.ok(JPEG.exifFrom(src));
+  assert.deepEqual([JPEG.exifFrom(out(true, false, 1, src).bytes), out(true, false, 1, src).names], [null, ['p-clean']]);
+  assert.deepEqual([out(false, false, 1, src).bytes, out(false, false, 1, src).names], [src, ['p']]);
+  assert.deepEqual([out(true).exif, out(true).names, out(true, true).names], [null, ['p-clean'], ['p-frame']]);
+  assert.deepEqual([out(false).exif, out(false).names, out(false, true).names], [JPEG.exifFrom(src), ['p'], ['p-frame']]);
+  assert.deepEqual([out(true, false, 3).names, out(false, false, 2).names], [['p-1of3', 'p-2of3', 'p-3of3'], ['p-1of2', 'p-2of2']]);
 }
 
 // DNG: picks the embedded JPEG preview (not the CFA raw data) and the RAW's orientation

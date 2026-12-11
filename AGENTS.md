@@ -21,6 +21,7 @@ node test-jpeg.js                              # self-check for jpeg.js
 
 - Bump `VERSION` in `sw.js` on every deploy. Without it, installed copies keep serving the old files. Settings → About shows it: `app.js` reads it from the service worker's cache name, so there is no second place to bump.
 - A new file the app needs at runtime goes in `FILES` in `sw.js`: `cache.addAll` fails the whole service-worker install if any listed file is missing.
+- The service worker answers network first, the cache after 3s; a loading page's own files then come from where the page came from (for 10s), so a weak connection never mixes two deploys.
 
 ## Architecture
 
@@ -41,12 +42,12 @@ Each of our files is an IIFE that assigns to the global object, so `test.js` and
   - `draw()`, which draws on a canvas
   - colour and metadata handling (`jpegICC`, `pngICC`, `iccName`, `cleanJPEG`, `rawPreview` for a RAW file's embedded JPEG)
   - the PNG encoder
-  - `exportImage`
+  - `exportImage`, and `output()`, what an export carries and what it is called: the one place Remove metadata applies
 
   Persian text is set in Vazirmatn, in the app (a field, a file's name: next after Inter and JetBrains Mono in `--font-sans`, `--font-mono`, `app.css`) and on the print (next after Inter in `SANS`); from `vendor/fonts`, its Arabic-script subset only. The app loads it only once a caption holds Persian, and draws a line whose first letter is right-to-left with that direction. The photo's corners are smooth, not circular (`smoothRect`, smoothing `K.smooth`, fitted to the owner's reference corner). Every frame size is a percentage of the photo's width (a panorama wider than 16:9 counts as a 16:9 of its height, `WIDEST`), set in `K`. The border and corners were measured from the owner's reference frames: change them only to match the references better.
   `layout()` sets the caption in one of two styles (`style`, Style in the Frame tool, `opts.caption`). Every line is one line, never broken: the app keeps the two typed lines (`d.location`, the place; `d.line`, the byline, "December 2, 2026 · @majid") within `limits()`, the most letters each holds on its line in either style at any border, from the photo's own camera name and exposure. **Label** (the owner's design, December 2026), every line centred: a title in Inter 600 (the place; else the byline), the byline under a place, then the foot in JetBrains Mono, the camera's name and exposure on one line. Missing details close up, and the first line left is in ink. **Rows** (the owner's P), all JetBrains Mono on the line's edges, two rows at most: the camera's name (500, 3%) and the place, then the exposure and the byline; a side missing leaves its place empty, each side's first line in ink, and with no camera details the right side starts at the left edge. Two sides still too wide for their row (a camera's name no limit covers) share it, the shorter keeping its width. Each line carries its own kind, edge (`align`, `x`), ink and widest (`max`), so `draw()` just follows them. The rules are in the comment above `layout()`; `test.js` pins the lines per set of details for both styles, and `fmtWhen`'s phrases.
 - **`jpeg.js`** is a baseline JPEG encoder (4:2:0) that takes RGBA strips, plus `exifFrom()`, which rebuilds an EXIF block. The APP1 (EXIF) segment is written before the APP2 (ICC) segments, and `test-jpeg.js` checks that order.
-  - A restart marker follows every MCU row (DRI), so each band encodes on its own. `encode` sends 64-row pieces to up to four workers (`jpeg.js` itself, started at the first export and kept: each start fetches it through the network-first service worker), about three times faster than one thread. The bytes are the same however the rows are split, or with no workers (Node, or a second encode while the first has them); `test-jpeg.js` checks that.
+  - A restart marker follows every MCU row (DRI), so each band encodes on its own. `encode` sends 64-row pieces to up to four workers (`jpeg.js` itself, started at the first export and kept: each start fetches it through the network-first service worker), about three times faster than one thread. The bytes are the same however the rows are split, with workers or without (Node, or a second encode while the first has them); `test-jpeg.js` checks that, with fake workers for the first. Each worker is heard from its start: after one fails (its script couldn't load) the page encodes on its own, and no export waits on a job no one answers.
 - **`app.js`** is the single screen.
   - **Photo loading** (`readPhoto`): the file is decoded once. The preview draws a copy at most 2048 px on its long side, and `sf` scales `L` (the `layout()` result) to that copy. If the browser can't decode a JPEG (some phones reject Lightroom for Android exports that desktops read), it tries once more with `cleanJPEG`'s metadata-free copy, its orientation put back. A failure's notice quotes the browser's own error. An unset camera clock (0000:00:00, read as 1899) is no date (`F.taken`), and GPS at 0, 0 no location.
   - **A render that throws** (iOS can refuse a canvas when memory runs short) shows `Guard`'s empty screen with Start over, a fresh `App` without the photo, instead of a blank page. `loadSettings` drops any stored value it doesn't recognise.
@@ -74,10 +75,11 @@ Each of our files is an IIFE that assigns to the global object, so `test.js` and
 
 - **Metadata:**
   - "Remove metadata" (`opts.clean`) is on by default, and back on for each new photo; then the export carries no EXIF, XMP or GPS. Under it, Export names what the frame itself prints (`shows`: the place, byline, camera), which the switch can't take out.
-  - When it is off, `JPEG.exifFrom(photo.src)` carries the original EXIF over.
+  - When it is off, `JPEG.exifFrom(photo.src)` carries the original EXIF over. A PNG's can't be (`photo.carries`): Export and Photo info then say the file stores none.
+  - `F.output()` applies the switch, the one place it does, and names the files: only one without metadata is called `-clean`. `test.js` checks both.
 - **Colours are never changed:**
   - Pixels are copied 1:1, never upscaled.
-  - The canvas `colorSpace` matches the source (display-p3 or srgb).
+  - The canvas `colorSpace` matches the source (display-p3 or srgb), where the browser really draws in P3 (`P3`, a probe in `app.js`). Firefox doesn't: there a P3 photo is drawn and exported as sRGB, untagged, rather than tagged P3 with sRGB's numbers.
   - The source's ICC profile is always embedded.
 - **Large exports:** iOS caps a canvas near 16.7 MP, and exports reach about 35 MP. `exportImage` therefore renders 512-row strips and encodes them as they arrive.
   - Each strip goes to the encoder 64 rows at a time, with a pause after each piece, so the page keeps painting (a whole strip held it still for over 100 ms and the progress ring stalled). PNG filters and deflates on the page; JPEG's pieces go to its workers, and its progress counts the rows they have encoded.

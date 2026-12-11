@@ -19,10 +19,25 @@ self.addEventListener('activate', (e) => e.waitUntil(
 ));
 // Network first, so a deploy shows at the next launch (cache first showed it one launch late). The cache answers offline,
 // and after 3s on a connection too weak to answer (waiting showed a white screen); each answer from the network refreshes it.
+// A loading page's files then come from where the page came from, for 10s: from the network (the cache only if that
+// fails) or from the cache (the network for one it lacks). Chosen per file, a weak connection mixed two deploys, and a
+// new frame.js under the old app.js broke the screen. Later fetches (a worker, a font) race as a page does.
+const fed = new Map(); // a loading page's id → it came from the cache
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return; // place lookups go to the network
-  const net = fetch(fresh(e.request)), cached = () => caches.match(e.request, { ignoreSearch: true });
+  const net = fetch(fresh(e.request));
   e.waitUntil(net.then((res) => { const copy = res.clone(); return res.ok && caches.open(VERSION).then((c) => c.put(e.request, copy)); }).catch(() => {}));
-  const slow = new Promise((r) => setTimeout(r, 3000)).then(cached).then((hit) => hit || net);
-  e.respondWith(Promise.race([net, slow]).catch(() => cached().then((hit) => hit || Response.error())));
+  let hit;
+  const cached = () => caches.match(e.request, { ignoreSearch: true }).then((r) => (hit = r));
+  const offline = () => cached().then((r) => r || Response.error());
+  const page = fed.get(e.clientId);
+  const answer = page === true ? cached().then((r) => r || net)
+    : page === false ? net.catch(offline)
+    : Promise.race([net, new Promise((r) => setTimeout(r, 3000)).then(cached).then((r) => r || net)]).catch(offline);
+  // A page (only a navigation has a resultingClientId) notes where it came from, for its files to follow.
+  e.respondWith(!e.resultingClientId ? answer : answer.then((res) => {
+    fed.set(e.resultingClientId, res === hit);
+    setTimeout(() => fed.delete(e.resultingClientId), 10000);
+    return res;
+  }));
 });

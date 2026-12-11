@@ -83,7 +83,7 @@ const pick = (o, keep = () => true) => Object.fromEntries(Object.entries(o).filt
 // What exifFrom must keep: the named IFD0 tags plus Orientation 1, the Exif IFD bar MakerNote, Interop and big UNDEFINEDs, all of GPS.
 function expected(src) {
   return {
-    ifd0: { ...pick(src.ifd0, (k) => [0x010f, 0x0110, 0x0131, 0x0132, 0x013b, 0x8298].includes(k)), 0x0112: [3, 1] },
+    ifd0: { ...pick(src.ifd0, (k) => [0x010e, 0x010f, 0x0110, 0x0131, 0x0132, 0x013b, 0x8298].includes(k)), 0x0112: [3, 1] },
     exif: pick(src.exif, (k, [type, ...vals]) => k !== 0x927c && k !== 0xa005 && !(type === 7 && vals.length > 64)),
     gps: pick(src.gps),
   };
@@ -143,6 +143,34 @@ async function checkExifr(src, icc) {
   const seen = []; await J.encode(w, 300, stripsOf(tall, w, [300])(), { onProgress: (p) => seen.push(p) });
   assert.deepEqual(seen, [64, 128, 192, 256, 300].map((n) => n / 300));
 
+  // Workers: a fresh jpeg.js that sees a page (document.currentScript) and a Worker hires fakes. Fakes answering late and
+  // out of order give the page's bytes. Fakes whose script can't load fail at once, as a browser's do, before any job
+  // (the page encodes it all) or after the first jobs went out (the export fails, never waits forever, and the next is
+  // encoded on the page). An export the fakes left waiting fails after 2s here.
+  {
+    const withWorkers = (Fake) => {
+      delete require.cache[require.resolve('./jpeg.js')];
+      globalThis.document = { currentScript: { src: 'jpeg.js' } };
+      require('./jpeg.js');
+      const K = globalThis.JPEG;
+      globalThis.JPEG = J; delete globalThis.document;
+      globalThis.Worker = Fake; // read at the first encode
+      return K;
+    };
+    const within = (p) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error('encode still waiting after 2s')), 2000); })]).finally(() => clearTimeout(t)); };
+    const later = (rgba, w, rows) => async function* () { for (let y = 0; y < rows; y += 50) { await new Promise((r) => setTimeout(r, 5)); yield rgba.subarray(y * w * 4, Math.min(rows, y + 50) * w * 4); } };
+    let hired = 0;
+    const Late = class { constructor() { hired++; } postMessage([wd, rgba, first, q]) { const out = J.scan(wd, rgba, first, q); setTimeout(() => this.onmessage({ data: out }), (first * 7) % 5); } terminate() {} };
+    assert.deepEqual(await bytesOf(within(withWorkers(Late).encode(w, 300, stripsOf(tall, w, [300])()))), once);
+    assert.ok(hired > 0, 'the workers were hired');
+    const Dead = class { constructor() { setTimeout(() => this.onerror && this.onerror({ preventDefault() {} })); } postMessage() {} terminate() {} };
+    assert.deepEqual(await bytesOf(within(withWorkers(Dead).encode(w, 300, later(tall, w, 300)()))), once);
+    const K = withWorkers(Dead);
+    await assert.rejects(within(K.encode(w, 300, stripsOf(tall, w, [300])())), /a worker failed/);
+    assert.deepEqual(await bytesOf(within(K.encode(w, 300, stripsOf(tall, w, [300])()))), once);
+    delete globalThis.Worker;
+  }
+
   // Segments: nothing but tables without metadata; APP1 as given, first; ICC split into APP2 chunks
   const markers = (buf) => segments(buf).map(([m]) => m);
   assert.deepEqual(markers(await bytesOf(J.encode(w, h, grey(w, h)))), [0xdb, 0xc0, 0xc4, 0xdd, 0xda]);
@@ -159,7 +187,7 @@ async function checkExifr(src, icc) {
 
   // EXIF: rebuilt big-endian, with each kept tag's type and values; the same from LE, BE and inside a JPEG
   const ifds = [
-    [[0x0100, 3, [160]], [0x010f, 2, 'RICOH IMAGING COMPANY, LTD.'], [0x0110, 2, 'RICOH GR III'], [0x0112, 3, [6]], [0x0131, 2, 'GR III Ver. 2.10'],
+    [[0x0100, 3, [160]], [0x010e, 2, 'A stair tower'], [0x010f, 2, 'RICOH IMAGING COMPANY, LTD.'], [0x0110, 2, 'RICOH GR III'], [0x0112, 3, [6]], [0x0131, 2, 'GR III Ver. 2.10'],
       [0x0132, 2, '2026:12:02 16:08:00'], [0x013b, 2, 'Someone'], [0x8298, 2, 'Someone 2026'], [0x8769, 4, [{ ifd: 2 }]], [0x8825, 4, [{ ifd: 3 }]], [0xc634, 1, new Array(300).fill(9)]],
     [[0x0201, 4, [0]], [0x0202, 4, [0]]], // the thumbnail
     [[0x829a, 5, [1, 60]], [0x829d, 5, [28, 10]], [0x8827, 3, [160]], [0x9000, 7, [0x30, 0x32, 0x33, 0x32]], [0x9003, 2, '2026:12:02 16:08:00'],

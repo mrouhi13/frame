@@ -11,10 +11,12 @@
     return make && !model.toLowerCase().includes(make.toLowerCase()) ? make + ' ' + model : model;
   }
 
+  // An EXIF text as it reads: cameras pad empty text tags with spaces or NULs.
+  const str = (v) => (v == null ? '' : String(v).replace(/\0/g, '').trim());
+
   // Who took the photo: its EXIF Artist, or else the name in its Copyright (where a camera such as the GR III writes
   // its owner), without the ©, the year or "All rights reserved".
   function fmtArtist(e) {
-    const str = (v) => (v == null ? '' : String(v).replace(/\0/g, '').trim());
     return str(e.Artist) || str(e.Copyright).replace(/^(?:(?:©|\(c\)|copyright)[\s:]*)+(?:\d{4}(?:\s*[-–]\s*\d{4})?\s*)?/i, '').replace(/[,.]?\s*all rights reserved\.?$/i, '').trim();
   }
 
@@ -284,7 +286,7 @@
   function jpegICC(buf) {
     const seq = [];
     for (const [m, i, end] of root.JPEG.segments(buf)) {
-      if (m === 0xe2 && String.fromCharCode.apply(null, buf.subarray(i + 4, i + 16)) === 'ICC_PROFILE\0') seq[buf[i + 16]] = buf.subarray(i + 18, end);
+      if (m === 0xe2 && root.JPEG.ascii(buf, i + 4, i + 16) === 'ICC_PROFILE\0') seq[buf[i + 16]] = buf.subarray(i + 18, end);
     }
     const parts = seq.filter(Boolean);
     return parts.length ? join(parts) : null;
@@ -298,7 +300,7 @@
     if (buf[0] !== 0x89 || buf[1] !== 0x50 || buf[2] !== 0x4e || buf[3] !== 0x47) return null;
     const v = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
     for (let i = 8; i + 8 <= buf.length; i += 12 + v.getUint32(i)) {
-      const type = String.fromCharCode.apply(null, buf.subarray(i + 4, i + 8));
+      const type = root.JPEG.ascii(buf, i + 4, i + 8);
       if (type === 'IDAT') return null; // iCCP comes before the image data
       if (type === 'iCCP') { // the profile's name, NUL, the method byte, then the zlib data
         const data = buf.subarray(i + 8, i + 8 + v.getUint32(i));
@@ -316,7 +318,7 @@
       for (let i = 0, n = v.getUint32(128); i < n; i++) {
         if (v.getUint32(132 + 12 * i) !== DESC) continue;
         const o = v.getUint32(136 + 12 * i), type = v.getUint32(o);
-        if (type === DESC) return String.fromCharCode.apply(null, icc.subarray(o + 12, o + 11 + v.getUint32(o + 8))); // the count includes the NUL
+        if (type === DESC) return root.JPEG.ascii(icc, o + 12, o + 11 + v.getUint32(o + 8)); // the count includes the NUL
         if (type === MLUC) return String.fromCharCode(...Array.from({ length: v.getUint32(o + 20) >> 1 }, (_, k) => v.getUint16(o + v.getUint32(o + 24) + 2 * k)));
       }
     } catch (e) { /* a short or damaged profile */ }
@@ -328,7 +330,6 @@
   // after the image's end (cameras append preview images there, with their own EXIF) are dropped. Null if not a JPEG.
   // shortcut: APP/COM blocks between the scans of a progressive JPEG are kept; cameras don't write them.
   function cleanJPEG(buf) {
-    const ascii = (a, b) => String.fromCharCode.apply(null, buf.subarray(a, b));
     const parts = [buf.subarray(0, 2)];
     for (const [m, i, end] of root.JPEG.segments(buf)) {
       if (m === 0xda) { // the scans: up to the first EOI (inside the data an FF is always followed by 00 or RSTn)
@@ -337,7 +338,7 @@
         return e + 1 < buf.length ? join([...parts, buf.subarray(i, e + 2)]) : null;
       }
       const meta = (m >= 0xe0 && m <= 0xef) || m === 0xfe;
-      const needed = (m === 0xe2 && ascii(i + 4, i + 16) === 'ICC_PROFILE\0') || (m === 0xee && ascii(i + 4, i + 9) === 'Adobe');
+      const needed = (m === 0xe2 && root.JPEG.ascii(buf, i + 4, i + 16) === 'ICC_PROFILE\0') || (m === 0xee && root.JPEG.ascii(buf, i + 4, i + 9) === 'Adobe');
       if (!meta || needed) parts.push(buf.subarray(i, end));
     }
     return null; // no image data: malformed or cut short
@@ -471,6 +472,18 @@
     } finally { cv.width = cv.height = 0; } // free the strip's memory on iOS
   }
 
+  // What an export carries and what it is called: the one place Remove metadata (clean) applies. src: the original file;
+  // jpeg: its bytes when the export reuses them (the lossless path), else null and the export is drawn; framed: paper
+  // around the photo; n: how many images (slices). Gives the lossless path's bytes, or the EXIF a drawn export embeds
+  // (null for none), and one name per image, without its extension: "-clean" only on a file that carries no metadata.
+  function output({ name, src, jpeg, clean, framed, n }) {
+    if (jpeg) return { bytes: clean ? cleanJPEG(jpeg) : jpeg, names: [name + (clean ? '-clean' : '')] };
+    return {
+      exif: clean ? null : root.JPEG.exifFrom(src),
+      names: Array.from({ length: n }, (_, i) => name + (n > 1 ? '-' + (i + 1) + 'of' + n : framed ? '-frame' : clean ? '-clean' : '')),
+    };
+  }
+
   // Slices: the crop cut into cols x rows equal parts, in reading order, edges on whole pixels.
   function sliceRects(rect, cols, rows) {
     const out = [];
@@ -484,5 +497,5 @@
     return out;
   }
 
-  root.Frame = { MONO, SANS, smoothRect, fmtCamera, fmtArtist, fmtSettings, fmtDate, fmtTime, fmtWhen, taken, ratios, cropRect, clamp, turn, unturn, layout, limits, draw, jpegICC, pngICC, iccName, cleanJPEG, rawPreview, withOrientation, crc32, encodePNG, exportImage, sliceRects, fit, K, PAPERS };
+  root.Frame = { MONO, SANS, smoothRect, str, fmtCamera, fmtArtist, fmtSettings, fmtDate, fmtTime, fmtWhen, taken, ratios, cropRect, clamp, turn, unturn, layout, limits, draw, jpegICC, pngICC, iccName, cleanJPEG, rawPreview, withOrientation, crc32, encodePNG, exportImage, output, sliceRects, fit, K, PAPERS };
 })(typeof window !== 'undefined' ? window : globalThis);
