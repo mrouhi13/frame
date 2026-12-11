@@ -347,7 +347,7 @@
     const [pose, setPose] = useState(UPRIGHT); // the photo turned q quarter turns clockwise, then mirrored
     const [look, setLook] = useState('frame'); // Style: 'frame' (its caption, opts.caption) or 'slice'
     const [slice, setSlice] = useState({ cols: 3 }); // Slices' columns, while look is 'slice'; 0 (None): the photo alone, whole
-    const [progress, setProgress] = useState(-1); // 0..1 while exporting
+    const [busy, setBusy] = useState(false); // exporting
     const [ready, setReady] = useState(null); // exported files waiting for a tap to share
     const [notice, setNotice] = useState(null);
     const [dragging, setDragging] = useState(false);
@@ -364,7 +364,6 @@
     const tap = useRef(null); // where a lone finger went down on the framed photo: lifted there, it opens the preview
     const shown = useRef(null); // the latest file picked: an earlier pick that answers later is dropped
     const looked = useRef(null); // the photo whose place is being looked up: an answer for any other is dropped
-    const busy = progress >= 0;
 
     // Storage can refuse (Safari blocking all cookies, a full disk): the choices then last until the page closes.
     useEffect(() => { try { localStorage.setItem('frame:settings', JSON.stringify(opts)); } catch (e) {} applyLook(opts); }, [opts]);
@@ -555,7 +554,7 @@
 
     useEffect(() => { setReady(null); }, [key]);
     const live = useRef(''); // the key now: an export that finishes after a change isn't left waiting
-    const fontText = useRef(''); // the caption whose faces were last asked for, so a face that can't load is asked once
+    const fontText = useRef(''); // the caption last checked, so each is checked once (a check costs a drag frame 2ms) and a face that can't load is asked once
     live.current = key;
 
     // Live preview, drawn before the screen paints so a rotation never shows an empty canvas. The framed view uses the
@@ -566,7 +565,10 @@
       if (!fontsLoaded) { fontsReady.then(() => setSize((n) => n + 1)); return; }
       // New letters (Persian typed in) draw with what's loaded, then again once their face is in.
       const text = captionText(L);
-      if (text !== fontText.current && !FACES.every((f) => document.fonts.check(f, text))) { fontText.current = text; loadFonts(text).then(() => setSize((n) => n + 1)); }
+      if (text !== fontText.current) {
+        fontText.current = text;
+        if (!FACES.every((f) => document.fonts.check(f, text))) loadFonts(text).then(() => setSize((n) => n + 1));
+      }
       const box = stage.current, dpr = window.devicePixelRatio || 1;
       const ctx = cv.getContext('2d', { colorSpace: photo.colorSpace });
       if (!cropView) cv.style.cursor = ''; // a resize cursor left by the crop view
@@ -771,11 +773,18 @@
     // One export at a time: a second tap (the sheet's Share tapped twice as it closes) would start another, and a second
     // share sheet, which iOS refuses.
     const running = useRef(false);
+    // The Export button's sweep and number follow the export (0..1) on the button alone: a render of the app per step
+    // took over a tenth of an export's time.
+    const exportBtn = useRef(null);
+    const setProgress = (p) => {
+      const b = exportBtn.current, pct = b && b.querySelector('.export-btn__pct');
+      if (pct) { b.style.setProperty('--p', p); pct.textContent = Math.round(p * 100) + '%'; }
+    };
     async function exportFrame(save) {
       if (running.current) return;
       running.current = true;
       if (ready) return share(ready, key).catch(() => fail('Couldn’t share.', 'Try again.')).finally(() => { running.current = false; });
-      setProgress(0);
+      setBusy(true);
       try {
         const exif = opts.clean ? null : window.JPEG.exifFrom(photo.src);
         const ext = opts.format === 'png' ? 'png' : 'jpg', type = opts.format === 'png' ? 'image/png' : 'image/jpeg';
@@ -802,7 +811,7 @@
         console.error(err);
         fail('Couldn’t export.', 'Nothing was saved. Try again.');
       } finally {
-        setProgress(-1);
+        setBusy(false);
         running.current = false;
       }
     }
@@ -1024,12 +1033,12 @@
             'aria-label': t.label, 'aria-current': tab === t.id ? 'page' : undefined, onClick: () => toTab(t.id),
           }, h(Ico, { name: t.icon }), h('span', { className: 'tab-name', 'aria-hidden': true }, h('span', null, t.label))))),
         h('button', {
-          type: 'button', className: 'export-btn float' + (busy ? ' is-busy' : ''), style: busy ? { '--p': progress } : undefined,
+          type: 'button', className: 'export-btn float' + (busy ? ' is-busy' : ''), ref: exportBtn, style: busy ? { '--p': 0 } : undefined,
           'aria-label': busy ? 'Exporting' : undefined, 'aria-haspopup': ready ? undefined : 'dialog',
           disabled: busy || customBad, onClick: ready ? exportFrame : () => openSheet('export'),
         },
           h(G.Icon, { name: 'share', size: 22 }),
-          busy ? h('span', { className: 'export-btn__pct' }, Math.round(progress * 100) + '%') : h('span', null, ready ? 'Share' : 'Export'),
+          busy ? h('span', { className: 'export-btn__pct' }, '0%') : h('span', null, ready ? 'Share' : 'Export'),
           ready && h('i', { className: 'lamp', 'aria-hidden': true }))),
 
       // Read out from the live regions below, which are always there; a region mounted with its words is often missed.

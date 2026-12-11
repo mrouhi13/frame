@@ -80,6 +80,7 @@ Each of our files is an IIFE that assigns to the global object, so `test.js` and
 - **Large exports:** iOS caps a canvas near 16.7 MP, and exports reach about 35 MP. `exportImage` therefore renders 512-row strips and encodes them as they arrive.
   - Each strip goes to the encoder 64 rows at a time, with a pause after each piece, so the page keeps painting (a whole strip held it still for over 100 ms and the progress ring stalled). PNG filters and deflates on the page; JPEG's pieces go to its workers, and its progress counts the rows they have encoded.
   - The pause uses `MessageChannel`, not `setTimeout`, which Chrome throttles to one call a second in an unfocused page.
+  - The Export button's sweep and number are set on the button itself (`setProgress` in `app.js`), not through React state: a render of the whole app per step took over a tenth of an export's main-thread time.
 - **Lossless path:** when nothing drawn changes (`bare`: the output is the photo alone, unsliced: Slices None, or a frame with no border, details or Fit; the full JPEG uncropped, neither rotated nor flipped) and Quality is High or Format is PNG, the export reuses the original JPEG bytes, put through `cleanJPEG` when Remove metadata is on. Medium and Low re-encode, since they are asked for to make the file smaller.
 - **Format:** JPEG at q92 by default (Quality in the Export sheet: High q92, Medium q80, Low q60, `QUALITY` in `app.js`); PNG is an option there too.
 
