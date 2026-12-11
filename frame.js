@@ -90,22 +90,18 @@
 
   // Every size is a % of the photo's width (up to a 16:9 photo's, WIDEST), so a frame looks the same at any resolution.
   // The border and corners were measured on the owner's reference frames; radius is the corner's arc, smooth how far its
-  // curve eases in (smoothRect). The caption is the owner's Label or Rows (layout()).
+  // curve eases in (smoothRect). The caption is the owner's Rows (layout()).
   const K = {
-    title: 3.4, words: 2.6, foot: 2.4, cap: 0.73, // type sizes; capitals are 0.73 of the size in Inter and JetBrains Mono alike
-    name: 3.0, // Rows: the camera's name, in JetBrains Mono 500 (the rest at `foot`)
-    track: -0.06, // the title's letter-spacing
+    name: 3.0, foot: 2.4, cap: 0.73, // type sizes: the camera's name (JetBrains Mono 500), the rest (400); capitals are 0.73 of the size
     inset: 1.33, // a line is cut short this far in from the photo's edges (and no nearer the paper's than `gap`)
     gap: 5.2, // photo to the first line's capitals
-    under: 4.0, // the title's baseline to the words'
-    apart: 5.0, // to the foot's baseline
-    row: 3.9, // Rows: baseline to baseline
-    side: 4.0, // Rows: the least room between a row's two sides
+    row: 3.9, // baseline to baseline
+    side: 4.0, // the least room between a row's two sides
     end: 5.4, // last baseline to the bottom edge
     radius: 5.4,
     smooth: 0.9,
   };
-  // The paper's colours, each with its ink: the caption's first line in ink, the rest in muted (4.5:1 at least on its paper).
+  // The paper's colours, each with its ink: the camera's name in ink, the rest in muted (4.5:1 at least on its paper).
   // One family around a pair: Sky (`blue`, Pantone 5445 C, #b7c9d3 exactly) and Mist (Pantone 5523 C), as light and as
   // greyed as each other, one leaning blue and one cyan. Frost (`paper`) and Slate (`black`) take the hue halfway between
   // them (216): Frost a cool white a step under White; Slate matte near-black paper as it prints, so a dark photo keeps
@@ -117,50 +113,34 @@
     blue: { bg: '#b7c9d3', ink: '#141b20', muted: '#45535c' },
     mist: { bg: '#b6cfd0', ink: '#101818', muted: '#405859' },
   };
-  // The print's faces: Inter for the label's words, Persian falling to Vazirmatn (as in the app, app.css), and JetBrains
-  // Mono for what the camera reports.
-  const SANS = 'Inter, Vazirmatn, "SF Pro Text", system-ui, sans-serif';
-  const MONO = '"JetBrains Mono", "SF Mono", ui-monospace, Menlo, monospace';
+  // The print's face: JetBrains Mono, Persian falling to Vazirmatn (as in the app, app.css).
+  const MONO = '"JetBrains Mono", Vazirmatn, "SF Mono", ui-monospace, Menlo, monospace';
 
   // A photo wider than 16:9 (a panorama) sizes its frame and caption as a 16:9 photo of its height would, so the
   // caption never grows as tall as the photo.
   const WIDEST = 16 / 9;
   // JetBrains Mono advances every character 0.6 of its size, so a mono line's width is known without a canvas.
   const ADVANCE = 0.6;
-  // Inter's capitals, A to Z, average 0.68 of its size (600 with the title's tracking, and 400); a line in capitals
-  // measures 0.55 to 0.65, in lower case about 0.5. Counted at 0.68, a line in capitals fits its room.
-  const INTER = 0.68;
 
-  // The most letters the two typed lines can hold and still print whole, each on its one line, in either style and at
-  // any border (Border None leaves the least room): the place (Label's title; in Rows beside the camera's name) and the
-  // byline (date · credit: Label's words, or its title with no place; in Rows beside the exposure). d: { camera,
-  // settings }, the photo's own, shown or not, so a later choice never pushes a line out.
-  // shortcut: counted, not measured; a run of the widest letters (MMM…, WWW…) in Inter could still be cut. Measure the
-  // typed words against the room if that matters.
+  // The most letters the two typed lines can hold and still print whole, each on its one line, at any border (Border
+  // None leaves the least room): the place, beside the camera's name, and the byline (date · credit), beside the
+  // exposure. d: { camera, settings }, the photo's own, shown or not, so a later choice never pushes a line out.
   function limits(d) {
     const room = 100 - 2 * K.gap, n = (t) => Array.from(t || '').length;
     const beside = (t, k) => (t ? n(t) * ADVANCE * K[k] + K.side : 0);
-    const fits = (left, lk) => Math.max(0, Math.floor(Math.min(room / (INTER * K.title), (room - beside(left, lk)) / (ADVANCE * K.foot))));
+    const fits = (left, lk) => Math.max(0, Math.floor((room - beside(left, lk)) / (ADVANCE * K.foot)));
     return { place: fits(d.camera, 'name'), line: fits(d.settings, 'foot') };
   }
 
-  // Label: the title (the place, else the byline), the words (the byline under a place), the foot; each one line, centred.
-  function labelOf(d, room) {
-    const said = [d.location, d.line].filter(Boolean);
-    return [['title', said[0]], ['words', said[1]], ['foot', [d.camera, d.settings].filter(Boolean).join(SEP)]]
-      .filter(([, text]) => text).map(([kind, text], i) => ({ kind, text, align: 'center', ink: !i, max: room }));
-  }
-  // Rows: two rows at most, each a left and a right side (`row`, dropped once placed).
+  // Two rows at most, each a left and a right side (`row`, dropped once placed).
   function rowsOf(d, room, u) {
     const wide = (ln) => Array.from(ln.text).length * ADVANCE * K[ln.kind] * u, gap = K.side * u;
-    const alone = !d.camera && !d.settings, lines = [], led = {};
+    const alone = !d.camera && !d.settings, lines = [];
     [[d.camera && { kind: 'name', text: d.camera }, d.location && { kind: 'foot', text: d.location }],
       [d.settings && { kind: 'foot', text: d.settings }, d.line && { kind: 'foot', text: d.line }]]
       .filter(([l, r]) => l || r)
       .forEach(([l, r], row) => {
-        [[l, 'left'], [r, alone ? 'left' : 'right']].forEach(([ln, align], side) => {
-          if (ln) lines.push(Object.assign(ln, { align, row, ink: !led[side], max: room })), (led[side] = true);
-        });
+        [[l, 'left'], [r, alone ? 'left' : 'right']].forEach(([ln, align]) => { if (ln) lines.push(Object.assign(ln, { align, row, max: room })); });
         // Two sides too wide for their row (a camera's name no limit holds): the shorter keeps its width, up to half.
         if (l && r && wide(l) + gap + wide(r) > room) {
           const half = (room - gap) / 2;
@@ -173,33 +153,26 @@
   }
 
   // d: { camera, settings, location, line }; empty strings are hidden and leave no gap. Each line comes out as
-  // { kind, text, y, x, align, ink, max }: its type (K[kind]), its baseline and edge, in ink or muted, and its widest.
+  // { kind, text, y, x, align, max }: its type (K[kind]), its baseline and edge, and its widest.
   // Every line stays one line: the app keeps the typed ones within limits() above.
-  // style 'label' (the owner's design, December 2026): every line centred under the photo, the words a person would say
-  // over what the camera reports: the title, the place (Inter 600); the words, the byline, "December 2, 2026 · @majid"
-  // (Inter), the title itself with no place; the foot, the camera's name and its exposure (mono). Whatever is missing,
-  // the lines close up and the first one left leads, in ink.
-  // style 'rows' (the owner's P): all mono, two rows on the line's edges: the camera's name (500, larger) and the place,
-  // then the exposure and the byline. A side missing leaves its place empty, a row with nothing goes, each side's first line
-  // is in ink, and with no camera details the right side starts at the left edge.
+  // The caption is the owner's Rows (P): all mono, two rows on the line's edges: the camera's name (500, larger, in ink)
+  // and the place, then the exposure and the byline (400, muted). A side missing leaves its place empty, a row with
+  // nothing goes, and with no camera details the right side starts at the left edge.
   // fit: [w, h], an Instagram shape. The paper grows to exactly that shape, the print centred on it.
-  function layout(crop, border, d, radius = K.radius, fit = null, style = 'label') {
+  function layout(crop, border, d, radius = K.radius, fit = null) {
     const u = Math.min(crop.w, crop.h * WIDEST) / 100;
     const b = Math.round(border * u);
     // Lines stop 1.33% inside the photo's edges, and never nearer the paper's edge than the photo's gap to the first line.
     const inset = Math.max(b + Math.round(K.inset * u), Math.round(K.gap * u));
     const pw = crop.w + 2 * b, room = pw - 2 * inset;
-    const lines = style === 'rows' ? rowsOf(d, room, u) : labelOf(d, room);
+    const lines = rowsOf(d, room, u);
     let y = b + crop.h + K.gap * u;
     lines.forEach((ln, i) => {
-      const prev = lines[i - 1];
-      if (style === 'rows') {
-        // A row's lines share a baseline: the first row's under the capitals of its largest type.
-        if (!i) y += K.cap * Math.max(...lines.filter((l) => !l.row).map((l) => K[l.kind])) * u;
-        else if (ln.row !== prev.row) y += K.row * u;
-      } else y += (!i ? K.cap * K[ln.kind] : ln.kind === 'words' ? K.under : K.apart) * u;
+      // A row's lines share a baseline: the first row's under the capitals of its largest type.
+      if (!i) y += K.cap * Math.max(...lines.filter((l) => !l.row).map((l) => K[l.kind])) * u;
+      else if (ln.row !== lines[i - 1].row) y += K.row * u;
       ln.y = Math.round(y);
-      ln.x = ln.align === 'left' ? inset : ln.align === 'right' ? pw - inset : pw / 2;
+      ln.x = ln.align === 'left' ? inset : pw - inset;
     });
     lines.forEach((ln) => delete ln.row);
     const ph = lines.length ? Math.round(y + K.end * u) : crop.h + 2 * b;
@@ -266,10 +239,9 @@
     ctx.restore();
     ctx.textBaseline = 'alphabetic';
     L.lines.forEach((ln) => {
-      const title = ln.kind === 'title', mono = ln.kind === 'foot' || ln.kind === 'name';
-      ctx.fillStyle = ln.ink ? c.ink : c.muted;
-      ctx.font = (title ? 600 : ln.kind === 'name' ? 500 : 400) + ' ' + K[ln.kind] * u + 'px ' + (mono ? MONO : SANS);
-      ctx.letterSpacing = title ? K.track * u + 'px' : '0px';
+      const name = ln.kind === 'name';
+      ctx.fillStyle = name ? c.ink : c.muted;
+      ctx.font = (name ? 500 : 400) + ' ' + K[ln.kind] * u + 'px ' + MONO;
       ctx.textAlign = ln.align;
       const t = fit(ctx, ln.text, ln.max);
       ctx.direction = RTL.test(t) ? 'rtl' : 'ltr';
@@ -497,5 +469,5 @@
     return out;
   }
 
-  root.Frame = { MONO, SANS, smoothRect, str, fmtCamera, fmtArtist, fmtSettings, fmtDate, fmtTime, fmtWhen, taken, ratios, cropRect, clamp, turn, unturn, layout, limits, draw, jpegICC, pngICC, iccName, cleanJPEG, rawPreview, withOrientation, crc32, encodePNG, exportImage, output, sliceRects, fit, K, PAPERS };
+  root.Frame = { MONO, smoothRect, str, fmtCamera, fmtArtist, fmtSettings, fmtDate, fmtTime, fmtWhen, taken, ratios, cropRect, clamp, turn, unturn, layout, limits, draw, jpegICC, pngICC, iccName, cleanJPEG, rawPreview, withOrientation, crc32, encodePNG, exportImage, output, sliceRects, fit, K, PAPERS };
 })(typeof window !== 'undefined' ? window : globalThis);
