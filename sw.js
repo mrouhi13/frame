@@ -9,7 +9,7 @@ const FILES = [
   ...['jetbrains-mono-latin', 'jetbrains-mono-latin-ext', 'vazirmatn-arabic'].flatMap((f) => [400, 500].map((w) => `vendor/fonts/${f}-${w}-normal.woff2`)),
 ];
 
-// Every fetch asks the server (`no-cache`): GitHub Pages lets the browser keep a file 10 minutes, and its copy of the last
+// Every fetch asks the server (`no-cache`): GitHub Pages, the first host, let the browser keep a file 10 minutes, and its copy of the last
 // deploy answered instead, so a new version showed late, and an install could cache old files under the new VERSION.
 // An unchanged file comes back as a 304, headers only.
 const fresh = (r) => new Request(r, { cache: 'no-cache' });

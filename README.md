@@ -4,7 +4,7 @@ Frame puts a photo in a clean frame with its camera details below it. It can als
 
 <p align="center"><img src="docs/app-crop.jpg" width="203" alt="Frame on an iPhone, in the Crop tool: the photo with a 16:9 crop box over it, Rotate, Flip and the box's size under it, the ratio tiles (the photo cut each way), and the tab bar and Export at the bottom."> <img src="docs/export.jpg" width="560" alt="A photo of a steel stair tower against a blue sky, in a white frame. Under it: RICOH GR III, then 28mm, f/2.8, 1/60s, ISO 160 on the left and Berlin, Germany, Dec 2026 on the right."></p>
 
-**Open it:** https://mrouhi13.github.io/frame/
+**Open it:** https://griii.pages.dev/
 
 It is made for an iPhone or iPad. In Safari, use Share → Add to Home Screen to install it like an app. After the first visit it works offline. It also runs in a desktop browser, where you can drop a photo on the window.
 
@@ -42,7 +42,7 @@ node test.js                                   # checks frame.js
 node test-jpeg.js                              # checks jpeg.js
 ```
 
-A push to `main` deploys to GitHub Pages. Bump `VERSION` in `sw.js` with every change, or installed copies keep the old files. [AGENTS.md](AGENTS.md) explains how the code is laid out and the rules it keeps. [DESIGN.md](DESIGN.md) is the design system, and [PRODUCT.md](PRODUCT.md) says what Frame is for.
+A push to `main` deploys to Cloudflare Pages. Bump `VERSION` in `sw.js` with every change, or installed copies keep the old files. [AGENTS.md](AGENTS.md) explains how the code is laid out and the rules it keeps. [DESIGN.md](DESIGN.md) is the design system, and [PRODUCT.md](PRODUCT.md) says what Frame is for.
 
 ## Credits
 

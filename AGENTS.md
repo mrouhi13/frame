@@ -15,7 +15,7 @@ node test-jpeg.js                              # self-check for jpeg.js
 - The tests are plain `node:assert` scripts with no runner, so there is no way to run a single test. A script stops at its first failing assert.
 - `test-jpeg.js` decodes its output with `test/jpeg-decoder.js` (jpeg-js 0.4.4's decoder, as published; tests only, not in `FILES`). Its real-photo checks read every file in `samples/`, which git ignores (put your own camera JPEGs and DNGs there), and print "skipped" when it is empty or missing.
 - The service worker registers only over https, so a local server has no offline cache and Settings shows no Version row.
-- **Production** is GitHub Pages (https://mrouhi13.github.io/frame/), which serves the root of `main` (legacy build). A push to `main` deploys. There is no other deployment.
+- **Production** is Cloudflare Pages (https://griii.pages.dev/, project `griii`, connected to the GitHub repo, no build step), which serves the root of `main`. A push to `main` deploys; any other branch pushed gets a preview at `<branch>.griii.pages.dev`. GitHub Pages (https://mrouhi13.github.io/frame/, the first address) still serves `main` too, only so `index.html` sends it on to griii.pages.dev. Storage doesn't cross sites, so an install from the old address leaves its settings and kept photo behind.
 
 ## Deploy checklist
 

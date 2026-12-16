@@ -54,7 +54,7 @@ Three things together set Frame apart:
 
 **Technical limits:**
 - iOS caps a canvas near 16.7 MP, while exports reach about 35 MP, so exports are rendered and encoded in strips.
-- Frame is a static site with no backend, open source under the MIT licence. It is served from GitHub Pages, at https://mrouhi13.github.io/frame/.
+- Frame is a static site with no backend, open source under the MIT licence. It is served from Cloudflare Pages, at https://griii.pages.dev/.
 
 **Network:** when a photo with GPS opens, and when its locate button is tapped, its coordinates are sent to OpenStreetMap Nominatim to look up a place name. This is the only data that leaves the device. The open photo and its edits are kept on the device (IndexedDB) so a relaunch opens where it was left; Close removes them.
 
