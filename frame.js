@@ -62,9 +62,9 @@
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
   // Integer source rectangle: the largest `ratio` rect that fits, shrunk by `zoom`, centred on (cx, cy), kept inside the photo.
-  // With a warp (h, warp()'s), inside the corrected photo too.
-  function cropRect(W, H, ratio, zoom, cx, cy, warped = null) {
-    if (warped) return fitRect(W, H, ratio || W / H, zoom, cx, cy, warped);
+  // With a warp (h, warp()'s), inside the corrected photo too (fitRect(), slide as there).
+  function cropRect(W, H, ratio, zoom, cx, cy, warped = null, slide = false) {
+    if (warped) return fitRect(W, H, ratio || W / H, zoom, cx, cy, warped, slide);
     let w = W, h = H;
     if (ratio) { if (W / H > ratio) w = H * ratio; else h = W / ratio; }
     w = clamp(Math.round(w / zoom), 1, W);
@@ -117,15 +117,11 @@
     const [px, py, w] = project(H0, cx, cy), s = Math.abs(w) ** 1.5; // det H0 = 1, so the centre's scale is 1/w³
     return mul([s, 0, cx - s * px, 0, s, cy - s * py, 0, 0, 1], H0);
   }
-  // A turn or a flip of the photo with its straightening and perspective carried along, so it looks the same turned.
+  // A quarter turn left or a flip across (how: 'left', 'flipH'; three lefts make a right, a flip and two lefts an
+  // upside-down one) with the straightening and perspective carried along, so the photo looks the same turned.
   // pose: { q, flip, a, v, hz } (turn() and warp()'s). 0 - x, not -x: no −0.
   function repose({ q, flip, a = 0, v = 0, hz = 0 }, how) {
-    return {
-      left: { q: (q + (flip ? 1 : 3)) % 4, flip, a, v: hz, hz: 0 - v },
-      right: { q: (q + (flip ? 3 : 1)) % 4, flip, a, v: 0 - hz, hz: v },
-      flipH: { q, flip: !flip, a: 0 - a, v, hz: 0 - hz },
-      flipV: { q: (q + 2) % 4, flip: !flip, a: 0 - a, v: 0 - v, hz },
-    }[how];
+    return how === 'left' ? { q: (q + (flip ? 1 : 3)) % 4, flip, a, v: hz, hz: 0 - v } : { q, flip: !flip, a: 0 - a, v, hz: 0 - hz };
   }
   // A convex polygon cut by the half-plane nx·x + ny·y <= d (Sutherland–Hodgman).
   const clip = (poly, [nx, ny, d]) => poly.flatMap((p, i) => {
@@ -141,9 +137,13 @@
     return !best || Math.hypot(n[0] - x, n[1] - y) < Math.hypot(best[0] - x, best[1] - y) ? n : best;
   }, null);
   // cropRect() on a warped photo: the box stays inside the turned photo's rect (the crop view's, which never resizes)
-  // and inside its corrected outline, 1px in so no edge pixel is drawn from outside the photo. The largest box of
-  // ratio r that fits anywhere, shrunk by zoom, as near (cx, cy) as it fits.
-  function fitRect(W, H, r, zoom, cx, cy, m) {
+  // and inside its corrected outline, 1px in so no edge pixel is drawn from outside the photo. At zoom 1, the largest
+  // box of ratio r centred on the photo's centre (which warp() keeps in place); smaller by zoom. Then, as Photos holds
+  // its box while the photo turns under it: the box keeps its centre and shrinks around it where it doesn't fit, so an
+  // angle changing doesn't slide it; only once it is down to half its size (or zoom 8's, the app's closest, whichever
+  // is larger) does it move in, at that size, so a box in a corner never shrinks to a dot. With slide (a drag or a
+  // pinch, which ask for a size and a place), it keeps its size instead and stops at the photo's edges.
+  function fitRect(W, H, r, zoom, cx, cy, m, slide) {
     const q = [[0, 0], [W, 0], [W, H], [0, H]].map(([x, y]) => project(m, x, y));
     const planes = [[-1, 0, 0], [1, 0, W], [0, -1, 0], [0, 1, H]].concat(q.map((A, i) => {
       const B = q[(i + 1) % 4], ex = B[0] - A[0], ey = B[1] - A[1], l = Math.hypot(ex, ey);
@@ -151,15 +151,21 @@
     }));
     // Where a w × ht box's centre can be: each plane moved in by the box's reach across it.
     const reach = (w, ht) => planes.map(([nx, ny, d]) => [nx, ny, d - (Math.abs(nx) * w + Math.abs(ny) * ht) / 2]);
-    let lo = 0, hi = Math.min(H, W / r), best = reach(0, 0).reduce(clip, PLANE);
-    for (let k = 0; k < 40; k++) {
-      const mid = (lo + hi) / 2, poly = reach(r * mid, mid).reduce(clip, PLANE);
-      if (poly.length) { lo = mid; best = poly; } else hi = mid;
+    const fits = (pl, x, y) => pl.every(([nx, ny, d]) => nx * x + ny * y <= d);
+    // The tallest box of ratio r centred on (x, y).
+    const room = (x, y) => Math.min(...planes.map(([nx, ny, d]) => 2 * (d - nx * x - ny * y) / (Math.abs(nx) * r + Math.abs(ny))));
+    let ht = room(W / 2, H / 2) / zoom;
+    if (slide) {
+      // 1px of slack, so a box that only just fits (zoom 1) still has a line to move on; there it is up to 2px smaller.
+      const pl = reach(r * ht - 2, ht - 2);
+      if (!fits(pl, cx, cy)) [cx, cy] = nearest(pl.reduce(clip, PLANE), cx, cy) || [W / 2, H / 2];
+    } else {
+      const k = Math.max(ht / 2, ht * zoom / 8), pl = reach(r * k, k);
+      if (!fits(pl, cx, cy)) [cx, cy] = nearest(pl.reduce(clip, PLANE), cx, cy) || [W / 2, H / 2];
     }
-    const ht = Math.max(1, Math.floor(lo / zoom)), w = Math.max(1, Math.min(Math.floor(lo * r / zoom), Math.round(r * ht)));
-    const pl = reach(w, ht), poly = pl.reduce(clip, PLANE);
-    const [px, py] = pl.every(([nx, ny, d]) => nx * cx + ny * cy <= d) ? [cx, cy] : nearest(poly.length ? poly : best, cx, cy);
-    return { x: clamp(Math.round(px - w / 2), 0, W - w), y: clamp(Math.round(py - ht / 2), 0, H - ht), w, h: ht };
+    ht = Math.min(ht, room(cx, cy));
+    const h = Math.max(1, Math.floor(ht)), w = Math.max(1, Math.min(Math.floor(r * ht), Math.round(r * h)));
+    return { x: clamp(Math.round(cx - w / 2), 0, W - w), y: clamp(Math.round(cy - h / 2), 0, H - h), w, h };
   }
 
   // ---- Layout and drawing ---------------------------------------------------

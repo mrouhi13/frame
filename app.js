@@ -51,7 +51,7 @@
   // iOS's share sheet saves to Photos, and a download only reaches Files; elsewhere (Android, desktops) a share sheet
   // may offer no save, and a download lands in Downloads, which the gallery shows: there Export offers Save too.
   const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  // The photo as Angle left it: q quarter turns clockwise, then flip (mirrored), then straightened by a degrees and its
+  // The photo as Crop left it: q quarter turns clockwise, then flip (mirrored), then straightened by a degrees and its
   // perspective corrected by v and hz (warp() in frame.js), each within LIMIT.
   const UPRIGHT = { q: 0, flip: false, a: 0, v: 0, hz: 0 };
   const LIMIT = { a: 45, v: 30, hz: 30 };
@@ -134,10 +134,8 @@
     file: 'M14 3v4a1 1 0 0 0 1 1h4|M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z',
     pixels: 'M3 5h11|M12 7l2-2l-2-2|M5 3 3 5l2 2|M19 10v11|M17 19l2 2l2-2|M21 12l-2-2l-2 2|M5 10h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z',
     rotate: 'M12 9h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z|M14 4h-2a7 7 0 0 0-7 7v1.5|M2.5 10l2.5 2.5l2.5-2.5',
-    'rotate-right': 'M12 9H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2z|M10 4h2a7 7 0 0 1 7 7v1.5|M21.5 10l-2.5 2.5l-2.5-2.5',
     flip: 'M12 3v18|M16 7v10h5l-5-10z|M8 7v10H3l5-10z',
-    'flip-v': 'M3 12h18|M7 16h10v5l-10-5z|M7 8h10V3l-10 5z',
-    // Angle: a tilted frame across a level line.
+    // Reset angle: a tilted frame across a level line.
     angle: 'M4.1 8.6l13.7-2.9l2.1 9.7l-13.7 2.9z|M2 12h3|M19 12h3',
     download: 'M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2|M7 11l5 5l5-5|M12 4v12',
     compass: 'M8 16l2-6l6-2l-2 6l-6 2|M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0|M12 3v2|M12 19v2|M3 12h2|M19 12h2',
@@ -168,7 +166,6 @@
   // details, and what the file carries lives with Export and Photo info.
   const TOOLS = [
     { id: 'crop', label: 'Crop', icon: 'crop' },
-    { id: 'angle', label: 'Angle', icon: 'angle' },
     { id: 'frame', label: 'Frame', icon: 'frame' },
   ];
 
@@ -579,7 +576,7 @@
     const ease = useRef(false), onScreen = useRef(null), painted = useRef(0), spin = useRef(null);
     const shotCache = useRef(null); // the corrected preview (shot, below)
     if (!shotCache.current) shotCache.current = { key: '', cv: document.createElement('canvas') };
-    const [axis, setAxis] = useState('a'); // the angle the ruler sets: a (Straighten), v or hz (Perspective)
+    const [mode, setMode] = useState('crop'); // Crop's: the box's ratio (crop), or the angle the ruler sets (a, v, hz)
     const [levelling, setLevelling] = useState(false); // a ruler held: the crop view's finer grid
     const easeNext = () => { ease.current = true; requestAnimationFrame(() => { ease.current = false; }); };
     const setCropTo = (patch) => { easeNext(); setCrop((c) => Object.assign({}, c, patch)); };
@@ -605,7 +602,7 @@
         setPhoto(p);
         setNotice((n) => (n && n.undo ? null : n)); // a closed photo's Undo would now replace this one
         if (was) {
-          setCrop(was.crop); setPose(Object.assign({}, UPRIGHT, was.pose)); setLook(was.look); setSlice(was.slice); setTab(was.tab);
+          setCrop(was.crop); setPose(Object.assign({}, UPRIGHT, was.pose)); setLook(was.look); setSlice(was.slice); setTab(was.tab); setMode('crop');
           setPlace(was.place); setLineEdit(was.lineEdit);
           looked.current = p; // its place as it was left, not named again
           return;
@@ -614,7 +611,7 @@
         // A new photo starts fresh in Crop: the whole photo in the measured frame. Camera and Format stay, as preferences.
         setCrop({ ratio: 'orig', portrait: p.H > p.W, zoom: 1, cx: p.W / 2, cy: p.H / 2 });
         setPose(UPRIGHT);
-        setLook('frame'); setSlice({ cols: 3 }); setTab('crop'); setPlace(''); setLineEdit(null);
+        setLook('frame'); setSlice({ cols: 3 }); setTab('crop'); setMode('crop'); setPlace(''); setLineEdit(null);
         // Remove metadata too: turned off for one photo, it must not quietly keep the next one's location.
         setOpts((o) => Object.assign({}, o, { border: DEFAULTS.border, radius: DEFAULTS.radius, fit: DEFAULTS.fit, paper: DEFAULTS.paper, clean: DEFAULTS.clean }));
         looked.current = null; // even if this photo is never looked up (no GPS), the last one's answer can't land
@@ -764,7 +761,7 @@
     const ratio = crop.ratio === 'custom' ? (customBad ? 0 : cw / ch) : (presets.find((r) => r.id === crop.ratio) || { value: 0 }).value;
     // Straighten and Perspective draw through WebGL; where it can't be trusted (F.gl in frame.js) they are off.
     const warps = !!photo && !!F.gl(photo.colorSpace);
-    // { W, H, m, h }: the photo as Angle left it, turned and flipped (m), then straightened and corrected (h, or null).
+    // { W, H, m, h }: the photo as Crop left it, turned and flipped (m), then straightened and corrected (h, or null).
     const pic = photo && F.turn(photo.W, photo.H, pose.q, pose.flip);
     if (pic) pic.h = warps ? F.warp(pic.W, pic.H, pose.a, pose.v, pose.hz) : null;
     // The previews draw a warped photo from one corrected copy (shot), drawn again only when the pose changes; let go
@@ -816,7 +813,7 @@
     const lossless = !!(bare && photo.jpeg && !pose.q && !pose.flip && !pic.h && rect.w === pic.W && rect.h === pic.H && (opts.format === 'png' || opts.quality === 'high'));
     // The export carries the original's metadata: Remove metadata off, and the original's bytes reused or its EXIF rebuilt.
     const keeps = !!photo && !opts.clean && (lossless || photo.carries);
-    const cropView = (tab === 'crop' || tab === 'angle') && !preview;
+    const cropView = tab === 'crop' && !preview;
     const key = L ? JSON.stringify([L.W, L.H, L.ox, L.oy, L.b, L.crop, L.lines, L.r, look, opts.paper, opts.clean, opts.format, opts.quality, slice, pose, photo.id]) : '';
 
     useEffect(() => { setReady(null); }, [key]);
@@ -892,7 +889,7 @@
       spin.current = null;
       if (!s || !cv || still()) return;
       const k = ' scale(' + s.w / cv.offsetHeight + ')';
-      const from = { left: 'rotate(90deg)' + k, right: 'rotate(-90deg)' + k, flipH: 'scaleX(-1)', flipV: 'scaleY(-1)' }[s.how];
+      const from = { left: 'rotate(90deg)' + k, flipH: 'scaleX(-1)' }[s.how];
       cv.animate([{ transform: from }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
     }, [key]);
 
@@ -911,8 +908,11 @@
     }
     // framed: the crop was last changed on the framed print, where a pinch to look closer is easy to make; the photo then
     // offers a way back. A move that changes nothing (the box already at an edge) keeps the crop, and its flag, as they are.
+    // The zoom the box is drawn at: past crop.zoom where an angle has shrunk it, so a move or a pinch carries on from
+    // the box on screen instead of growing it back.
+    const drawnZoom = (c) => pic.h ? Math.max(c.zoom, F.cropRect(pic.W, pic.H, ratio, 1, pic.W / 2, pic.H / 2, pic.h).h / F.cropRect(pic.W, pic.H, ratio, c.zoom, c.cx, c.cy, pic.h).h) : c.zoom;
     const zoomTo = (c, zoom, cx, cy) => {
-      const r = F.cropRect(pic.W, pic.H, ratio, zoom, cx, cy, pic.h), x = r.x + r.w / 2, y = r.y + r.h / 2;
+      const r = F.cropRect(pic.W, pic.H, ratio, zoom, cx, cy, pic.h, true), x = r.x + r.w / 2, y = r.y + r.h / 2;
       return zoom === c.zoom && x === c.cx && y === c.cy ? c : Object.assign({}, c, { zoom, cx: x, cy: y, framed: !cropView });
     };
 
@@ -942,7 +942,7 @@
       if (tap.current) { if (Math.hypot(e.clientX - tap.current.x, e.clientY - tap.current.y) < 6) return; tap.current = null; }
       if (cropView && !opts.hinted) set('hinted', true);
       if (grab.current && m.size === 1) {
-        const [px, py] = toPhoto(e), [ax, ay] = grab.current, base = F.cropRect(pic.W, pic.H, ratio, 1, 0, 0, pic.h);
+        const [px, py] = toPhoto(e), [ax, ay] = grab.current, base = F.cropRect(pic.W, pic.H, ratio, 1, pic.W / 2, pic.H / 2, pic.h);
         const zoom = F.clamp(Math.min(base.w / Math.max(1, Math.abs(px - ax)), base.h / Math.max(1, Math.abs(py - ay))), 1, 8);
         const sx = px < ax ? -1 : 1, sy = py < ay ? -1 : 1;
         setCrop((c) => zoomTo(c, zoom, ax + sx * base.w / zoom / 2, ay + sy * base.h / zoom / 2));
@@ -956,7 +956,7 @@
       const k = canvas.current.clientWidth / (cropView ? pic.W : L.W); // screen px per photo px
       const dir = cropView ? 1 : -1, m0 = mid(before), m1 = mid(after);
       const pinch = after.length > 1 ? dist(after) / dist(before) : 1;
-      setCrop((c) => zoomTo(c, F.clamp(cropView ? c.zoom / pinch : c.zoom * pinch, 1, 8), c.cx + dir * (m1.x - m0.x) / k, c.cy + dir * (m1.y - m0.y) / k));
+      setCrop((c) => zoomTo(c, F.clamp(cropView ? drawnZoom(c) / pinch : drawnZoom(c) * pinch, 1, 8), c.cx + dir * (m1.x - m0.x) / k, c.cy + dir * (m1.y - m0.y) / k));
     }
     // Into the preview and out: the print travels and grows to the middle of the screen while the editor fades around
     // it, and back (a view transition, with the print as its own layer in app.css). Without View Transitions, or with
@@ -1017,7 +1017,7 @@
     const onTap = (e) => { if (tap.current || e.detail === 0) showPreview(true); tap.current = null; };
     const onFramedKey = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showPreview(true); } };
     // A mouse wheel or a trackpad zooms in and out, where there are no two fingers.
-    const onWheel = (e) => setCrop((c) => zoomTo(c, F.clamp(c.zoom * Math.exp(-e.deltaY / 400), 1, 8), c.cx, c.cy));
+    const onWheel = (e) => setCrop((c) => zoomTo(c, F.clamp(drawnZoom(c) * Math.exp(-e.deltaY / 400), 1, 8), c.cx, c.cy));
     // In the crop view, keys do what a drag does: arrows move the box (2% of the photo, 10% with Shift), plus and minus
     // grow and shrink it, as spreading and pinching two fingers do there.
     function onKey(e) {
@@ -1029,7 +1029,7 @@
       if (!opts.hinted) set('hinted', true);
       const step = Math.min(pic.W, pic.H) * (e.shiftKey ? 0.1 : 0.02);
       easeNext();
-      setCrop((c) => zoomTo(c, F.clamp(c.zoom / grow, 1, 8), c.cx + move[0] * step, c.cy + move[1] * step));
+      setCrop((c) => zoomTo(c, F.clamp(drawnZoom(c) / grow, 1, 8), c.cx + move[0] * step, c.cy + move[1] * step));
     }
 
     // Shares the files (iOS: the share sheet, to Photos and anywhere else), or downloads them when asked to save or
@@ -1179,18 +1179,16 @@
       set('custom', [String(cols * w), String(ht)]);
       setCropTo(Object.assign({ ratio: 'custom' }, at));
     };
-    // A quarter turn to the left or right, or a flip across or upside down (how: F.repose's), the box turning with the
-    // photo so it holds what it held, and Straighten and Perspective with it. Whole pixels move, none is resampled.
+    // A quarter turn to the left, or a flip across (how: F.repose's; three turns make a right one, a flip and two turns
+    // an upside-down one), the box turning with the photo so it holds what it held, and Straighten and Perspective with
+    // it. Whole pixels move, none is resampled.
     const reposeBy = (how) => {
       spin.current = { how, w: canvas.current.offsetWidth };
       setPose((p) => F.repose(p, how));
-      setCrop((c) => Object.assign({}, c, {
-        left: { portrait: !c.portrait, cx: c.cy, cy: pic.W - c.cx }, right: { portrait: !c.portrait, cx: pic.H - c.cy, cy: c.cx },
-        flipH: { cx: pic.W - c.cx }, flipV: { cy: pic.H - c.cy },
-      }[how]));
-      if ((how === 'left' || how === 'right') && crop.ratio === 'custom') set('custom', [opts.custom[1], opts.custom[0]]);
+      setCrop((c) => Object.assign({}, c, how === 'left' ? { portrait: !c.portrait, cx: c.cy, cy: pic.W - c.cx } : { cx: pic.W - c.cx }));
+      if (how === 'left' && crop.ratio === 'custom') set('custom', [opts.custom[1], opts.custom[0]]);
     };
-    const level = !pose.a && !pose.v && !pose.hz;
+    const level = !pose.a && !pose.v && !pose.hz, angling = tab === 'crop' && mode !== 'crop';
     // Scrubbing across the tab bar switches as the finger goes.
     const scrub = (e) => {
       if (e.type === 'pointermove' && !e.buttons) return;
@@ -1236,10 +1234,11 @@
             // Two halves, so a narrow photo breaks the line after the comma.
             h('span', null, h('span', null, 'Drag a corner to resize,'), ' ', h('span', null, 'or inside to move'))),
           // The way back to the whole shape: in the crop view once the box moved, on the print once a pinch or a drag there did.
-          !preview && tab !== 'angle' && (cropView || crop.framed) && h('button', { type: 'button', className: 'hint-pill crop-pill' + (moved ? '' : ' is-off'), onClick: () => setCropTo(centre()) },
+          // Both stay in the crop view, so a change of mode fades one out and the other in.
+          !preview && (cropView || crop.framed) && h('button', { type: 'button', className: 'hint-pill crop-pill' + (moved && !angling ? '' : ' is-off'), onClick: () => setCropTo(centre()) },
             h(Ico, { name: 'crop', size: 18 }), 'Reset crop'),
-          // In Angle, the way back to level (turns and flips stay: one tap undoes each).
-          !preview && tab === 'angle' && h('button', { type: 'button', className: 'hint-pill crop-pill' + (level ? ' is-off' : ''), onClick: () => setPose((p) => Object.assign({}, p, { a: 0, v: 0, hz: 0 })) },
+          // In Straighten, Vertical and Horizontal, the way back to level (turns and flips stay: a tap or three undoes each).
+          !preview && cropView && h('button', { type: 'button', className: 'hint-pill crop-pill' + (angling && !level ? '' : ' is-off'), onClick: () => { easeNext(); setPose((p) => Object.assign({}, p, { a: 0, v: 0, hz: 0 })); } },
             h(Ico, { name: 'angle', size: 18 }), 'Reset angle')),
         !photo && h('div', { className: 'empty' },
           // The icon's two corner marks around the way in: an empty frame waiting for a photo.
@@ -1254,9 +1253,13 @@
       preview && h('button', { type: 'button', className: 'preview-hint', autoFocus: true }, (matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click') + ' anywhere to close'),
 
       photo && h('div', { className: 'panel' },
+        // Crop: what turns the photo (Rotate, Flip), the box's size or Custom's two sides, and its way round, in every
+        // mode; then the mode, and its control: the ratios, or the ruler for Straighten and Perspective (Vertical,
+        // Horizontal). A mode changes only the line under it, at the same height, so nothing above moves.
         tool('crop',
-          // The box's size in pixels, or with Custom its two sides; its way round at the end.
           h('div', { className: 'line crop-bar' },
+            h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': 'Rotate left', title: 'Rotate left', onClick: () => reposeBy('left') }, h(Ico, { name: 'rotate', size: 22 })),
+            h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': 'Flip horizontally', title: 'Flip horizontally', onClick: () => reposeBy('flipH') }, h(Ico, { name: 'flip', size: 22 })),
             crop.ratio === 'custom' ? h('div', { className: 'ratio', onFocus: () => setTyping(true), onBlur: (e) => setTyping(e.currentTarget.contains(e.relatedTarget)) },
               h(G.Field, { label: 'Ratio width', name: 'ratio-w', inputMode: 'decimal', enterKeyHint: 'done', placeholder: '4', value: opts.custom[0], className: bad[0] ? 'is-bad' : undefined, 'aria-invalid': bad[0] || undefined, 'aria-describedby': bad[0] ? 'ratio-error' : undefined, onChange: (e) => set('custom', [e.target.value, opts.custom[1]]) }),
               h('span', { className: 'ratio__colon', 'aria-hidden': true }, ':'),
@@ -1264,29 +1267,22 @@
               // Otherwise what the box holds, in the photo's own pixels.
               : h('span', { className: 'crop-bar__size mono', 'aria-label': 'Crop size ' + rect.w + ' by ' + rect.h + ' pixels' }, rect.w + ' × ' + rect.h),
             h(Seg, { label: 'Orientation', off: !turnable, value: way, onChange: turn, options: [{ id: 'tall', label: h(Way, { tall: true }) }, { id: 'wide', label: h(Way, {}) }] })),
+          h('div', { className: 'line fitted' }, h(Seg, {
+            label: 'Adjust', value: mode, onChange: setMode,
+            options: [{ id: 'crop', label: 'Crop' }, { id: 'a', label: 'Straighten' }, { id: 'v', label: 'Vertical' }, { id: 'hz', label: 'Horizontal' }],
+          })),
           // The ratios as the photo itself, cut each way; Custom's needs two good numbers.
-          h(Tiles, {
+          mode === 'crop' ? h(Tiles, {
             label: 'Crop ratio', value: crop.ratio, onChange: (id) => setCropTo(Object.assign({ ratio: id }, centre())),
             items: [{ id: 'orig', label: 'Original', glyph: thumb('orig', 0) }]
               .concat(presets.map((r) => ({ id: r.id, label: r.label, glyph: thumb(r.id, r.value) })),
                 [{ id: 'custom', label: 'Custom', glyph: customBad ? h('span', { className: 'thumb-box' }, h(Glyph, { ratio: 4 / 3, dashed: true })) : thumb('custom', cw / ch) }]),
-          }),
+          })
+            : h(Ruler, {
+              key: mode, label: { a: 'Straighten', v: 'Vertical perspective', hz: 'Horizontal perspective' }[mode], off: !warps,
+              value: pose[mode], max: LIMIT[mode], onHold: setLevelling, onChange: (v) => setPose((p) => Object.assign({}, p, { [mode]: v })),
+            }),
           customBad && !typing && h('p', { id: 'ratio-error', className: 'gr-fineprint error', role: 'alert' }, 'Use two numbers above 0, like 4 and 3.')),
-
-        // Angle: the turns and the flips, whole pixels; then Straighten and Perspective (Vertical, Horizontal), one at
-        // a time on the ruler under them.
-        tool('angle',
-          h('div', { className: 'line angle-bar' },
-            [['rotate', 'Rotate left', 'left'], ['rotate-right', 'Rotate right', 'right'], ['flip', 'Flip horizontally', 'flipH'], ['flip-v', 'Flip vertically', 'flipV']].map(([icon, label, how]) =>
-              h('button', { key: how, type: 'button', className: 'gr-icon-btn', 'aria-label': label, title: label, onClick: () => reposeBy(how) }, h(Ico, { name: icon, size: 22 })))),
-          h('div', { className: 'line' }, h(Seg, {
-            label: 'Angle to set', off: !warps, value: axis, onChange: setAxis,
-            options: [{ id: 'a', label: 'Straighten' }, { id: 'v', label: 'Vertical' }, { id: 'hz', label: 'Horizontal' }],
-          })),
-          h(Ruler, {
-            key: axis, label: { a: 'Straighten', v: 'Vertical perspective', hz: 'Horizontal perspective' }[axis], off: !warps,
-            value: pose[axis], max: LIMIT[axis], onHold: setLevelling, onChange: (v) => setPose((p) => Object.assign({}, p, { [axis]: v })),
-          })),
 
         // Style: the frame (with its caption), slices, or none; then, for a frame, its settings in one list:
         // the paper (Fit, Border, Colour, Corners), then what it prints (Camera, Place, Byline).

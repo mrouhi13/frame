@@ -105,7 +105,7 @@ assert.equal(F.ratios(true)[1].value, 4 / 5);
   // A turn or a flip carries the correction along: the corrected photo, then turned, is the turned photo corrected.
   // g: the action on the turned photo's pixels (W × H before it).
   const at = ([a, b, c, d, e, f], [x, y]) => [a * x + c * y + e, b * x + d * y + f];
-  const g = { left: (W, H, [x, y]) => [y, W - x], right: (W, H, [x, y]) => [H - y, x], flipH: (W, H, [x, y]) => [W - x, y], flipV: (W, H, [x, y]) => [x, H - y] };
+  const g = { left: (W, H, [x, y]) => [y, W - x], flipH: (W, H, [x, y]) => [W - x, y] };
   const shown = (p, P) => { const t = F.turn(400, 300, p.q, p.flip), m = F.warp(t.W, t.H, p.a, p.v, p.hz), u = at(t.m, P); return { t, xy: m ? F.project(m, ...u).slice(0, 2) : u }; };
   for (let q = 0; q < 4; q++) for (const flip of [false, true]) for (const [a, v, hz] of [[0, 0, 0], [-20, 30, 0], [33, -30, 25], [0, 17, -30]]) {
     const p = { q, flip, a, v, hz };
@@ -118,10 +118,14 @@ assert.equal(F.ratios(true)[1].value, 4 / 5);
     }
   }
   const p = { q: 1, flip: true, a: 5, v: -7, hz: 9 }, r = (x, how) => F.repose(x, how);
-  assert.deepEqual(r(r(r(r(p, 'right'), 'right'), 'right'), 'right'), p);
-  assert.deepEqual(r(r(p, 'left'), 'right'), p);
-  assert.deepEqual(r(r(p, 'flipV'), 'flipV'), p);
+  assert.deepEqual(r(r(r(r(p, 'left'), 'left'), 'left'), 'left'), p);
   assert.deepEqual(r(r(p, 'flipH'), 'flipH'), p);
+  // The two buttons reach the rest: three lefts are a right turn, a flip and two lefts an upside-down flip.
+  for (let q = 0; q < 4; q++) for (const flip of [false, true]) {
+    const s = { q, flip, a: 5, v: -7, hz: 9 };
+    assert.deepEqual(r(r(r(s, 'left'), 'left'), 'left'), { q: (q + (flip ? 3 : 1)) % 4, flip, a: 5, v: -9, hz: -7 });
+    assert.deepEqual(r(r(r(s, 'flipH'), 'left'), 'left'), { q: (q + 2) % 4, flip: !flip, a: -5, v: 7, hz: 9 });
+  }
 
   // The box on a straightened photo: as large as the closed form allows (within 3px under it), centred.
   for (const a of [1, 10, 30, 45]) {
@@ -130,10 +134,11 @@ assert.equal(F.ratios(true)[1].value, 4 / 5);
     assert.ok(b.h <= most && b.h > most - 3, 'straightened ' + a + ': ' + b.h + ' of ' + most);
     assert.ok(Math.abs(b.x + b.w / 2 - 3000) <= 1 && Math.abs(b.y + b.h / 2 - 2000) <= 1);
   }
+  const LIMIT_TEST = { a: 45, v: 30, hz: 30 };
   // Any box: whole pixels, its ratio, inside the turned photo and inside what the corrected photo covers.
   const [W, H] = [6000, 4000];
-  for (const pose of grid) for (const ratio of [0, 1, 4 / 5, 16 / 9]) for (const zoom of [1, 2.5, 8]) for (const [cx, cy] of [[W / 2, H / 2], [-1e4, -1e4], [1e4, 1e4], [1e4, -1e4]]) {
-    const m = F.warp(W, H, ...pose), b = F.cropRect(W, H, ratio, zoom, cx, cy, m), back = F.invert(m), what = JSON.stringify([pose, ratio, zoom, cx, cy, b]);
+  for (const pose of grid) for (const ratio of [0, 1, 4 / 5, 16 / 9]) for (const zoom of [1, 2.5, 8]) for (const [cx, cy] of [[W / 2, H / 2], [-1e4, -1e4], [1e4, 1e4], [1e4, -1e4], [W * 0.9, H * 0.2]]) for (const slide of [false, true]) {
+    const m = F.warp(W, H, ...pose), b = F.cropRect(W, H, ratio, zoom, cx, cy, m, slide), back = F.invert(m), what = JSON.stringify([pose, ratio, zoom, cx, cy, slide, b]);
     assert.ok([b.x, b.y, b.w, b.h].every(Number.isInteger) && b.w >= 1 && b.h >= 1, what);
     assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.w <= W && b.y + b.h <= H, what);
     assert.ok(Math.abs(b.w - (ratio || W / H) * b.h) <= 1, what);
@@ -142,12 +147,55 @@ assert.equal(F.ratios(true)[1].value, 4 / 5);
       assert.ok(u[0] >= 0 && u[1] >= 0 && u[0] <= W && u[1] <= H, 'outside the photo ' + what);
     }
   }
-  // Turned right, the box turns with the photo.
+  // While an angle changes, a box that fits keeps its centre, as Photos' holds still: it only shrinks around it. A drag
+  // (slide) keeps the box's size and stops it at the photo's edges.
+  for (const key of ['a', 'v', 'hz']) {
+    const at = [W * 0.58, H * 0.44], seen = [];
+    for (let d = 0; d <= LIMIT_TEST[key]; d += 0.1) {
+      const pose = { a: 0, v: 0, hz: 0, [key]: d }, m = F.warp(W, H, pose.a, pose.v, pose.hz);
+      const b = m ? F.cropRect(W, H, 0, 2, at[0], at[1], m) : F.cropRect(W, H, 0, 2, at[0], at[1]);
+      seen.push([b.x + b.w / 2 - at[0], b.y + b.h / 2 - at[1]]);
+    }
+    assert.ok(seen.every(([x, y]) => Math.abs(x) <= 1 && Math.abs(y) <= 1), key + ' moved the box');
+  }
+  // A box that must shrink: it holds its centre and only gets smaller, then, at half its size (or zoom 8's), moves in
+  // at that size, never to a dot; a corner box too.
+  for (const [ratio, zoom, cx, cy] of [[1, 1, W * 0.6, H / 2], [1, 1.2, W * 0.6, H / 2], [0, 4, 5250, 500], [0, 8, 5250, 500], [1, 2, 600, 3500]]) {
+    const full = F.cropRect(W, H, ratio, 1, W / 2, H / 2, F.warp(W, H, 0.1)).h, what = JSON.stringify([ratio, zoom, cx, cy]);
+    let prev = null, shrank = false;
+    for (let a = 0.5; a <= 45; a += 0.5) {
+      const m = F.warp(W, H, a), b = F.cropRect(W, H, ratio, zoom, cx, cy, m), c = F.cropRect(W, H, ratio, 1, W / 2, H / 2, m).h / zoom;
+      const floor = Math.max(c / 2, c * zoom / 8) - 2, held = Math.abs(b.x + b.w / 2 - cx) <= 1 && Math.abs(b.y + b.h / 2 - cy) <= 1;
+      assert.ok(b.h >= floor, 'down to a dot ' + a + ' ' + what + JSON.stringify(b));
+      assert.ok(held || b.h <= floor + 4, 'moved while it could shrink ' + a + ' ' + what + JSON.stringify(b));
+      if (prev) assert.ok(b.h <= prev.h + 1 && Math.hypot(b.x - prev.x, b.y - prev.y) < full / 20, 'jumped ' + a + ' ' + what + JSON.stringify([prev, b]));
+      if (b.h < c - 2) shrank = true;
+      prev = b;
+    }
+    assert.ok(shrank || zoom === 8, 'never shrank ' + what); // at zoom 8 it moves in at its size
+  }
+  // A thin photo, or a ratio wider than what is left of it, still gives a box.
+  for (const [w, ht, a] of [[6000, 60, 45], [6000, 30, 10], [4982, 15, 10], [6000, 4000, 45]]) for (const ratio of [0, 40]) {
+    const b = F.cropRect(w, ht, ratio, 1, w / 2, ht / 2, F.warp(w, ht, a));
+    assert.ok(b.w >= 1 && b.h >= 1 && b.x >= 0 && b.y >= 0 && b.x + b.w <= w && b.y + b.h <= ht, JSON.stringify([w, ht, a, ratio, b]));
+  }
+  {
+    const m = F.warp(W, H, 12, -8, 5), b = F.cropRect(W, H, 1, 2, 1e4, -1e4, m, true), full = F.cropRect(W, H, 1, 1, W / 2, H / 2, m);
+    assert.ok(Math.abs(b.h - full.h / 2) <= 2 && b.x + b.w > W * 0.6 && b.y < H * 0.4, JSON.stringify([b, full]));
+    // Drawn where the drag left it, the box is the one dragged, give or take 2px; at zoom 1 a square still moves sideways.
+    for (const [ratio, zoom, cx, cy] of [[1, 2, 1e4, -1e4], [1, 1, 0, H / 2], [1, 1, W, H / 2], [0, 3, -1e4, H / 2], [0.8, 1.4, W * 0.7, 1e4]]) {
+      const d = F.cropRect(W, H, ratio, zoom, cx, cy, m, true), at = F.cropRect(W, H, ratio, zoom, d.x + d.w / 2, d.y + d.h / 2, m);
+      assert.ok(Math.abs(at.w - d.w) <= 2 && Math.abs(at.h - d.h) <= 2 && Math.abs(at.x + at.w / 2 - d.x - d.w / 2) <= 1 && Math.abs(at.y + at.h / 2 - d.y - d.h / 2) <= 1, JSON.stringify([ratio, zoom, d, at]));
+    }
+    const left = F.cropRect(W, H, 1, 1, 0, H / 2, m, true), right = F.cropRect(W, H, 1, 1, W, H / 2, m, true);
+    assert.ok(right.x - left.x > W / 10, JSON.stringify([left, right]));
+  }
+  // Turned left, the box turns with the photo.
   for (const pose of [[10, 0, 0], [-4, 12, -20]]) for (const ratio of [0, 4 / 5]) {
-    const p = { q: 0, flip: false, a: pose[0], v: pose[1], hz: pose[2] }, p2 = F.repose(p, 'right');
+    const p = { q: 0, flip: false, a: pose[0], v: pose[1], hz: pose[2] }, p2 = F.repose(p, 'left');
     const b = F.cropRect(W, H, ratio, 1.6, 2600, 1500, F.warp(W, H, p.a, p.v, p.hz));
-    const b2 = F.cropRect(H, W, ratio && 1 / ratio, 1.6, H - 1500, 2600, F.warp(H, W, p2.a, p2.v, p2.hz));
-    assert.ok(near([b2.x, b2.y, b2.w, b2.h], [H - b.y - b.h, b.x, b.h, b.w], 1.01), JSON.stringify([pose, ratio, b, b2]));
+    const b2 = F.cropRect(H, W, ratio && 1 / ratio, 1.6, 1500, W - 2600, F.warp(H, W, p2.a, p2.v, p2.hz));
+    assert.ok(near([b2.x, b2.y, b2.w, b2.h], [b.y, W - b.x - b.w, b.h, b.w], 1.01), JSON.stringify([pose, ratio, b, b2]));
   }
 }
 
