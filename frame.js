@@ -343,27 +343,28 @@
   // and colour are what the 2D path gives, and the result goes back into a 2D canvas 1:1.
   // shortcut: no mipmaps (WebGL1), so where a correction shrinks the photo (up to 1.75× at ±30) fine detail aliases a
   // little; a WebGL2 mip chain if that shows.
-  const FRAG = 'precision highp float; uniform sampler2D t; uniform mat3 M; uniform float rows;'
-    + 'void main() { vec3 q = M * vec3(gl_FragCoord.x, rows - gl_FragCoord.y, 1.0); vec2 uv = q.xy / q.z;'
+  // Rows go up as WebGL's do, so readPixels() gives them back top first, as the photo's.
+  const FRAG = 'precision highp float; uniform sampler2D t; uniform mat3 M;'
+    + 'void main() { vec3 q = M * vec3(gl_FragCoord.xy, 1.0); vec2 uv = q.xy / q.z;'
     // Outside the photo, or behind the camera (a mirrored copy would show there): nothing.
     + 'gl_FragColor = q.z > 0.0 && uv.x >= 0.0 && uv.y >= 0.0 && uv.x <= 1.0 && uv.y <= 1.0 ? texture2D(t, uv) : vec4(0.0); }';
   const GL = {};
-  // The renderer for a colour space, made at first use: { render(src, M, w, h) }, the WebGL canvas (w × h) holding src
-  // drawn through M (row-major, from the output's pixels, top-left origin, to src as fractions of its size). null
-  // where it can't be trusted: no WebGL, no full-precision floats (Apple's medium is several pixels off at 8000px), or a
-  // probe whose colours don't come back exactly as they went in. Lost (iOS frees it in the background), it is made again.
+  // The renderer for a colour space, made at first use: { render(src, M, w, h, keep) }, a 2D canvas (w × h) holding src
+  // (a 2D canvas) drawn through M (row-major, from the output's pixels, top-left origin, to src as fractions of its
+  // size). Only numbers pass through WebGL: src's pixels go in as bytes (getImageData) and come back as bytes
+  // (readPixels, putImageData), so no colour is converted on the way, whatever the browser's WebGL manages (iOS's draws
+  // and uploads in sRGB only, so a P3 photo failed the probe there). As fast as drawImage() of the WebGL canvas in
+  // Chromium. null where it can't be trusted: no WebGL, no full-precision floats (Apple's medium is several pixels off
+  // at 8000px), or a probe whose pixels don't come back exactly. Lost (iOS frees it in the background), it is made again.
   function gl(colorSpace) {
     if (!(colorSpace in GL)) { try { GL[colorSpace] = makeGL(colorSpace); } catch (e) { GL[colorSpace] = null; } }
     return GL[colorSpace];
   }
   function makeGL(colorSpace) {
     const cv = document.createElement('canvas');
-    const g = cv.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true });
+    const g = cv.getContext('webgl', { alpha: true, premultipliedAlpha: false, antialias: false, depth: false, stencil: false });
     const hp = g && g.getShaderPrecisionFormat(g.FRAGMENT_SHADER, g.HIGH_FLOAT);
     if (!hp || hp.precision < 23) return null;
-    // A P3 photo needs both, or its numbers would be read or written as sRGB's.
-    if (colorSpace !== 'srgb' && !('unpackColorSpace' in g && 'drawingBufferColorSpace' in g)) return null;
-    if ('unpackColorSpace' in g) { g.unpackColorSpace = colorSpace; g.drawingBufferColorSpace = colorSpace; }
     const pr = g.createProgram();
     [[g.VERTEX_SHADER, 'attribute vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }'], [g.FRAGMENT_SHADER, FRAG]].forEach(([type, text]) => {
       const s = g.createShader(type);
@@ -379,29 +380,37 @@
     g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
     g.bindTexture(g.TEXTURE_2D, g.createTexture());
     [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]].forEach(([k, v]) => g.texParameteri(g.TEXTURE_2D, k, v));
-    g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); // as a 2D canvas holds a PNG's see-through pixels
     g.disable(g.DITHER);
-    const uM = g.getUniformLocation(pr, 'M'), uRows = g.getUniformLocation(pr, 'rows');
-    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); delete GL[colorSpace]; });
-    function render(src, M, w, h) {
+    const uM = g.getUniformLocation(pr, 'M'), out = document.createElement('canvas'), oc = out.getContext('2d', { colorSpace });
+    let up = null; // the source last sent up, when kept (the preview, every frame of a drag)
+    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); delete GL[colorSpace]; up = null; });
+    // shortcut: pixels are filtered as they are, not premultiplied, so a see-through PNG's edges can darken slightly
+    // where they are straightened; premultiply on the way in if one ever shows it.
+    function render(src, M, w, h, keep = false) {
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
       if (g.drawingBufferWidth !== w || g.drawingBufferHeight !== h) throw new Error('WebGL can’t draw ' + w + ' × ' + h);
       g.viewport(0, 0, w, h);
-      g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, src);
+      if (!keep || up !== src) {
+        const px = src.getContext('2d', { colorSpace }).getImageData(0, 0, src.width, src.height, { colorSpace });
+        g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, src.width, src.height, 0, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(px.data.buffer));
+        up = keep ? src : null;
+      }
       g.uniformMatrix3fv(uM, false, [M[0], M[3], M[6], M[1], M[4], M[7], M[2], M[5], M[8]]); // WebGL's are column-major
-      g.uniform1f(uRows, h);
       g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
       if (g.isContextLost()) throw new Error('WebGL context lost');
-      return cv;
+      const bytes = new Uint8Array(w * h * 4);
+      g.readPixels(0, 0, w, h, g.RGBA, g.UNSIGNED_BYTE, bytes);
+      if (out.width !== w || out.height !== h) { out.width = w; out.height = h; }
+      oc.putImageData(new ImageData(new Uint8ClampedArray(bytes.buffer), w, h, { colorSpace }), 0, 0);
+      return out;
     }
-    // The probe: four different pixels (a P3 red where P3), drawn 1:1, must read back exactly, which also catches the
-    // colour space, premultiplying, which way up, and the matrix's order.
-    const src = document.createElement('canvas'), out = document.createElement('canvas');
-    src.width = src.height = out.width = out.height = 2;
-    const sc = src.getContext('2d', { colorSpace }), oc = out.getContext('2d', { colorSpace });
+    // The probe: four different pixels (a P3 red where P3), drawn 1:1, must read back exactly, which also catches
+    // which way up and the matrix's order.
+    const src = document.createElement('canvas');
+    src.width = src.height = 2;
+    const sc = src.getContext('2d', { colorSpace });
     [colorSpace === 'srgb' ? '#ff0000' : 'color(display-p3 1 0 0)', '#00ff80', '#2040c0', '#808080'].forEach((c, i) => { sc.fillStyle = c; sc.fillRect(i & 1, i >> 1, 1, 1); });
-    oc.drawImage(render(src, [0.5, 0, 0, 0, 0.5, 0, 0, 0, 1], 2, 2), 0, 0);
-    const want = sc.getImageData(0, 0, 2, 2, { colorSpace }).data, got = oc.getImageData(0, 0, 2, 2, { colorSpace }).data;
+    const want = sc.getImageData(0, 0, 2, 2, { colorSpace }).data, got = render(src, [0.5, 0, 0, 0, 0.5, 0, 0, 0, 1], 2, 2).getContext('2d', { colorSpace }).getImageData(0, 0, 2, 2, { colorSpace }).data;
     return want.every((v, i) => v === got[i]) ? { render } : null;
   }
   // The turn (turn()'s m) undone: from the turned photo's pixels back to the photo's own, as a 3×3.
@@ -413,7 +422,7 @@
     if (!r) throw new Error('No WebGL');
     const sf = src.width / W, ow = Math.max(1, Math.round(pic.W * sf)), oh = Math.max(1, Math.round(pic.H * sf));
     const M = mul(mul(mul([1 / W, 0, 0, 0, 1 / H, 0, 0, 0, 1], unturnM(pic.m)), invert(pic.h)), [pic.W / ow, 0, 0, 0, pic.H / oh, 0, 0, 0, 1]);
-    const drawn = r.render(src, M, ow, oh);
+    const drawn = r.render(src, M, ow, oh, true);
     if (out.width !== ow || out.height !== oh) { out.width = ow; out.height = oh; }
     const ctx = out.getContext('2d', { colorSpace });
     ctx.clearRect(0, 0, ow, oh);
