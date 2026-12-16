@@ -51,7 +51,10 @@
   // iOS's share sheet saves to Photos, and a download only reaches Files; elsewhere (Android, desktops) a share sheet
   // may offer no save, and a download lands in Downloads, which the gallery shows: there Export offers Save too.
   const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const UPRIGHT = { q: 0, flip: false };
+  // The photo as Angle left it: q quarter turns clockwise, then flip (mirrored), then straightened by a degrees and its
+  // perspective corrected by v and hz (warp() in frame.js), each within LIMIT.
+  const UPRIGHT = { q: 0, flip: false, a: 0, v: 0, hz: 0 };
+  const LIMIT = { a: 45, v: 30, hz: 30 };
   // Already an app: iOS's Home Screen app, or any manifest display mode (iOS can report fullscreen for one); a tab is 'browser'.
   const INSTALLED = navigator.standalone === true || !matchMedia('(display-mode: browser)').matches;
   // What the invitation to the Home Screen says, or null for none: Install where Chromium offers its prompt; on iOS the
@@ -77,6 +80,7 @@
   // The sheet's faces and their titles.
   const SHEETS = { export: 'Export', info: 'Photo info', settings: 'Settings' };
   const EXPOSURE_PROGRAMS = { 1: 'Manual', 2: 'Program', 3: 'Aperture priority', 4: 'Shutter priority', 5: 'Creative', 6: 'Action', 7: 'Portrait', 8: 'Landscape' };
+  const METERING = { 1: 'Average', 2: 'Centre-weighted', 3: 'Spot', 4: 'Multi-spot', 5: 'Pattern', 6: 'Partial' };
   function loadSettings() {
     try {
       const s = JSON.parse(localStorage.getItem('frame:settings')) || {};
@@ -130,9 +134,15 @@
     file: 'M14 3v4a1 1 0 0 0 1 1h4|M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z',
     pixels: 'M3 5h11|M12 7l2-2l-2-2|M5 3 3 5l2 2|M19 10v11|M17 19l2 2l2-2|M21 12l-2-2l-2 2|M5 10h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z',
     rotate: 'M12 9h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z|M14 4h-2a7 7 0 0 0-7 7v1.5|M2.5 10l2.5 2.5l2.5-2.5',
+    'rotate-right': 'M12 9H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2z|M10 4h2a7 7 0 0 1 7 7v1.5|M21.5 10l-2.5 2.5l-2.5-2.5',
     flip: 'M12 3v18|M16 7v10h5l-5-10z|M8 7v10H3l5-10z',
+    'flip-v': 'M3 12h18|M7 16h10v5l-10-5z|M7 8h10V3l-10 5z',
+    // Angle: a tilted frame across a level line.
+    angle: 'M4.1 8.6l13.7-2.9l2.1 9.7l-13.7 2.9z|M2 12h3|M19 12h3',
     download: 'M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2|M7 11l5 5l5-5|M12 4v12',
     compass: 'M8 16l2-6l6-2l-2 6l-6 2|M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0|M12 3v2|M12 19v2|M3 12h2|M19 12h2',
+    metering: 'M12 12m-.5 0a.5 .5 0 1 0 1 0a.5 .5 0 1 0-1 0|M4 8V6a2 2 0 0 1 2-2h2|M4 16v2a2 2 0 0 0 2 2h2|M16 4h2a2 2 0 0 1 2 2v2|M16 20h2a2 2 0 0 0 2-2v-2',
+    temperature: 'M10 13.5a4 4 0 1 0 4 0V5a2 2 0 0 0-4 0v8.5|M10 9h4',
     adjustments: 'M12 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0|M4 6h8|M16 6h4|M6 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0|M4 12h2|M10 12h10|M15 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0|M4 18h11|M19 18h1',
     app: 'M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z|M6 8h.01|M9 8h.01',
     contrast: 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0|M12 17a5 5 0 0 0 0-10v10',
@@ -158,6 +168,7 @@
   // details, and what the file carries lives with Export and Photo info.
   const TOOLS = [
     { id: 'crop', label: 'Crop', icon: 'crop' },
+    { id: 'angle', label: 'Angle', icon: 'angle' },
     { id: 'frame', label: 'Frame', icon: 'frame' },
   ];
 
@@ -216,6 +227,12 @@
     const gps = Number.isFinite(e.latitude) && Number.isFinite(e.longitude) && (e.latitude || e.longitude) ? [e.latitude, e.longitude] : null;
     const alt = Number.isFinite(e.GPSAltitude) ? Math.round(e.GPSAltitude) * (e.GPSAltitudeRef === 1 ? -1 : 1) : null;
     const ev = Math.round((+e.ExposureCompensation || 0) * 10) / 10;
+    // The lens's own focal length, where the print's (the 35mm equivalent) differs: 18.3mm on a GR III prints as 28mm.
+    const focal = e.FocalLength && e.FocalLengthIn35mmFormat && Math.round(e.FocalLength) !== e.FocalLengthIn35mmFormat
+      ? +e.FocalLength.toFixed(1) + 'mm (' + e.FocalLengthIn35mmFormat + 'mm equivalent)' : '';
+    // The satellites' clock, in UTC: "2026:12:02" and "15:6:44" (or [15, 6, 44]).
+    const [gh, gm] = String(e.GPSTimeStamp || '').split(/[:,]/).map(Number);
+    const gpsTime = Number.isFinite(gm) && [F.str(e.GPSDateStamp).replace(/:/g, '-'), String(gh).padStart(2, '0') + ':' + String(gm).padStart(2, '0'), 'UTC'].filter(Boolean).join(' ');
     const mode = [EXPOSURE_PROGRAMS[e.ExposureProgram], ev && (ev > 0 ? '+' : '−') + Math.abs(ev) + ' EV', e.Flash & 1 && 'Flash fired'].filter(Boolean).join(' · ');
     return {
       id: url, url, img, preview, sf: preview.width / W, W, H, colorSpace, icc: p3 ? icc : null, src,
@@ -230,12 +247,15 @@
         gps && ['map-pin', 'Location', gps.map((n) => n.toFixed(5)).join(', ')],
         alt != null && ['mountain', 'Altitude', alt + ' m'],
         date && ['calendar', 'Taken', [F.fmtDate(date), F.fmtTime(date), F.str(e.OffsetTimeOriginal)].filter(Boolean).join(' ')],
+        gpsTime && ['clock', 'GPS time', gpsTime],
         F.fmtCamera(e) && ['camera', 'Camera', F.fmtCamera(e)],
         F.str(e.BodySerialNumber || e.SerialNumber) && ['hash', 'Camera serial', F.str(e.BodySerialNumber || e.SerialNumber)],
-        F.str(e.LensModel) && ['aperture', 'Lens', F.str(e.LensModel)],
+        (F.str(e.LensModel) || focal) && ['aperture', 'Lens', dots(F.str(e.LensModel), focal)],
         F.str(e.LensSerialNumber) && ['hash', 'Lens serial', F.str(e.LensSerialNumber)],
         F.fmtSettings(e) && ['exposure', 'Exposure', dots(...F.fmtSettings(e).split('   '))],
         mode && ['adjustments', 'Mode', mode],
+        METERING[e.MeteringMode] && ['metering', 'Metering', METERING[e.MeteringMode]],
+        e.WhiteBalance != null && ['temperature', 'White balance', e.WhiteBalance ? 'Manual' : 'Auto'],
         F.str(e.Software) && ['app', 'Software', F.str(e.Software)],
         F.str(e.Artist) && ['user', 'Artist', F.str(e.Artist)],
         F.str(e.Copyright) && ['copyright', 'Copyright', F.str(e.Copyright)],
@@ -263,6 +283,7 @@
       get: (k) => store('readonly').then((s) => done(s.get(k))).catch(() => null),
       put: (k, v) => store('readwrite').then((s) => done(s.put(v, k))).catch(() => {}),
       forget: () => store('readwrite').then((s) => done(s.clear())).catch(() => {}),
+      drop: (k) => store('readwrite').then((s) => done(s.delete(k))).catch(() => {}),
     };
   })();
 
@@ -304,6 +325,63 @@
     return h('div', { ref, className: 'seg', inert: props.off ? '' : undefined },
       h('span', { className: 'marker seg-thumb', 'aria-hidden': true }), h(G.SegmentedControl, props));
   }
+  // Straighten's and Perspective's scale, as Photos' ruler: degrees on a strip that slides under a fixed mark, the value
+  // over it. A drag moves it 8px a degree in tenths, holding at 0 as it passes; a double tap goes back to 0; the keys
+  // step it as a slider's. Its changes reach onChange once a frame. `off` dims it and takes no input.
+  const PX = 8;
+  function Ruler({ label, value, max, onChange, onHold, off }) {
+    const drag = useRef(null), raf = useRef(0), next = useRef(value), tapped = useRef(0);
+    const [held, setHeld] = useState(false);
+    const send = (v) => {
+      next.current = Math.round(F.clamp(v, -max, max) * 10) / 10 || 0; // || 0: no −0
+      if (!raf.current) raf.current = requestAnimationFrame(() => { raf.current = 0; onChange(next.current); });
+    };
+    useEffect(() => () => cancelAnimationFrame(raf.current), []);
+    const hold = (on) => { setHeld(on); onHold(on); };
+    const onPointer = (e) => {
+      if (e.type === 'pointerdown') {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        drag.current = { x: e.clientX, v: value, moved: false };
+        return hold(true);
+      }
+      const d = drag.current;
+      if (!d) return;
+      if (e.type === 'pointermove') {
+        if (Math.abs(e.clientX - d.x) >= 4) d.moved = true;
+        if (!d.moved) return;
+        const v = d.v - (e.clientX - d.x) / PX;
+        return send(Math.abs(v) < 0.4 ? 0 : v); // a detent at 0
+      }
+      drag.current = null;
+      hold(false);
+      if (e.type !== 'pointerup' || d.moved) return;
+      if (e.timeStamp - tapped.current < 350) send(0);
+      tapped.current = e.timeStamp;
+    };
+    const onKey = (e) => {
+      const step = e.shiftKey ? 1 : 0.1, v = raf.current ? next.current : value; // a key pressed again before the frame
+      const to = { ArrowLeft: v - step, ArrowDown: v - step, ArrowRight: v + step, ArrowUp: v + step, Home: -max, End: max, 0: 0 }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      send(to);
+    };
+    const ticks = [], n = max * 2;
+    for (let i = 0; i <= n; i++) {
+      const d = i - max, x = i * PX + 0.5, major = d % 5 === 0;
+      ticks.push(h('line', { key: 't' + i, x1: x, x2: x, y1: major ? 0 : 3, y2: major ? 12 : 9, className: major ? 'ruler__major' : undefined }));
+      if (major) ticks.push(h('text', { key: 'l' + i, x, y: 28 }, d < 0 ? '−' + -d : d));
+    }
+    const shown = (value < 0 ? '−' : '') + Math.abs(value).toFixed(1).replace(/\.0$/, '') + '°';
+    return h('div', {
+      className: 'ruler' + (held ? ' is-held' : ''), role: 'slider', tabIndex: off ? undefined : 0, inert: off ? '' : undefined,
+      'aria-label': label, 'aria-valuemin': -max, 'aria-valuemax': max, 'aria-valuenow': value, 'aria-valuetext': shown.replace('−', 'minus ').replace('°', ' degrees'),
+      onPointerDown: onPointer, onPointerMove: onPointer, onPointerUp: onPointer, onPointerCancel: onPointer, onLostPointerCapture: onPointer, onKeyDown: onKey,
+    },
+      h('span', { className: 'ruler__value mono', 'aria-hidden': true }, shown),
+      h('div', { className: 'ruler__track', 'aria-hidden': true },
+        h('svg', { className: 'ruler__scale', width: n * PX + 1, height: 32, style: { transform: 'translateX(' + -(value + max) * PX + 'px)' } }, ticks),
+        h('span', { className: 'ruler__mark' })));
+  }
   // A ratio drawn as a frame in its own shape, its long side 24px in a 28px box. With `inner`, the photo (that ratio)
   // sits inside it as a filled block, as Fit adds paper around the photo; `dashed` marks the custom ratio.
   function Glyph({ ratio, inner, dashed }) {
@@ -327,7 +405,7 @@
   // A crop ratio as the photo would take it: the turned photo cut to r (its pixels), its long side 40px. The choice
   // is made by looking at what each gives.
   // With `cols`, cut into that many images, as Slices cuts it.
-  function Thumb({ photo, pic, r, cols = 0 }) {
+  function Thumb({ photo, pic, shot, r, cols = 0 }) {
     const ref = useRef(null);
     const k = 40 / Math.max(r.w, r.h), w = Math.max(1, Math.round(r.w * k)), ht = Math.max(1, Math.round(r.h * k));
     useLayoutEffect(() => {
@@ -335,30 +413,38 @@
       cv.width = Math.round(w * d); cv.height = Math.round(ht * d);
       const ctx = cv.getContext('2d');
       ctx.imageSmoothingQuality = 'high';
-      ctx.setTransform(s, 0, 0, s, -r.x * s, -r.y * s); ctx.transform(...pic.m);
-      ctx.drawImage(photo.preview, 0, 0, photo.W, photo.H);
+      ctx.setTransform(s, 0, 0, s, -r.x * s, -r.y * s);
+      paintPhoto(ctx, photo, pic, shot);
       if (cols < 2) return;
       // The cuts as the print's, white over a dark edge, solid at this size.
       ctx.setTransform(d, 0, 0, d, 0, 0); ctx.beginPath();
       for (let i = 1; i < cols; i++) { const x = Math.round(w * i / cols); ctx.moveTo(x, 0); ctx.lineTo(x, ht); }
       ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.stroke();
       ctx.lineWidth = 1; ctx.strokeStyle = '#fff'; ctx.stroke();
-    }, [photo, pic.m.join(), r.x, r.y, r.w, r.h, cols]);
+    }, [photo, pic.m.join(), pic.h && pic.h.join(), r.x, r.y, r.w, r.h, cols]);
     return h('span', { className: 'thumb-box' }, h('canvas', { ref, className: 'thumb', style: { width: w + 'px', height: ht + 'px' }, 'aria-hidden': true }));
   }
   // The box's way round: upright or lying, drawn as the shape.
   const Way = ({ tall }) => h('svg', { width: 20, height: 20, viewBox: '0 0 20 20', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, role: 'img', 'aria-label': tall ? 'Portrait' : 'Landscape' },
     h('rect', tall ? { x: 5.75, y: 2.75, width: 8.5, height: 14.5, rx: 1.5 } : { x: 2.75, y: 5.75, width: 14.5, height: 8.5, rx: 1.5 }));
 
+  // The whole turned photo, on a ctx at its pixels: the corrected copy when it is warped (shot), else the preview turned.
+  function paintPhoto(ctx, photo, pic, shot) {
+    ctx.save();
+    if (shot) ctx.drawImage(shot, 0, 0, pic.W, pic.H);
+    else { ctx.transform(...pic.m); ctx.drawImage(photo.preview, 0, 0, photo.W, photo.H); }
+    ctx.restore();
+  }
   // The crop view: the whole photo with the crop box over it, the rest dimmed, thirds and corners to grab.
   // ctx is scaled to the turned photo's pixels (pic, F.turn's); u is one screen pixel in them.
-  function drawCropView(ctx, photo, pic, r, u, cuts) {
-    ctx.save(); ctx.transform(...pic.m); ctx.drawImage(photo.preview, 0, 0, photo.W, photo.H); ctx.restore();
+  // fine: sixths in place of thirds, while a ruler is held, to judge a horizon by.
+  function drawCropView(ctx, photo, pic, shot, r, u, cuts, fine) {
+    paintPhoto(ctx, photo, pic, shot);
     ctx.fillStyle = 'rgba(0,0,0,.6)';
     ctx.beginPath(); ctx.rect(0, 0, pic.W, pic.H); ctx.rect(r.x, r.y, r.w, r.h); ctx.fill('evenodd');
     ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = u;
     ctx.beginPath();
-    for (const t of [1 / 3, 2 / 3]) { ctx.moveTo(r.x + r.w * t, r.y); ctx.lineTo(r.x + r.w * t, r.y + r.h); ctx.moveTo(r.x, r.y + r.h * t); ctx.lineTo(r.x + r.w, r.y + r.h * t); }
+    for (const t of fine ? [1, 2, 3, 4, 5].map((i) => i / 6) : [1 / 3, 2 / 3]) { ctx.moveTo(r.x + r.w * t, r.y); ctx.lineTo(r.x + r.w * t, r.y + r.h); ctx.moveTo(r.x, r.y + r.h * t); ctx.lineTo(r.x + r.w, r.y + r.h * t); }
     ctx.stroke();
     drawCuts(ctx, cuts, u);
     // The outline and the corner handles sit inside the box, so they stay whole at the photo's edges.
@@ -393,7 +479,7 @@
     const [lineEdit, setLineEdit] = useState(null); // the Byline changed for this photo; null: the photo's own
     const [crop, setCrop] = useState({ ratio: 'orig', portrait: false, zoom: 1, cx: 0, cy: 0 });
     const [pose, setPose] = useState(UPRIGHT); // the photo turned q quarter turns clockwise, then mirrored
-    const [look, setLook] = useState('frame'); // Style: 'frame' (Rows, the print in its frame), 'slice', or 'none' (the photo alone)
+    const [look, setLook] = useState('frame'); // Style: 'frame' (the print in its frame), 'slice', or 'none' (the photo alone)
     const [slice, setSlice] = useState({ cols: 3 }); // Slices' columns (2 to 5), while look is 'slice'
     const [busy, setBusy] = useState(false); // exporting
     const [ready, setReady] = useState(null); // exported files waiting for a tap to share
@@ -491,6 +577,10 @@
     // A choice that reshapes the preview (a crop ratio, an orientation, Reset, a Fit shape) eases into its new shape;
     // a drag follows the finger. Cleared on the next frame, so a choice that changed nothing eases nothing.
     const ease = useRef(false), onScreen = useRef(null), painted = useRef(0), spin = useRef(null);
+    const shotCache = useRef(null); // the corrected preview (shot, below)
+    if (!shotCache.current) shotCache.current = { key: '', cv: document.createElement('canvas') };
+    const [axis, setAxis] = useState('a'); // the angle the ruler sets: a (Straighten), v or hz (Perspective)
+    const [levelling, setLevelling] = useState(false); // a ruler held: the crop view's finer grid
     const easeNext = () => { ease.current = true; requestAnimationFrame(() => { ease.current = false; }); };
     const setCropTo = (patch) => { easeNext(); setCrop((c) => Object.assign({}, c, patch)); };
     // { icon, title, note, danger }: a new object each time, so the same words spring in again.
@@ -515,7 +605,7 @@
         setPhoto(p);
         setNotice((n) => (n && n.undo ? null : n)); // a closed photo's Undo would now replace this one
         if (was) {
-          setCrop(was.crop); setPose(was.pose); setLook(was.look); setSlice(was.slice); setTab(was.tab);
+          setCrop(was.crop); setPose(Object.assign({}, UPRIGHT, was.pose)); setLook(was.look); setSlice(was.slice); setTab(was.tab);
           setPlace(was.place); setLineEdit(was.lineEdit);
           looked.current = p; // its place as it was left, not named again
           return;
@@ -645,11 +735,15 @@
     }, [photo, crop, pose, look, slice, tab, place, lineEdit]);
     // At launch, the photo left open last time, as it was left. Edits it can't use (an older copy's) open it fresh.
     useEffect(() => {
-      Promise.all([kept.get('photo'), kept.get('edits')]).then(([k, was]) => {
-        if (!k || !k.file || shown.current) return;
+      Promise.all([kept.get('shared'), kept.get('photo'), kept.get('edits')]).then(([s, k, was]) => {
+        if (shown.current) return;
+        // A photo shared from another app (sw.js) opens fresh, in place of the one left open.
+        if (s && s.file) { kept.drop('shared'); return open(new File([s.file], s.name, { type: s.type })); }
+        if (!k || !k.file) return;
         const ok = was && was.crop && Number.isFinite(was.crop.cx) && Number.isFinite(was.crop.zoom) && ['orig', 'custom'].concat(F.ratios(was.crop.portrait).map((r) => r.id)).includes(was.crop.ratio)
-          && was.pose && [0, 1, 2, 3].includes(was.pose.q) && ['frame', 'slice', 'none'].includes(was.look) && was.slice && was.slice.cols >= 2 && was.slice.cols <= 5
-          && ['crop', 'frame'].includes(was.tab) && typeof was.place === 'string' && (was.lineEdit === null || typeof was.lineEdit === 'string');
+          && was.pose && [0, 1, 2, 3].includes(was.pose.q) && Object.keys(LIMIT).every((k) => was.pose[k] == null || (Number.isFinite(was.pose[k]) && Math.abs(was.pose[k]) <= LIMIT[k]))
+          && ['frame', 'slice', 'none'].includes(was.look) && was.slice && was.slice.cols >= 2 && was.slice.cols <= 5
+          && TOOLS.some((t) => t.id === was.tab) && typeof was.place === 'string' && (was.lineEdit === null || typeof was.lineEdit === 'string');
         open(new File([k.file], k.name, { type: k.type }), ok ? was : null);
       });
     }, []);
@@ -668,8 +762,29 @@
     const customBad = crop.ratio === 'custom' && !(cw > 0 && ch > 0);
     const bad = [cw, ch].map((n) => customBad && !(n > 0)); // only the field at fault is marked
     const ratio = crop.ratio === 'custom' ? (customBad ? 0 : cw / ch) : (presets.find((r) => r.id === crop.ratio) || { value: 0 }).value;
-    const pic = photo && F.turn(photo.W, photo.H, pose.q, pose.flip); // { W, H, m }: the photo as Rotate and Flip left it
-    const rect = photo && F.cropRect(pic.W, pic.H, ratio, crop.zoom, crop.cx, crop.cy);
+    // Straighten and Perspective draw through WebGL; where it can't be trusted (F.gl in frame.js) they are off.
+    const warps = !!photo && !!F.gl(photo.colorSpace);
+    // { W, H, m, h }: the photo as Angle left it, turned and flipped (m), then straightened and corrected (h, or null).
+    const pic = photo && F.turn(photo.W, photo.H, pose.q, pose.flip);
+    if (pic) pic.h = warps ? F.warp(pic.W, pic.H, pose.a, pose.v, pose.hz) : null;
+    // The previews draw a warped photo from one corrected copy (shot), drawn again only when the pose changes; let go
+    // (its memory freed at once, as iOS frees late) once nothing is warped. If it can't be drawn, the photo is shown
+    // level, and put back level below.
+    let shot = null, unwarped = false;
+    const sc = shotCache.current;
+    if (pic && pic.h) {
+      try {
+        const k = photo.id + pic.h.join();
+        if (sc.key !== k) { sc.key = ''; F.correct(sc.cv, photo.preview, photo.W, photo.H, pic, photo.colorSpace); sc.key = k; }
+        shot = sc.cv;
+      } catch (err) { console.error(err); pic.h = null; unwarped = true; }
+    } else if (sc.key) { sc.key = ''; sc.cv.width = 0; }
+    useEffect(() => {
+      if (!unwarped) return;
+      setPose((p) => Object.assign({}, p, { a: 0, v: 0, hz: 0 }));
+      fail('Couldn’t straighten this photo.', 'It is level again. Try once more.');
+    }, [unwarped]);
+    const rect = photo && F.cropRect(pic.W, pic.H, ratio, crop.zoom, crop.cx, crop.cy, pic.h);
 
     const date = photo && photo.date;
     // What the two typed lines can hold and still print whole, each on its line, at any border (limits()
@@ -698,10 +813,10 @@
     const bare = !!L && !sliced && L.W === rect.w && L.H === rect.h;
     // The photo alone, whole, from an upright JPEG neither rotated nor flipped: the original file (minus its metadata),
     // not a re-drawn copy.
-    const lossless = !!(bare && photo.jpeg && !pose.q && !pose.flip && rect.w === pic.W && rect.h === pic.H && (opts.format === 'png' || opts.quality === 'high'));
+    const lossless = !!(bare && photo.jpeg && !pose.q && !pose.flip && !pic.h && rect.w === pic.W && rect.h === pic.H && (opts.format === 'png' || opts.quality === 'high'));
     // The export carries the original's metadata: Remove metadata off, and the original's bytes reused or its EXIF rebuilt.
     const keeps = !!photo && !opts.clean && (lossless || photo.carries);
-    const cropView = tab === 'crop' && !preview;
+    const cropView = (tab === 'crop' || tab === 'angle') && !preview;
     const key = L ? JSON.stringify([L.W, L.H, L.ox, L.oy, L.b, L.crop, L.lines, L.r, look, opts.paper, opts.clean, opts.format, opts.quality, slice, pose, photo.id]) : '';
 
     useEffect(() => { setReady(null); }, [key]);
@@ -737,10 +852,10 @@
         ctx.imageSmoothingQuality = quality;
         // at: the cropped photo's box on the canvas, as fractions of it, which travel() keeps still.
         let at = [g.x, g.y, g.w, g.h];
-        if (cropView) drawCropView(ctx, photo, pic, g, 1 / k, sliced ? cutsOf(g, slice.cols, g.x, g.y) : []);
+        if (cropView) drawCropView(ctx, photo, pic, shot, g, 1 / k, sliced ? cutsOf(g, slice.cols, g.x, g.y) : [], levelling);
         else {
           const lg = g === to ? L : Object.assign({}, L, { W, H, ox: Math.floor((W - L.pw) / 2), oy: Math.floor((H - L.ph) / 2) });
-          F.draw(ctx, photo.preview, photo.sf, lg, opts.paper, pic.m);
+          F.draw(ctx, shot || photo.preview, shot ? shot.width / pic.W : photo.sf, lg, opts.paper, shot ? undefined : pic.m);
           if (sliced) drawCuts(ctx, cutsOf(rect, slice.cols), 1 / k);
           at = [lg.ox + L.b, lg.oy + L.b, L.crop.w, L.crop.h];
         }
@@ -769,14 +884,15 @@
       a.play();
       step();
       return () => { cancelAnimationFrame(raf); a.cancel(); };
-    }, [key, cropView, size]); // not on every render: an export's progress would redraw it a dozen times
-    // Rotate and Flip: the new drawing starts where the old one was, turned a quarter back (at the old one's size) or
+    }, [key, cropView, size, levelling]); // not on every render: an export's progress would redraw it a dozen times
+    // A turn or a flip: the new drawing starts where the old one was, turned a quarter back (at the old one's size) or
     // mirrored back, and settles, so the eye follows the photo round.
     useLayoutEffect(() => {
       const s = spin.current, cv = canvas.current;
       spin.current = null;
       if (!s || !cv || still()) return;
-      const from = s.flip ? 'scaleX(-1)' : 'rotate(90deg) scale(' + s.w / cv.offsetHeight + ')';
+      const k = ' scale(' + s.w / cv.offsetHeight + ')';
+      const from = { left: 'rotate(90deg)' + k, right: 'rotate(-90deg)' + k, flipH: 'scaleX(-1)', flipV: 'scaleY(-1)' }[s.how];
       cv.animate([{ transform: from }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
     }, [key]);
 
@@ -796,7 +912,7 @@
     // framed: the crop was last changed on the framed print, where a pinch to look closer is easy to make; the photo then
     // offers a way back. A move that changes nothing (the box already at an edge) keeps the crop, and its flag, as they are.
     const zoomTo = (c, zoom, cx, cy) => {
-      const r = F.cropRect(pic.W, pic.H, ratio, zoom, cx, cy), x = r.x + r.w / 2, y = r.y + r.h / 2;
+      const r = F.cropRect(pic.W, pic.H, ratio, zoom, cx, cy, pic.h), x = r.x + r.w / 2, y = r.y + r.h / 2;
       return zoom === c.zoom && x === c.cx && y === c.cy ? c : Object.assign({}, c, { zoom, cx: x, cy: y, framed: !cropView });
     };
 
@@ -826,7 +942,7 @@
       if (tap.current) { if (Math.hypot(e.clientX - tap.current.x, e.clientY - tap.current.y) < 6) return; tap.current = null; }
       if (cropView && !opts.hinted) set('hinted', true);
       if (grab.current && m.size === 1) {
-        const [px, py] = toPhoto(e), [ax, ay] = grab.current, base = F.cropRect(pic.W, pic.H, ratio, 1, 0, 0);
+        const [px, py] = toPhoto(e), [ax, ay] = grab.current, base = F.cropRect(pic.W, pic.H, ratio, 1, 0, 0, pic.h);
         const zoom = F.clamp(Math.min(base.w / Math.max(1, Math.abs(px - ax)), base.h / Math.max(1, Math.abs(py - ay))), 1, 8);
         const sx = px < ax ? -1 : 1, sy = py < ay ? -1 : 1;
         setCrop((c) => zoomTo(c, zoom, ax + sx * base.w / zoom / 2, ay + sy * base.h / zoom / 2));
@@ -849,7 +965,7 @@
       const go = () => ReactDOM.flushSync(() => setPreview(on));
       if (document.startViewTransition && !still()) document.startViewTransition(go); else go();
     };
-    // Between tabs and between Styles (Rows, Slice, None): the photo holds still while the drawing around it changes.
+    // Between tabs and between Styles (Frame, Slice, None): the photo holds still while the drawing around it changes.
     // The new drawing starts with its photo where the old one's was and settles into place; a copy of the old drawing
     // rides along on top and dissolves, so paper, caption and cuts fade from one into the other and the photo never jumps.
     // Where the new drawing reaches past the old one (paper coming in), it fades in first, then the old copy fades out,
@@ -979,7 +1095,7 @@
           files = [];
           for (let i = 0; i < jobs.length; i++) {
             const blob = await F.exportImage(photo.img, jobs[i], opts.paper, photo.colorSpace, photo.icc, {
-              format: opts.format, quality: QUALITY[opts.quality], exif: out.exif, m: pic.m, onProgress: (p) => setProgress((i + p) / jobs.length),
+              format: opts.format, quality: QUALITY[opts.quality], exif: out.exif, pic, onProgress: (p) => setProgress((i + p) / jobs.length),
             });
             files.push(new File([blob], out.names[i] + '.' + ext, { type }));
           }
@@ -1011,7 +1127,7 @@
       setTimeout(shut, 220);
     };
     const centre = () => ({ zoom: 1, cx: pic.W / 2, cy: pic.H / 2 });
-    const def = photo && F.cropRect(pic.W, pic.H, ratio, 1, pic.W / 2, pic.H / 2);
+    const def = photo && F.cropRect(pic.W, pic.H, ratio, 1, pic.W / 2, pic.H / 2, pic.h);
     const moved = !!(rect && (rect.x !== def.x || rect.y !== def.y || rect.w !== def.w));
     const isPreset = crop.ratio !== 'orig' && crop.ratio !== 'custom' && crop.ratio !== '1:1';
     const has = photo && { camera: !!photo.camera, settings: !!photo.settings };
@@ -1055,7 +1171,7 @@
       if (crop.ratio === 'custom') { setCropTo(centre()); set('custom', [opts.custom[1], opts.custom[0]]); } else setCropTo(Object.assign({ portrait: v === 'tall' }, centre()));
     };
     // What the photo would give at a ratio: the box itself for the chosen one, else the whole width or height, centred.
-    const thumb = (id, value) => h(Thumb, { photo, pic, r: id === crop.ratio ? rect : F.cropRect(pic.W, pic.H, value, 1, pic.W / 2, pic.H / 2) });
+    const thumb = (id, value) => h(Thumb, { photo, pic, shot, r: id === crop.ratio ? rect : F.cropRect(pic.W, pic.H, value, 1, pic.W / 2, pic.H / 2, pic.h) });
     // Slices of a shape: the crop becomes Custom, `cols` of that shape side by side, at `at` (centred for a Shape tap,
     // where it was for a new count); the print eases into it.
     const toShape = (id, cols, at) => {
@@ -1063,19 +1179,18 @@
       set('custom', [String(cols * w), String(ht)]);
       setCropTo(Object.assign({ ratio: 'custom' }, at));
     };
-    // Rotate: a quarter turn to the left, as Photos' does, the box turning with the photo so it holds what it held. Flip:
-    // mirrored left to right. Whole pixels move, none is resampled.
-    const rotate = () => {
-      spin.current = { w: canvas.current.offsetWidth };
-      setPose((p) => ({ q: (p.q + (p.flip ? 1 : 3)) % 4, flip: p.flip }));
-      setCrop((c) => Object.assign({}, c, { portrait: !c.portrait, cx: c.cy, cy: pic.W - c.cx }));
-      if (crop.ratio === 'custom') set('custom', [opts.custom[1], opts.custom[0]]);
+    // A quarter turn to the left or right, or a flip across or upside down (how: F.repose's), the box turning with the
+    // photo so it holds what it held, and Straighten and Perspective with it. Whole pixels move, none is resampled.
+    const reposeBy = (how) => {
+      spin.current = { how, w: canvas.current.offsetWidth };
+      setPose((p) => F.repose(p, how));
+      setCrop((c) => Object.assign({}, c, {
+        left: { portrait: !c.portrait, cx: c.cy, cy: pic.W - c.cx }, right: { portrait: !c.portrait, cx: pic.H - c.cy, cy: c.cx },
+        flipH: { cx: pic.W - c.cx }, flipV: { cy: pic.H - c.cy },
+      }[how]));
+      if ((how === 'left' || how === 'right') && crop.ratio === 'custom') set('custom', [opts.custom[1], opts.custom[0]]);
     };
-    const flip = () => {
-      spin.current = { flip: true };
-      setPose((p) => ({ q: p.q, flip: !p.flip }));
-      setCrop((c) => Object.assign({}, c, { cx: pic.W - c.cx }));
-    };
+    const level = !pose.a && !pose.v && !pose.hz;
     // Scrubbing across the tab bar switches as the finger goes.
     const scrub = (e) => {
       if (e.type === 'pointermove' && !e.buttons) return;
@@ -1121,8 +1236,11 @@
             // Two halves, so a narrow photo breaks the line after the comma.
             h('span', null, h('span', null, 'Drag a corner to resize,'), ' ', h('span', null, 'or inside to move'))),
           // The way back to the whole shape: in the crop view once the box moved, on the print once a pinch or a drag there did.
-          !preview && (cropView || crop.framed) && h('button', { type: 'button', className: 'hint-pill crop-pill' + (moved ? '' : ' is-off'), onClick: () => setCropTo(centre()) },
-            h(Ico, { name: 'crop', size: 18 }), 'Reset crop')),
+          !preview && tab !== 'angle' && (cropView || crop.framed) && h('button', { type: 'button', className: 'hint-pill crop-pill' + (moved ? '' : ' is-off'), onClick: () => setCropTo(centre()) },
+            h(Ico, { name: 'crop', size: 18 }), 'Reset crop'),
+          // In Angle, the way back to level (turns and flips stay: one tap undoes each).
+          !preview && tab === 'angle' && h('button', { type: 'button', className: 'hint-pill crop-pill' + (level ? ' is-off' : ''), onClick: () => setPose((p) => Object.assign({}, p, { a: 0, v: 0, hz: 0 })) },
+            h(Ico, { name: 'angle', size: 18 }), 'Reset angle')),
         !photo && h('div', { className: 'empty' },
           // The icon's two corner marks around the way in: an empty frame waiting for a photo.
           h(Mark), h(Mark),
@@ -1137,11 +1255,8 @@
 
       photo && h('div', { className: 'panel' },
         tool('crop',
-          // What acts on the photo (Rotate, Flip) at the start; the box's way round at the end; with Custom, its two
-          // sides between them.
+          // The box's size in pixels, or with Custom its two sides; its way round at the end.
           h('div', { className: 'line crop-bar' },
-            h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': 'Rotate left', title: 'Rotate left', onClick: rotate }, h(Ico, { name: 'rotate', size: 22 })),
-            h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': 'Flip horizontally', title: 'Flip horizontally', onClick: flip }, h(Ico, { name: 'flip', size: 22 })),
             crop.ratio === 'custom' ? h('div', { className: 'ratio', onFocus: () => setTyping(true), onBlur: (e) => setTyping(e.currentTarget.contains(e.relatedTarget)) },
               h(G.Field, { label: 'Ratio width', name: 'ratio-w', inputMode: 'decimal', enterKeyHint: 'done', placeholder: '4', value: opts.custom[0], className: bad[0] ? 'is-bad' : undefined, 'aria-invalid': bad[0] || undefined, 'aria-describedby': bad[0] ? 'ratio-error' : undefined, onChange: (e) => set('custom', [e.target.value, opts.custom[1]]) }),
               h('span', { className: 'ratio__colon', 'aria-hidden': true }, ':'),
@@ -1158,13 +1273,28 @@
           }),
           customBad && !typing && h('p', { id: 'ratio-error', className: 'gr-fineprint error', role: 'alert' }, 'Use two numbers above 0, like 4 and 3.')),
 
-        // Style: the frame (Rows, its caption), slices, or none; then, for a frame, its settings in one list:
+        // Angle: the turns and the flips, whole pixels; then Straighten and Perspective (Vertical, Horizontal), one at
+        // a time on the ruler under them.
+        tool('angle',
+          h('div', { className: 'line angle-bar' },
+            [['rotate', 'Rotate left', 'left'], ['rotate-right', 'Rotate right', 'right'], ['flip', 'Flip horizontally', 'flipH'], ['flip-v', 'Flip vertically', 'flipV']].map(([icon, label, how]) =>
+              h('button', { key: how, type: 'button', className: 'gr-icon-btn', 'aria-label': label, title: label, onClick: () => reposeBy(how) }, h(Ico, { name: icon, size: 22 })))),
+          h('div', { className: 'line' }, h(Seg, {
+            label: 'Angle to set', off: !warps, value: axis, onChange: setAxis,
+            options: [{ id: 'a', label: 'Straighten' }, { id: 'v', label: 'Vertical' }, { id: 'hz', label: 'Horizontal' }],
+          })),
+          h(Ruler, {
+            key: axis, label: { a: 'Straighten', v: 'Vertical perspective', hz: 'Horizontal perspective' }[axis], off: !warps,
+            value: pose[axis], max: LIMIT[axis], onHold: setLevelling, onChange: (v) => setPose((p) => Object.assign({}, p, { [axis]: v })),
+          })),
+
+        // Style: the frame (with its caption), slices, or none; then, for a frame, its settings in one list:
         // the paper (Fit, Border, Colour, Corners), then what it prints (Camera, Place, Byline).
         tool('frame',
           h('div', { key: 'style', className: 'line' }, title('Style'), h(Seg, {
             label: 'Style', value: look, onChange: (v) => travel(() => setLook(v)),
             // None: no style, the photo alone, for whoever only wants its metadata out.
-            options: [{ id: 'frame', label: 'Rows' }, { id: 'slice', label: 'Slice' }, { id: 'none', label: 'None' }],
+            options: [{ id: 'frame', label: 'Frame' }, { id: 'slice', label: 'Slice' }, { id: 'none', label: 'None' }],
           })),
           ...(look === 'frame' ? [
             h('div', { key: 'paper', className: 'group' },
@@ -1212,7 +1342,7 @@
                 label: 'Shape of each image', value: shape, onChange: (id) => toShape(id, slice.cols, centre()),
                 items: SHAPES.map(([w, ht]) => {
                   const id = w + ':' + ht;
-                  return { id, label: id, glyph: h(Thumb, { photo, pic, cols: slice.cols, r: id === shape ? rect : F.cropRect(pic.W, pic.H, slice.cols * w / ht, 1, pic.W / 2, pic.H / 2) }) };
+                  return { id, label: id, glyph: h(Thumb, { photo, pic, shot, cols: slice.cols, r: id === shape ? rect : F.cropRect(pic.W, pic.H, slice.cols * w / ht, 1, pic.W / 2, pic.H / 2, pic.h) }) };
                 }),
               })),
               h('p', { className: 'gr-fineprint line__note' }, slice.cols + ' images of the photo alone, ' + (shape ? 'each ' + shape + ', ' : '') + 'left to right.')),

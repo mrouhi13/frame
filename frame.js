@@ -62,7 +62,9 @@
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
   // Integer source rectangle: the largest `ratio` rect that fits, shrunk by `zoom`, centred on (cx, cy), kept inside the photo.
-  function cropRect(W, H, ratio, zoom, cx, cy) {
+  // With a warp (h, warp()'s), inside the corrected photo too.
+  function cropRect(W, H, ratio, zoom, cx, cy, warped = null) {
+    if (warped) return fitRect(W, H, ratio || W / H, zoom, cx, cy, warped);
     let w = W, h = H;
     if (ratio) { if (W / H > ratio) w = H * ratio; else h = W / ratio; }
     w = clamp(Math.round(w / zoom), 1, W);
@@ -85,6 +87,80 @@
     return { x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.abs(x1 - x0), h: Math.abs(y1 - y0) };
   }
   const UPRIGHT = [1, 0, 0, 1, 0, 0];
+
+  // ---- Straighten and perspective -------------------------------------------
+
+  // 3×3 matrices, row-major: mul, a point through one (x, y and its w), and the inverse.
+  const mul = (A, B) => A.map((_, i) => { const r = i - i % 3, c = i % 3; return A[r] * B[c] + A[r + 1] * B[c + 3] + A[r + 2] * B[c + 6]; });
+  const project = (m, x, y) => { const w = m[6] * x + m[7] * y + m[8]; return [(m[0] * x + m[1] * y + m[2]) / w, (m[3] * x + m[4] * y + m[5]) / w, w]; };
+  function invert([a, b, c, d, e, f, g, h, i]) {
+    const A = e * i - f * h, B = f * g - d * i, C = d * h - e * g, det = a * A + b * B + c * C;
+    return [A, c * h - b * i, b * f - c * e, B, a * i - c * g, c * d - a * f, C, b * g - a * h, a * e - b * d].map((x) => x / det);
+  }
+  const RAD = Math.PI / 180;
+  // The turned photo (W × H) straightened by a degrees (clockwise) and its perspective corrected by v (the top wider)
+  // and hz (the right side wider): the matrix from its pixels to the corrected ones, or null when there is nothing to
+  // do. A camera turned about its own centre, as if the photo had been taken level: the lens a 43mm equivalent (f, the
+  // diagonal), the tilt one rotation (v, hz), so a quarter turn of the photo turns the correction with it (repose()).
+  // The centre stays where it is, at its own scale: pixels there are neither enlarged nor shrunk.
+  function warp(W, H, a = 0, v = 0, hz = 0) {
+    if (!a && !v && !hz) return null;
+    const f = Math.hypot(W, H), cx = W / 2, cy = H / 2, ca = Math.cos(a * RAD), sa = Math.sin(a * RAD);
+    const kx = v * RAD, ky = hz * RAD, t = Math.hypot(kx, ky);
+    let R = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+    if (t) { // Rodrigues: the rotation by t about the axis (x, y, 0)
+      const x = kx / t, y = ky / t, s = Math.sin(t), c1 = 1 - Math.cos(t);
+      R = [1 + c1 * (x * x - 1), c1 * x * y, s * y, c1 * x * y, 1 + c1 * (y * y - 1), -s * x, -s * y, s * x, 1 - c1];
+    }
+    const K = [f, 0, cx, 0, f, cy, 0, 0, 1], Ki = [1 / f, 0, -cx / f, 0, 1 / f, -cy / f, 0, 0, 1];
+    const H0 = mul(mul(mul(K, R), [ca, -sa, 0, sa, ca, 0, 0, 0, 1]), Ki);
+    const [px, py, w] = project(H0, cx, cy), s = Math.abs(w) ** 1.5; // det H0 = 1, so the centre's scale is 1/w³
+    return mul([s, 0, cx - s * px, 0, s, cy - s * py, 0, 0, 1], H0);
+  }
+  // A turn or a flip of the photo with its straightening and perspective carried along, so it looks the same turned.
+  // pose: { q, flip, a, v, hz } (turn() and warp()'s). 0 - x, not -x: no −0.
+  function repose({ q, flip, a = 0, v = 0, hz = 0 }, how) {
+    return {
+      left: { q: (q + (flip ? 1 : 3)) % 4, flip, a, v: hz, hz: 0 - v },
+      right: { q: (q + (flip ? 3 : 1)) % 4, flip, a, v: 0 - hz, hz: v },
+      flipH: { q, flip: !flip, a: 0 - a, v, hz: 0 - hz },
+      flipV: { q: (q + 2) % 4, flip: !flip, a: 0 - a, v: 0 - v, hz },
+    }[how];
+  }
+  // A convex polygon cut by the half-plane nx·x + ny·y <= d (Sutherland–Hodgman).
+  const clip = (poly, [nx, ny, d]) => poly.flatMap((p, i) => {
+    const q = poly[(i + 1) % poly.length], a = nx * p[0] + ny * p[1] - d, b = nx * q[0] + ny * q[1] - d;
+    const cut = (a < 0 && b > 0) || (a > 0 && b < 0) ? [[p[0] + (q[0] - p[0]) * a / (a - b), p[1] + (q[1] - p[1]) * a / (a - b)]] : [];
+    return a <= 0 ? [p, ...cut] : cut;
+  });
+  const PLANE = [[-1e7, -1e7], [1e7, -1e7], [1e7, 1e7], [-1e7, 1e7]];
+  // The polygon's point nearest (x, y), on its edges (it may be one point or a segment).
+  const nearest = (poly, x, y) => poly.reduce((best, p, i) => {
+    const q = poly[(i + 1) % poly.length], ex = q[0] - p[0], ey = q[1] - p[1], l = ex * ex + ey * ey;
+    const t = l ? clamp(((x - p[0]) * ex + (y - p[1]) * ey) / l, 0, 1) : 0, n = [p[0] + t * ex, p[1] + t * ey];
+    return !best || Math.hypot(n[0] - x, n[1] - y) < Math.hypot(best[0] - x, best[1] - y) ? n : best;
+  }, null);
+  // cropRect() on a warped photo: the box stays inside the turned photo's rect (the crop view's, which never resizes)
+  // and inside its corrected outline, 1px in so no edge pixel is drawn from outside the photo. The largest box of
+  // ratio r that fits anywhere, shrunk by zoom, as near (cx, cy) as it fits.
+  function fitRect(W, H, r, zoom, cx, cy, m) {
+    const q = [[0, 0], [W, 0], [W, H], [0, H]].map(([x, y]) => project(m, x, y));
+    const planes = [[-1, 0, 0], [1, 0, W], [0, -1, 0], [0, 1, H]].concat(q.map((A, i) => {
+      const B = q[(i + 1) % 4], ex = B[0] - A[0], ey = B[1] - A[1], l = Math.hypot(ex, ey);
+      return [ey / l, -ex / l, (ey * A[0] - ex * A[1]) / l - 1];
+    }));
+    // Where a w × ht box's centre can be: each plane moved in by the box's reach across it.
+    const reach = (w, ht) => planes.map(([nx, ny, d]) => [nx, ny, d - (Math.abs(nx) * w + Math.abs(ny) * ht) / 2]);
+    let lo = 0, hi = Math.min(H, W / r), best = reach(0, 0).reduce(clip, PLANE);
+    for (let k = 0; k < 40; k++) {
+      const mid = (lo + hi) / 2, poly = reach(r * mid, mid).reduce(clip, PLANE);
+      if (poly.length) { lo = mid; best = poly; } else hi = mid;
+    }
+    const ht = Math.max(1, Math.floor(lo / zoom)), w = Math.max(1, Math.min(Math.floor(lo * r / zoom), Math.round(r * ht)));
+    const pl = reach(w, ht), poly = pl.reduce(clip, PLANE);
+    const [px, py] = pl.every(([nx, ny, d]) => nx * cx + ny * cy <= d) ? [cx, cy] : nearest(poly.length ? poly : best, cx, cy);
+    return { x: clamp(Math.round(px - w / 2), 0, W - w), y: clamp(Math.round(py - ht / 2), 0, H - ht), w, h: ht };
+  }
 
   // ---- Layout and drawing ---------------------------------------------------
 
@@ -220,8 +296,9 @@
   }
 
   // src may be a downscaled copy of the photo; sf = src width / photo width. Export uses sf = 1, a 1:1 pixel copy.
-  // m: the photo turned or mirrored (turn() above); L.crop is a rect of the turned photo.
-  function draw(ctx, src, sf, L, paper, m = UPRIGHT) {
+  // m: the photo turned or mirrored (turn() above); L.crop is a rect of the turned photo. paint, when given, draws the
+  // photo instead (a warped export's tiles), ctx then at the turned photo's pixels.
+  function draw(ctx, src, sf, L, paper, m = UPRIGHT, paint = null) {
     const c = PAPERS[paper] || PAPERS.white;
     const { crop, b, u } = L;
     ctx.fillStyle = c.bg;
@@ -232,10 +309,13 @@
     ctx.beginPath();
     smoothRect(ctx, b, b, crop.w, crop.h, L.r, K.smooth);
     ctx.clip();
-    const s = unturn(crop, m);
     ctx.translate(b - crop.x, b - crop.y);
-    ctx.transform(...m);
-    ctx.drawImage(src, s.x * sf, s.y * sf, s.w * sf, s.h * sf, s.x, s.y, s.w, s.h);
+    if (paint) paint(ctx, crop);
+    else {
+      const s = unturn(crop, m);
+      ctx.transform(...m);
+      ctx.drawImage(src, s.x * sf, s.y * sf, s.w * sf, s.h * sf, s.x, s.y, s.w, s.h);
+    }
     ctx.restore();
     ctx.textBaseline = 'alphabetic';
     L.lines.forEach((ln) => {
@@ -248,6 +328,120 @@
       ctx.fillText(t, ln.x, ln.y);
     });
     ctx.restore();
+  }
+
+  // ---- Warped drawing (WebGL) -------------------------------------------------
+
+  // Canvas 2D can't draw a perspective, so a straightened or corrected photo is drawn by WebGL: each output pixel found
+  // in the source through one matrix, its four nearest pixels blended. The source is always a 2D canvas, so orientation
+  // and colour are what the 2D path gives, and the result goes back into a 2D canvas 1:1.
+  // shortcut: no mipmaps (WebGL1), so where a correction shrinks the photo (up to 1.75× at ±30) fine detail aliases a
+  // little; a WebGL2 mip chain if that shows.
+  const FRAG = 'precision highp float; uniform sampler2D t; uniform mat3 M; uniform float rows;'
+    + 'void main() { vec3 q = M * vec3(gl_FragCoord.x, rows - gl_FragCoord.y, 1.0); vec2 uv = q.xy / q.z;'
+    // Outside the photo, or behind the camera (a mirrored copy would show there): nothing.
+    + 'gl_FragColor = q.z > 0.0 && uv.x >= 0.0 && uv.y >= 0.0 && uv.x <= 1.0 && uv.y <= 1.0 ? texture2D(t, uv) : vec4(0.0); }';
+  const GL = {};
+  // The renderer for a colour space, made at first use: { render(src, M, w, h) }, the WebGL canvas (w × h) holding src
+  // drawn through M (row-major, from the output's pixels, top-left origin, to src as fractions of its size). null
+  // where it can't be trusted: no WebGL, no full-precision floats (Apple's medium is several pixels off at 8000px), or a
+  // probe whose colours don't come back exactly as they went in. Lost (iOS frees it in the background), it is made again.
+  function gl(colorSpace) {
+    if (!(colorSpace in GL)) { try { GL[colorSpace] = makeGL(colorSpace); } catch (e) { GL[colorSpace] = null; } }
+    return GL[colorSpace];
+  }
+  function makeGL(colorSpace) {
+    const cv = document.createElement('canvas');
+    const g = cv.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true });
+    const hp = g && g.getShaderPrecisionFormat(g.FRAGMENT_SHADER, g.HIGH_FLOAT);
+    if (!hp || hp.precision < 23) return null;
+    // A P3 photo needs both, or its numbers would be read or written as sRGB's.
+    if (colorSpace !== 'srgb' && !('unpackColorSpace' in g && 'drawingBufferColorSpace' in g)) return null;
+    if ('unpackColorSpace' in g) { g.unpackColorSpace = colorSpace; g.drawingBufferColorSpace = colorSpace; }
+    const pr = g.createProgram();
+    [[g.VERTEX_SHADER, 'attribute vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }'], [g.FRAGMENT_SHADER, FRAG]].forEach(([type, text]) => {
+      const s = g.createShader(type);
+      g.shaderSource(s, text); g.compileShader(s); g.attachShader(pr, s);
+    });
+    g.bindAttribLocation(pr, 0, 'p');
+    g.linkProgram(pr);
+    if (!g.getProgramParameter(pr, g.LINK_STATUS)) return null;
+    g.useProgram(pr);
+    g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer());
+    g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), g.STATIC_DRAW);
+    g.enableVertexAttribArray(0);
+    g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
+    g.bindTexture(g.TEXTURE_2D, g.createTexture());
+    [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]].forEach(([k, v]) => g.texParameteri(g.TEXTURE_2D, k, v));
+    g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); // as a 2D canvas holds a PNG's see-through pixels
+    g.disable(g.DITHER);
+    const uM = g.getUniformLocation(pr, 'M'), uRows = g.getUniformLocation(pr, 'rows');
+    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); delete GL[colorSpace]; });
+    function render(src, M, w, h) {
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+      if (g.drawingBufferWidth !== w || g.drawingBufferHeight !== h) throw new Error('WebGL can’t draw ' + w + ' × ' + h);
+      g.viewport(0, 0, w, h);
+      g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, src);
+      g.uniformMatrix3fv(uM, false, [M[0], M[3], M[6], M[1], M[4], M[7], M[2], M[5], M[8]]); // WebGL's are column-major
+      g.uniform1f(uRows, h);
+      g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+      if (g.isContextLost()) throw new Error('WebGL context lost');
+      return cv;
+    }
+    // The probe: four different pixels (a P3 red where P3), drawn 1:1, must read back exactly, which also catches the
+    // colour space, premultiplying, which way up, and the matrix's order.
+    const src = document.createElement('canvas'), out = document.createElement('canvas');
+    src.width = src.height = out.width = out.height = 2;
+    const sc = src.getContext('2d', { colorSpace }), oc = out.getContext('2d', { colorSpace });
+    [colorSpace === 'srgb' ? '#ff0000' : 'color(display-p3 1 0 0)', '#00ff80', '#2040c0', '#808080'].forEach((c, i) => { sc.fillStyle = c; sc.fillRect(i & 1, i >> 1, 1, 1); });
+    oc.drawImage(render(src, [0.5, 0, 0, 0, 0.5, 0, 0, 0, 1], 2, 2), 0, 0);
+    const want = sc.getImageData(0, 0, 2, 2, { colorSpace }).data, got = oc.getImageData(0, 0, 2, 2, { colorSpace }).data;
+    return want.every((v, i) => v === got[i]) ? { render } : null;
+  }
+  // The turn (turn()'s m) undone: from the turned photo's pixels back to the photo's own, as a 3×3.
+  const unturnM = ([a, b, c, d, e, f]) => [a, b, -(a * e + b * f), c, d, -(c * e + d * f), 0, 0, 1];
+  // The whole turned photo corrected (pic: turn()'s { W, H, m } with h, warp()'s), drawn from src (the photo, W × H,
+  // unturned, at any size) into out, a 2D canvas at src's scale: what the previews draw, as they draw an upright photo.
+  function correct(out, src, W, H, pic, colorSpace) {
+    const r = gl(colorSpace);
+    if (!r) throw new Error('No WebGL');
+    const sf = src.width / W, ow = Math.max(1, Math.round(pic.W * sf)), oh = Math.max(1, Math.round(pic.H * sf));
+    const M = mul(mul(mul([1 / W, 0, 0, 0, 1 / H, 0, 0, 0, 1], unturnM(pic.m)), invert(pic.h)), [pic.W / ow, 0, 0, 0, pic.H / oh, 0, 0, 0, 1]);
+    const drawn = r.render(src, M, ow, oh);
+    if (out.width !== ow || out.height !== oh) { out.width = ow; out.height = oh; }
+    const ctx = out.getContext('2d', { colorSpace });
+    ctx.clearRect(0, 0, ow, oh);
+    ctx.drawImage(drawn, 0, 0);
+    return out;
+  }
+  // draw()'s painter for a warped export: the part of the crop on ctx's canvas (a strip's rows), in 512px tiles, each
+  // from only the photo pixels under it (drawn turned, 1:1, into a small 2D canvas), so nothing holds the whole photo.
+  function tiles(img, pic, colorSpace) {
+    const r = gl(colorSpace), back = invert(pic.h), tile = document.createElement('canvas'), tc = tile.getContext('2d', { colorSpace });
+    if (!r) throw new Error('No WebGL');
+    return (ctx, crop) => {
+      const { e, f } = ctx.getTransform(), cv = ctx.canvas; // a whole-pixel translation here
+      const x0 = Math.max(crop.x, Math.floor(-e)), x1 = Math.min(crop.x + crop.w, Math.ceil(cv.width - e));
+      const y0 = Math.max(crop.y, Math.floor(-f)), y1 = Math.min(crop.y + crop.h, Math.ceil(cv.height - f));
+      for (let y = y0; y < y1; y += 512) {
+        for (let x = x0; x < x1; x += 512) {
+          const w = Math.min(512, x1 - x), h = Math.min(512, y1 - y);
+          const c = [[x, y], [x + w, y], [x, y + h], [x + w, y + h]].map(([u, v]) => project(back, u, v));
+          // The photo pixels under the tile, with 2 to spare for the blend at its edges.
+          const fx = Math.max(0, Math.floor(Math.min(...c.map((p) => p[0])) - 2)), fy = Math.max(0, Math.floor(Math.min(...c.map((p) => p[1])) - 2));
+          const fw = Math.min(pic.W, Math.ceil(Math.max(...c.map((p) => p[0])) + 2)) - fx, fh = Math.min(pic.H, Math.ceil(Math.max(...c.map((p) => p[1])) + 2)) - fy;
+          if (tile.width !== fw || tile.height !== fh) { tile.width = fw; tile.height = fh; }
+          tc.setTransform(1, 0, 0, 1, 0, 0);
+          tc.clearRect(0, 0, fw, fh);
+          tc.translate(-fx, -fy);
+          tc.transform(...pic.m);
+          const s = unturn({ x: fx, y: fy, w: fw, h: fh }, pic.m);
+          tc.drawImage(img, s.x, s.y, s.w, s.h, s.x, s.y, s.w, s.h);
+          const M = mul(mul([1 / fw, 0, -fx / fw, 0, 1 / fh, -fy / fh, 0, 0, 1], back), [1, 0, x, 0, 1, y, 0, 0, 1]);
+          ctx.drawImage(r.render(tile, M, w, h), x, y);
+        }
+      }
+    };
   }
 
   // ---- Colour ---------------------------------------------------------------
@@ -424,10 +618,12 @@
     // Lets the UI paint between pieces. Not setTimeout: Chrome slows a page's timers to one a second when it isn't
     // focused, which made an export of a second take seven.
     const pause = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
+    // o.pic: the photo as turned, flipped and warped (turn()'s, with h, warp()'s or null).
+    const pic = o.pic || { m: UPRIGHT, h: null }, paint = pic.h ? tiles(img, pic, colorSpace) : null;
     async function* strips() {
       for (let y = 0; y < L.H; y += STRIP) {
         ctx.setTransform(1, 0, 0, 1, 0, -y);
-        draw(ctx, img, 1, L, paper, o.m);
+        draw(ctx, img, 1, L, paper, pic.m, paint);
         const rgba = ctx.getImageData(0, 0, L.W, Math.min(STRIP, L.H - y), { colorSpace }).data;
         // To the encoder 64 rows at a time: a whole strip held the page still for over 100ms (the progress ring stalled).
         for (let s = 0, n = 64 * 4 * L.W; s < rgba.length; s += n) {
@@ -469,5 +665,5 @@
     return out;
   }
 
-  root.Frame = { MONO, smoothRect, str, fmtCamera, fmtArtist, fmtSettings, fmtDate, fmtTime, fmtWhen, taken, ratios, cropRect, clamp, turn, unturn, layout, limits, draw, jpegICC, pngICC, iccName, cleanJPEG, rawPreview, withOrientation, crc32, encodePNG, exportImage, output, sliceRects, fit, K, PAPERS };
+  root.Frame = { MONO, smoothRect, str, fmtCamera, fmtArtist, fmtSettings, fmtDate, fmtTime, fmtWhen, taken, ratios, cropRect, clamp, turn, unturn, warp, repose, project, invert, layout, limits, draw, gl, correct, jpegICC, pngICC, iccName, cleanJPEG, rawPreview, withOrientation, crc32, encodePNG, exportImage, output, sliceRects, fit, K, PAPERS };
 })(typeof window !== 'undefined' ? window : globalThis);

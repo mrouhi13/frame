@@ -178,9 +178,11 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
   -webkit-mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - var(--space-24)), transparent);
   mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - var(--space-24)), transparent);
 }
-/* Crop's two lines need less, so the panel hugs them and the photo takes the room. Its height
-   changes only between tabs, where the drawing changes anyway. */
-.tool--crop { height: auto; gap: var(--space-8); }
+/* Crop's and Angle's lines need less, so the panel hugs them and the photo takes the room. Its height changes only
+   between Frame and these, where the drawing changes anyway: Crop takes Angle's (its three lines, 44 + 44 + the ruler's
+   56, 8px apart, and the 24px foot), its own lines at the foot, so the crop view holds still between the two. */
+.tool--crop, .tool--angle { height: auto; gap: var(--space-8); }
+.tool--crop { min-height: 184px; justify-content: flex-end; }
 /* The Frame tool is one list: 12px between its lines' controls, 24px between its groups (Style; the paper; what it
    prints). */
 .tool--frame { gap: var(--space-4); }
@@ -264,13 +266,29 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .tile-thumb { position: absolute; top: 0; left: 0; z-index: 1; pointer-events: none; border-radius: var(--radius-md); background: var(--control);
   transition: transform 420ms var(--ease-spring), width 420ms var(--ease-spring); }
 
-/* Crop's bar: Rotate and Flip at the start, the box's way round (Portrait, Landscape) at the end, and between them
-   the box's size in pixels, or Custom's two sides. */
+/* Crop's bar: the box's size in pixels, or Custom's two sides, then its way round (Portrait, Landscape) at the end. */
 .crop-bar { gap: var(--space-8); }
 .crop-bar__size, .crop-bar > .ratio { flex: 1; min-width: 0; }
-.crop-bar__size { color: var(--ink-muted); text-align: center; font-variant-numeric: tabular-nums; }
+.crop-bar__size { color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .crop-bar > .seg { flex: none; width: 96px; }
 .crop-bar .gr-seg__opt svg { display: block; margin: auto; }
+
+/* Angle's bar: the turns at the start, the flips at the end. */
+.angle-bar { gap: var(--space-8); }
+.angle-bar > :nth-child(3) { margin-left: auto; }
+/* Straighten's and Perspective's ruler: the value over a fixed ink mark, the scale sliding under it, fading out at
+   both ends as a scroller's edge does. A horizontal drag is the ruler's; a vertical one still scrolls the panel. */
+.ruler { display: grid; justify-items: center; gap: var(--space-4); padding-bottom: var(--space-4); touch-action: pan-y; cursor: ew-resize; user-select: none; -webkit-user-select: none; }
+.ruler[inert] { opacity: .4; }
+.ruler__value { color: var(--ink); font-size: 13px; font-variant-numeric: tabular-nums; }
+.ruler__track { position: relative; width: 100%; height: 32px; overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent); mask-image: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent); }
+.ruler__scale { position: absolute; top: 0; left: 50%; margin-left: -.5px; overflow: visible; color: var(--ink-muted); }
+.ruler:not(.is-held) .ruler__scale { transition: transform var(--dur-base) var(--ease-out); }
+.ruler__scale line { stroke: currentColor; stroke-width: 1; opacity: .45; }
+.ruler__scale .ruler__major { opacity: 1; }
+.ruler__scale text { fill: currentColor; font: 400 11px/1 var(--font-mono); text-anchor: middle; }
+.ruler__mark { position: absolute; top: -2px; left: 50%; width: 2px; height: 16px; margin-left: -1px; border-radius: 1px; background: var(--ink); }
 
 /* Camera's three segments take what their words need, 4px from their edges rather than 12px, and share the rest:
    Model and exposure fits the 270px a 375px phone leaves. Its Off keeps 12px. */
@@ -499,6 +517,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
   .is-empty .stage { margin-right: var(--gutter); }
   .panel { max-width: none; min-height: 0; padding: var(--space-16) var(--gutter) 0 0; }
   .tool { height: auto; max-height: 100%; margin: 0; padding: 0 0 var(--space-24); }
+  .tool--crop { min-height: 0; } /* beside the photo, the panel's height moves nothing */
   .dock { max-width: none; padding-left: 0; }
 }
 /* Preview: the output alone, as large as the screen allows inside the safe areas. A tap anywhere (its hint line too) or Esc leaves it.

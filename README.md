@@ -10,7 +10,8 @@ It is made for an iPhone or iPad. In Safari, use Share → Add to Home Screen to
 
 ## What it does
 
-- **Crop:** to the photo's own ratio, 1:1, 4:5, 2:3, 9:16 (or the other way round) or your own. Rotate in quarter turns, and flip.
+- **Crop:** to the photo's own ratio, 1:1, 4:5, 2:3, 9:16 (or the other way round) or your own.
+- **Angle:** rotate in quarter turns either way, flip either way, straighten, and correct the perspective, vertical and horizontal. Straightening and correcting resample the photo; turns and flips move whole pixels.
 - **Frame:** the print on White, Slate, Frost, Sky or Mist paper, with four border widths and four corner sizes.
 - **Fit:** the frame's paper grows to 1:1, 4:5, 2:3 or 9:16, so the whole print shows. The photo is never cropped.
 - **Details:** camera (alone, or with its exposure), place, and a byline under the photo. The place is the street and town the photo was taken in, from its location, and can be edited. The byline, "December 2, 2026 · @you", is the photo's date and the photographer named in it, or the name you set once in Settings, and can be retyped. Each detail can be left off, and none ever runs onto a second line.
@@ -25,7 +26,7 @@ It opens JPEG, PNG and DNG. For a DNG it uses the full-size JPEG the camera stor
 
 - The photo's pixels and colours are never changed. The export is full resolution and keeps the photo's colour profile.
 - Exports carry no metadata (EXIF, GPS, XMP) unless you turn Remove metadata off.
-- If you don't crop, rotate, flip, add a frame or slice, and quality is High (or PNG is chosen), the export keeps the original JPEG data byte for byte.
+- If you don't crop, rotate, flip, straighten, correct, add a frame or slice, and quality is High (or PNG is chosen), the export keeps the original JPEG data byte for byte.
 - Export is JPEG at High, Medium or Low quality, or PNG.
 
 ## Privacy

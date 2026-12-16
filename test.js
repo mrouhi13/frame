@@ -69,6 +69,88 @@ assert.equal(F.ratios(true)[1].value, 4 / 5);
   assert.deepEqual(F.unturn({ x: 10, y: 20, w: 100, h: 50 }, F.turn(400, 300, 1).m), { x: 20, y: 190, w: 50, h: 100 });
 }
 
+// Straighten and perspective (warp): nothing at 0; otherwise the centre stays, at its own scale, and the photo's
+// outline stays a convex quad, no corner stretched past twice the centre's scale.
+{
+  const near = (p, q, e = 1e-6) => p.every((v, i) => Math.abs(v - q[i]) < e);
+  assert.equal(F.warp(400, 300), null);
+  assert.equal(F.warp(400, 300, 0, 0, 0), null);
+  const grid = [];
+  for (const a of [-45, 0, 45]) for (const v of [-30, 0, 30]) for (const hz of [-30, 0, 30]) if (a || v || hz) grid.push([a, v, hz]);
+  for (const [W, H] of [[600, 400], [400, 600], [900, 300]]) {
+    for (const p of grid) {
+      const m = F.warp(W, H, ...p), c = F.project(m, W / 2, H / 2), e = 1e-3;
+      assert.ok(near(c.slice(0, 2), [W / 2, H / 2]));
+      const dx = [F.project(m, W / 2 + e, H / 2), F.project(m, W / 2 - e, H / 2)], dy = [F.project(m, W / 2, H / 2 + e), F.project(m, W / 2, H / 2 - e)];
+      const J = [(dx[0][0] - dx[1][0]) / 2 / e, (dy[0][0] - dy[1][0]) / 2 / e, (dx[0][1] - dx[1][1]) / 2 / e, (dy[0][1] - dy[1][1]) / 2 / e];
+      assert.ok(Math.abs(J[0] * J[3] - J[1] * J[2] - 1) < 1e-6, 'unit scale at the centre ' + p);
+      const q = [[0, 0], [W, 0], [W, H], [0, H]].map(([x, y]) => F.project(m, x, y));
+      q.forEach((A, i) => {
+        const B = q[(i + 1) % 4], C = q[(i + 2) % 4];
+        assert.ok(A[2] >= 0.5 * c[2], 'a corner stretched ' + p);
+        assert.ok((B[0] - A[0]) * (C[1] - B[1]) - (B[1] - A[1]) * (C[0] - B[0]) > 0, 'convex, upright ' + p);
+      });
+      const back = F.invert(m), [x, y] = F.project(m, 123, 77);
+      assert.ok(near(F.project(back, x, y).slice(0, 2), [123, 77]));
+    }
+  }
+  // Which way: a clockwise; v widens the top, hz the right side.
+  const s = F.project(F.warp(600, 400, 10), 400, 200);
+  assert.ok(near(s.slice(0, 2), [300 + 100 * Math.cos(10 * Math.PI / 180), 200 + 100 * Math.sin(10 * Math.PI / 180)]));
+  const edge = (m, [x0, y0], [x1, y1]) => { const [a, b] = F.project(m, x0, y0), [c, d] = F.project(m, x1, y1); return Math.hypot(c - a, d - b); };
+  const v = F.warp(600, 400, 0, 10), hz = F.warp(600, 400, 0, 0, 10);
+  assert.ok(edge(v, [0, 0], [600, 0]) > edge(v, [0, 400], [600, 400]));
+  assert.ok(edge(hz, [600, 0], [600, 400]) > edge(hz, [0, 0], [0, 400]));
+
+  // A turn or a flip carries the correction along: the corrected photo, then turned, is the turned photo corrected.
+  // g: the action on the turned photo's pixels (W × H before it).
+  const at = ([a, b, c, d, e, f], [x, y]) => [a * x + c * y + e, b * x + d * y + f];
+  const g = { left: (W, H, [x, y]) => [y, W - x], right: (W, H, [x, y]) => [H - y, x], flipH: (W, H, [x, y]) => [W - x, y], flipV: (W, H, [x, y]) => [x, H - y] };
+  const shown = (p, P) => { const t = F.turn(400, 300, p.q, p.flip), m = F.warp(t.W, t.H, p.a, p.v, p.hz), u = at(t.m, P); return { t, xy: m ? F.project(m, ...u).slice(0, 2) : u }; };
+  for (let q = 0; q < 4; q++) for (const flip of [false, true]) for (const [a, v, hz] of [[0, 0, 0], [-20, 30, 0], [33, -30, 25], [0, 17, -30]]) {
+    const p = { q, flip, a, v, hz };
+    for (const how of Object.keys(g)) {
+      const p2 = F.repose(p, how);
+      for (const P of [[0, 0], [400, 300], [200, 150], [123, 77]]) {
+        const was = shown(p, P), now = shown(p2, P);
+        assert.ok(near(g[how](was.t.W, was.t.H, was.xy), now.xy, 1e-6), how + ' ' + JSON.stringify(p));
+      }
+    }
+  }
+  const p = { q: 1, flip: true, a: 5, v: -7, hz: 9 }, r = (x, how) => F.repose(x, how);
+  assert.deepEqual(r(r(r(r(p, 'right'), 'right'), 'right'), 'right'), p);
+  assert.deepEqual(r(r(p, 'left'), 'right'), p);
+  assert.deepEqual(r(r(p, 'flipV'), 'flipV'), p);
+  assert.deepEqual(r(r(p, 'flipH'), 'flipH'), p);
+
+  // The box on a straightened photo: as large as the closed form allows (within 3px under it), centred.
+  for (const a of [1, 10, 30, 45]) {
+    const t = a * Math.PI / 180, r = 1.5, b = F.cropRect(6000, 4000, 0, 1, 3000, 2000, F.warp(6000, 4000, a));
+    const most = Math.min(6000 / (r * Math.cos(t) + Math.sin(t)), 4000 / (r * Math.sin(t) + Math.cos(t)));
+    assert.ok(b.h <= most && b.h > most - 3, 'straightened ' + a + ': ' + b.h + ' of ' + most);
+    assert.ok(Math.abs(b.x + b.w / 2 - 3000) <= 1 && Math.abs(b.y + b.h / 2 - 2000) <= 1);
+  }
+  // Any box: whole pixels, its ratio, inside the turned photo and inside what the corrected photo covers.
+  const [W, H] = [6000, 4000];
+  for (const pose of grid) for (const ratio of [0, 1, 4 / 5, 16 / 9]) for (const zoom of [1, 2.5, 8]) for (const [cx, cy] of [[W / 2, H / 2], [-1e4, -1e4], [1e4, 1e4], [1e4, -1e4]]) {
+    const m = F.warp(W, H, ...pose), b = F.cropRect(W, H, ratio, zoom, cx, cy, m), back = F.invert(m), what = JSON.stringify([pose, ratio, zoom, cx, cy, b]);
+    assert.ok([b.x, b.y, b.w, b.h].every(Number.isInteger) && b.w >= 1 && b.h >= 1, what);
+    assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.w <= W && b.y + b.h <= H, what);
+    assert.ok(Math.abs(b.w - (ratio || W / H) * b.h) <= 1, what);
+    for (const [x, y] of [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]]) {
+      const u = F.project(back, x, y);
+      assert.ok(u[0] >= 0 && u[1] >= 0 && u[0] <= W && u[1] <= H, 'outside the photo ' + what);
+    }
+  }
+  // Turned right, the box turns with the photo.
+  for (const pose of [[10, 0, 0], [-4, 12, -20]]) for (const ratio of [0, 4 / 5]) {
+    const p = { q: 0, flip: false, a: pose[0], v: pose[1], hz: pose[2] }, p2 = F.repose(p, 'right');
+    const b = F.cropRect(W, H, ratio, 1.6, 2600, 1500, F.warp(W, H, p.a, p.v, p.hz));
+    const b2 = F.cropRect(H, W, ratio && 1 / ratio, 1.6, H - 1500, 2600, F.warp(H, W, p2.a, p2.v, p2.hz));
+    assert.ok(near([b2.x, b2.y, b2.w, b2.h], [H - b.y - b.h, b.x, b.h, b.w], 1.01), JSON.stringify([pose, ratio, b, b2]));
+  }
+}
+
 // Layout: no details means an even border; details add rows below the photo
 const crop = { x: 0, y: 0, w: 1000, h: 800 };
 const none = F.layout(crop, 4, {});

@@ -1,5 +1,5 @@
 // Offline: the app's own files are cached on install. Bump VERSION on every deploy.
-const VERSION = 'frame-v40';
+const VERSION = 'frame-v41';
 const FILES = [
   './', 'index.html', 'app.css', 'app.js', 'frame.js', 'jpeg.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
@@ -22,6 +22,21 @@ self.addEventListener('activate', (e) => e.waitUntil(
 // A loading page's files then come from where the page came from, for 10s: from the network (the cache only if that
 // fails) or from the cache (the network for one it lacks). Chosen per file, a weak connection mixed two deploys, and a
 // new frame.js under the old app.js broke the screen. Later fetches (a worker, a font) race as a page does.
+// A photo shared to Frame (Android's share sheet, `share_target` in the manifest; iOS gives a web app none) waits in the
+// app's own store under 'shared' (kept, in app.js), and the app, loaded again, opens it.
+self.addEventListener('fetch', (e) => {
+  if (e.request.method !== 'POST' || !new URL(e.request.url).searchParams.has('share')) return;
+  e.respondWith(e.request.formData().then((form) => new Promise((ok, no) => {
+    const file = form.get('photo'), r = indexedDB.open('frame', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kept');
+    r.onerror = () => no(r.error);
+    r.onsuccess = () => {
+      const t = r.result.transaction('kept', 'readwrite');
+      t.objectStore('kept').put({ file, name: file.name, type: file.type }, 'shared');
+      t.oncomplete = ok; t.onerror = () => no(t.error);
+    };
+  })).catch(() => {}).then(() => Response.redirect('./', 303))); // a share that can't be kept opens Frame empty
+});
 const fed = new Map(); // a loading page's id → it came from the cache
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return; // place lookups go to the network

@@ -23,7 +23,7 @@ Success means three things:
 
 Three things together set Frame apart:
 - **A measured frame.** The frame's proportions were measured from the owner's reference frames; they are not a loose template.
-- **An untouched photo.** The photo's pixels and colours pass through unchanged, and only the frame is added.
+- **An untouched photo.** The photo's pixels and colours pass through unchanged, and only the frame is added. Only Straighten and Perspective, when used, resample it.
 - **Private by default.** Removing metadata is on by default, and the work happens in the browser, with no account and no upload.
 
 ## Operating Context
@@ -36,7 +36,8 @@ Three things together set Frame apart:
 ## Capabilities and Constraints
 
 **Tools:**
-- **Crop:** to the photo's own ratio, a fixed one (1:1, 4:5, 2:3, 9:16, or turned), or a custom W:H; rotated in quarter turns, and flipped.
+- **Crop:** to the photo's own ratio, a fixed one (1:1, 4:5, 2:3, 9:16, or turned), or a custom W:H.
+- **Angle:** rotated in quarter turns either way, flipped either way, straightened (±45°), and its perspective corrected (vertical and horizontal, ±30°).
 - **Frame:** the photo alone, or the print in its frame with its caption in two mono rows on the edges (Rows) on one of five papers (White, Slate, Frost, Sky, Mist), with four border widths and four corner sizes.
 - **Fit:** the frame's paper grows to exactly 1:1, 4:5, 2:3 or 9:16, with the print centred on it. It adds paper only and never crops the photo.
 - **Details:** camera (alone, or with its settings), place, and a byline, each of which can be left off. The place, the photo's street and town, is looked up from its GPS as it opens, and can be edited. The byline starts as "{date} · {credit}": the photo's day ("December 2, 2026") and its own Artist or Copyright, else the name set once in Settings; its field takes any words, with a button that puts the photo's back. Every printed line stays one line: each field stops at what its line holds.
