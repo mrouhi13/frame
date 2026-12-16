@@ -39,7 +39,7 @@
     clean: true, format: 'jpeg', quality: 'high', appTheme: 'auto', motion: true, hinted: false, fit: 'off', paper: 'white',
     artist: '', homeHinted: false,
   };
-  // The longest credit that can be set in Settings (and taken from a photo). What the Frame tool's two lines can hold is
+  // The longest credit that can be set in Settings (and taken from a photo). What the Layout tool's two lines can hold is
   // worked out per photo (limits() in frame.js).
   const ARTIST_MAX = 30;
   // Fit: the shapes a post takes. The paper grows to the shape; the photo is never cropped.
@@ -162,11 +162,11 @@
     value && h('span', { className: 'gr-row__value' }, value),
     href && h(Ico, { name: 'external', size: 16 }));
 
-  // The tools that shape the picture, in the tab bar: Frame picks the frame or slices and holds the frame's
+  // The tools that shape the picture, in the tab bar: Layout picks the frame or slices and holds the frame's
   // details, and what the file carries lives with Export and Photo info.
   const TOOLS = [
     { id: 'crop', label: 'Crop', icon: 'crop' },
-    { id: 'frame', label: 'Frame', icon: 'frame' },
+    { id: 'frame', label: 'Layout', icon: 'frame' }, // id kept: saved edits name it
   ];
 
   // A canvas that really holds Display P3: sRGB's red reads back as about 234, 51, 35 in P3. Firefox ignores the colour
@@ -788,7 +788,7 @@
     // in frame.js, from this photo's camera and exposure).
     const lim = photo ? F.limits(photo) : { place: 0, line: 0 };
     // The Byline, under the place: "December 2, 2026 · @majid", the photo's day and who took it (its own name, else
-    // Settings'), the name left out when the two are longer than the line holds; changed in the Frame tool, for this
+    // Settings'), the name left out when the two are longer than the line holds; changed in the Layout tool, for this
     // photo alone.
     const own = photo ? [date ? F.fmtWhen(date) : '', (photo.artist || opts.artist).trim()].filter(Boolean) : [];
     const lineOwn = [own.join(' · '), own[0]].find((t) => t && Array.from(t).length <= lim.line) || '';
@@ -857,6 +857,9 @@
           at = [lg.ox + L.b, lg.oy + L.b, L.crop.w, L.crop.h];
         }
         onScreen.current = { cropView, g, at: at.map((v, i) => v / (i % 2 ? H : W)) };
+        // Reset crop sits at the photo's bottom edge: on the print, above the paper and its caption.
+        const [, y, , hh] = onScreen.current.at;
+        cv.parentElement.style.setProperty('--below', cropView ? '0%' : (1 - y - hh) * 100 + '%');
       };
       // From what is on screen, mid-ease included, on the app's ease-out (the browser's timing gives its exact curve).
       const was = onScreen.current, from = ease.current && !still() && was && was.cropView === cropView ? was.g : null;
@@ -1136,7 +1139,7 @@
       : lossless ? dots('JPEG', 'original image data', meta)
       : sliced ? dots(parts.length + ' images', fmt, parts[0].w + ' × ' + parts[0].h + ' each', meta)
       : dots(fmt, L.W + ' × ' + L.H, meta);
-    // What the print itself says about the photo, by the Frame tool's names for it: Export's note, beside the switch that
+    // What the print itself says about the photo, by the Layout tool's names for it: Export's note, beside the switch that
     // leaves the rest out of the file.
     const shows = !photo || look !== 'frame' ? [] : [place.trim() && 'place', line.trim() && 'byline',
       ((opts.show.camera && photo.camera) || (opts.show.settings && photo.settings)) && 'camera'].filter(Boolean);
@@ -1269,7 +1272,7 @@
             h(Seg, { label: 'Orientation', off: !turnable, value: way, onChange: turn, options: [{ id: 'tall', label: h(Way, { tall: true }) }, { id: 'wide', label: h(Way, {}) }] })),
           h('div', { className: 'line fitted' }, h(Seg, {
             label: 'Adjust', value: mode, onChange: setMode,
-            options: [{ id: 'crop', label: 'Crop' }, { id: 'a', label: 'Straighten' }, { id: 'v', label: 'Vertical' }, { id: 'hz', label: 'Horizontal' }],
+            options: [{ id: 'crop', label: 'Ratio' }, { id: 'a', label: 'Straighten' }, { id: 'v', label: 'Vertical' }, { id: 'hz', label: 'Horizontal' }],
           })),
           // The ratios as the photo itself, cut each way; Custom's needs two good numbers.
           mode === 'crop' ? h(Tiles, {
