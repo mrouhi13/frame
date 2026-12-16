@@ -326,8 +326,8 @@ assert.deepEqual([...F.jpegICC(Uint8Array.from([0xff, 0xd8, 0xff, ...seg(1, [5])
   assert.ok(JPEG.exifFrom(src));
   assert.deepEqual([JPEG.exifFrom(out(true, false, 1, src).bytes), out(true, false, 1, src).names], [null, ['p-clean']]);
   assert.deepEqual([out(false, false, 1, src).bytes, out(false, false, 1, src).names], [src, ['p']]);
-  assert.deepEqual([out(true).exif, out(true).names, out(true, true).names], [null, ['p-clean'], ['p-kadr']]);
-  assert.deepEqual([out(false).exif, out(false).names, out(false, true).names], [JPEG.exifFrom(src), ['p'], ['p-kadr']]);
+  assert.deepEqual([out(true).exif, out(true).names, out(true, true).names], [null, ['p-clean'], ['p-frame']]);
+  assert.deepEqual([out(false).exif, out(false).names, out(false, true).names], [JPEG.exifFrom(src), ['p'], ['p-frame']]);
   assert.deepEqual([out(true, false, 3).names, out(false, false, 2).names], [['p-1of3', 'p-2of3', 'p-3of3'], ['p-1of2', 'p-2of2']]);
 }
 

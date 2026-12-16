@@ -12,7 +12,7 @@ Photographers who share their photos from an iPhone or iPad. That means anyone, 
 
 ## Product Purpose
 
-Kadr puts a photo in a frame with its camera details below it. Kadr can also cut a photo into equal slices for a carousel, or only strip its metadata.
+Frame puts a photo in a frame with its camera details below it. Frame can also cut a photo into equal slices for a carousel, or only strip its metadata.
 
 Success means three things:
 - the frame looks finished and exact, as if it came with the photo
@@ -21,7 +21,7 @@ Success means three things:
 
 ## Positioning
 
-Three things together set Kadr apart:
+Three things together set Frame apart:
 - **A measured frame.** The frame's proportions were measured from the owner's reference frames; they are not a loose template.
 - **An untouched photo.** The photo's pixels and colours pass through unchanged, and only the frame is added. Only Straighten and Perspective, when used, resample it.
 - **Private by default.** Removing metadata is on by default, and the work happens in the browser, with no account and no upload.
@@ -29,7 +29,7 @@ Three things together set Kadr apart:
 ## Operating Context
 
 - Most people install it to the Home Screen and open it standalone, on an iPhone or iPad, in either orientation. A desktop browser is a secondary use, with drag and drop.
-- Photos come in from the Photos library or Files. For a RAW file, Kadr uses the full-size JPEG preview stored inside it.
+- Photos come in from the Photos library or Files. For a RAW file, Frame uses the full-size JPEG preview stored inside it.
 - Exports leave through the iOS share sheet, mostly to Instagram (posts, carousels, Stories) or to the Photos library.
 - After the first load it works offline.
 
@@ -54,7 +54,7 @@ Three things together set Kadr apart:
 
 **Technical limits:**
 - iOS caps a canvas near 16.7 MP, while exports reach about 35 MP, so exports are rendered and encoded in strips.
-- Kadr is a static site with no backend, open source under the MIT licence. It is served from Cloudflare Pages, at https://griii.pages.dev/.
+- Frame is a static site with no backend, open source under the MIT licence. It is served from Cloudflare Pages, at https://griii.pages.dev/.
 
 **Network:** when a photo with GPS opens, and when its locate button is tapped, its coordinates are sent to OpenStreetMap Nominatim to look up a place name. This is the only data that leaves the device. The open photo and its edits are kept on the device (IndexedDB) so a relaunch opens where it was left; Close removes them.
 
@@ -63,7 +63,7 @@ Three things together set Kadr apart:
 
 ## Brand Commitments
 
-- The product's name is Kadr (Persian کادر, the frame of a shot). It never appears on the photo or the paper; only in an export's file name (a framed one ends `-kadr`) and, when metadata is kept on a drawn export, as its EXIF Software.
+- The product's name is Frame.
 - The app's interface uses the owner's GR III design system, a copy of which lives in `vendor/`.
 - The frame's border and corners follow the owner's reference frames, whose measurements are recorded as `K` in `frame.js`.
 
@@ -74,7 +74,7 @@ Three things together set Kadr apart:
 
 ## Product Principles
 
-1. **The photo is untouchable.** Kadr adds a frame around the photo and never alters the photo itself.
+1. **The photo is untouchable.** Frame adds a frame around the photo and never alters the photo itself.
 2. **Private by default.** Anything that leaves the device or stays in the file is visible to the person and under their control.
 3. **Faithful over flexible.** Matching the owner's reference frames precisely matters more than adding styling options.
 4. **Phone in hand first.** Every flow works one-handed on an iPhone, and adapts to landscape and iPad. Desktop is a bonus.

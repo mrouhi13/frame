@@ -1,4 +1,4 @@
-// Kadr: the app screen, built from the GR III components (window.GR3) and its own shell (dock, sheet, notice).
+// Frame: the app screen, built from the GR III components (window.GR3) and its own shell (dock, sheet, notice).
 (function () {
   'use strict';
   const { useState, useEffect, useLayoutEffect, useRef } = React;
@@ -61,11 +61,11 @@
   // way there by hand, as each browser words it (from iOS 26 the UA's OS version is frozen, so Safari's own is read).
   function homeHint() {
     if (INSTALLED) return null;
-    if (installer) return { icon: 'plus', title: 'Install Kadr', note: 'It opens as an app and works offline.', action: 'Install' };
+    if (installer) return { icon: 'plus', title: 'Install Frame', note: 'It opens as an app and works offline.', action: 'Install' };
     if (!IOS) return null;
-    const ua = navigator.userAgent, safari = +(ua.match(/Version\/(\d+)/) || [])[1] || 0, title = 'Add Kadr to your Home Screen';
+    const ua = navigator.userAgent, safari = +(ua.match(/Version\/(\d+)/) || [])[1] || 0, title = 'Add Frame to your Home Screen';
     // An app's own browser (Instagram, Facebook…) can't add to the Home Screen; the Google app says Safari but isn't.
-    if (!/Safari\//.test(ua) || /GSA\//.test(ua)) return { icon: 'compass', title: 'Open Kadr in Safari', note: 'Then add it to your Home Screen.' };
+    if (!/Safari\//.test(ua) || /GSA\//.test(ua)) return { icon: 'compass', title: 'Open Frame in Safari', note: 'Then add it to your Home Screen.' };
     if (/CriOS/.test(ua)) return { icon: 'share', title, note: 'Tap Share › Add to Home Screen.' };
     if (/EdgiOS|FxiOS|OPiOS|OPT\/|DuckDuckGo/.test(ua)) return { icon: 'share', title, note: 'Open the menu › Share › Add to Home Screen.' };
     if (!/iPhone|iPod/.test(ua)) return { icon: 'share', title, note: safari >= 27 ? 'Tap Share › View More › Add to Home Screen.' : safari === 26 ? 'Tap Share › More › Add to Home Screen.' : 'Tap Share › Add to Home Screen.' };
@@ -76,7 +76,7 @@
   const PAPERS = [['white', 'White'], ['black', 'Slate'], ['paper', 'Frost'], ['blue', 'Sky'], ['mist', 'Mist']];
   // Border and Corners in four steps: none, half the measured, the measured (the default, Medium), half as much again.
   const steps = (v, names) => [0, 0.5, 1, 1.5].map((f, i) => ({ id: String(+(v * f).toFixed(2)), label: names[i] }));
-  const REPO = 'https://github.com/mrouhi13/kadr';
+  const REPO = 'https://github.com/mrouhi13/frame';
   // The sheet's faces and their titles.
   const SHEETS = { export: 'Export', info: 'Photo info', settings: 'Settings' };
   const EXPOSURE_PROGRAMS = { 1: 'Manual', 2: 'Program', 3: 'Aperture priority', 4: 'Shutter priority', 5: 'Creative', 6: 'Action', 7: 'Portrait', 8: 'Landscape' };
@@ -617,9 +617,9 @@
         looked.current = null; // even if this photo is never looked up (no GPS), the last one's answer can't land
       } catch (err) {
         if (was) return kept.forget(); // a kept photo that no longer opens is dropped quietly
-        // The browser's own words, so a failure on a phone can be told apart from a file Kadr doesn't open.
+        // The browser's own words, so a failure on a phone can be told apart from a file Frame doesn't open.
         const why = err && err.message ? ' The browser said: ' + String(err.message).slice(0, 140) : '';
-        if (shown.current === file) fail('Couldn’t open this photo.', 'Kadr opens JPEG, PNG and DNG.' + why);
+        if (shown.current === file) fail('Couldn’t open this photo.', 'Frame opens JPEG, PNG and DNG.' + why);
       } finally {
         if (shown.current === file) setLoading('');
       }
@@ -1209,9 +1209,9 @@
     return h('div', { className: 'app' + (photo ? '' : ' is-empty') + (preview ? ' is-preview' : ''), onClick: preview ? () => showPreview(false) : undefined },
       h('input', { ref: input, type: 'file', accept: 'image/jpeg,image/png,image/x-adobe-dng,.dng', hidden: true, onChange: choose }),
       // The top band: the photo's name, with what the original carries (its own sheet) and Close, back to the empty
-      // screen, on the trailing edge. With no photo, Kadr and Settings: the app's own choices wait there.
+      // screen, on the trailing edge. With no photo, Frame and Settings: the app's own choices wait there.
       h('header', { className: 'top' },
-        h('h1', null, photo ? photo.name : 'Kadr'),
+        h('h1', null, photo ? photo.name : 'Frame'),
         h('div', { className: 'top__actions' },
           h(G.IconButton, { icon: 'settings', label: 'Settings', 'aria-haspopup': 'dialog', onClick: () => openSheet('settings') }),
           photo && h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': 'Photo info', 'aria-haspopup': 'dialog', onClick: () => openSheet('info') }, h(Ico, { name: 'info' })),
@@ -1474,7 +1474,7 @@
           h(G.ListGroup, null,
             version && h(Row, { icon: 'tag', title: 'Version', value: version }),
             h(Row, { icon: 'user', title: 'Made by Majid Rouhi', sub: 'github.com/mrouhi13', href: 'https://github.com/mrouhi13' }),
-            h(Row, { icon: 'code', title: 'Source code', sub: 'github.com/mrouhi13/kadr', href: REPO }),
+            h(Row, { icon: 'code', title: 'Source code', sub: 'github.com/mrouhi13/frame', href: REPO }),
             h(Row, { icon: 'license', title: 'Licence', sub: 'MIT', href: REPO + '/blob/main/LICENSE' }),
             h(Row, { icon: 'bug', title: 'Report a problem', sub: 'GitHub issues', href: REPO + '/issues' })),
           // What matters most first: where the photos go. Then the terms, and at the foot the colophon.

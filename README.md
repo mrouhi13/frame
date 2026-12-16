@@ -1,8 +1,8 @@
-# Kadr
+# Frame
 
-Kadr puts a photo in a clean frame with its camera details below it. It can also cut a photo into equal slices for a carousel, or only strip its metadata.
+Frame puts a photo in a clean frame with its camera details below it. It can also cut a photo into equal slices for a carousel, or only strip its metadata.
 
-<p align="center"><img src="docs/app-crop.jpg" width="203" alt="Kadr on an iPhone, in the Crop tool: the photo with a 16:9 crop box over it, Rotate, Flip and the box's size under it, the ratio tiles (the photo cut each way), and the tab bar and Export at the bottom."> <img src="docs/export.jpg" width="560" alt="A photo of a steel stair tower against a blue sky, in a white frame. Under it: RICOH GR III, then 28mm, f/2.8, 1/60s, ISO 160 on the left and Berlin, Germany, Dec 2026 on the right."></p>
+<p align="center"><img src="docs/app-crop.jpg" width="203" alt="Frame on an iPhone, in the Crop tool: the photo with a 16:9 crop box over it, Rotate, Flip and the box's size under it, the ratio tiles (the photo cut each way), and the tab bar and Export at the bottom."> <img src="docs/export.jpg" width="560" alt="A photo of a steel stair tower against a blue sky, in a white frame. Under it: RICOH GR III, then 28mm, f/2.8, 1/60s, ISO 160 on the left and Berlin, Germany, Dec 2026 on the right."></p>
 
 **Open it:** https://griii.pages.dev/
 
@@ -24,13 +24,13 @@ It opens JPEG, PNG and DNG. For a DNG it uses the full-size JPEG the camera stor
 ## Your photo stays as it is
 
 - The photo's pixels and colours are never changed. The export is full resolution and keeps the photo's colour profile.
-- Exports carry no metadata (EXIF, GPS, XMP) unless you turn Remove metadata off. Then they keep the original's, with Kadr named as the software, unless the export is the original JPEG untouched.
+- Exports carry no metadata (EXIF, GPS, XMP) unless you turn Remove metadata off.
 - If you don't crop, rotate, flip, straighten, correct, add a frame or slice, and quality is High (or PNG is chosen), the export keeps the original JPEG data byte for byte.
 - Export is JPEG at High, Medium or Low quality, or PNG.
 
 ## Privacy
 
-Everything happens in your browser: no account, no upload, no tracking. The photo you have open is kept on your device, so it is still there when you come back; Close removes it. The one exception: when you open a photo with a GPS position, Kadr sends that position to [OpenStreetMap Nominatim](https://nominatim.org) to look up the place name, and again if you tap the locate button beside Place.
+Everything happens in your browser: no account, no upload, no tracking. The photo you have open is kept on your device, so it is still there when you come back; Close removes it. The one exception: when you open a photo with a GPS position, Frame sends that position to [OpenStreetMap Nominatim](https://nominatim.org) to look up the place name, and again if you tap the locate button beside Place.
 
 ## Development
 
@@ -42,7 +42,7 @@ node test.js                                   # checks frame.js
 node test-jpeg.js                              # checks jpeg.js
 ```
 
-A push to `main` deploys to Cloudflare Pages. Bump `VERSION` in `sw.js` with every change, or installed copies keep the old files. [AGENTS.md](AGENTS.md) explains how the code is laid out and the rules it keeps. [DESIGN.md](DESIGN.md) is the design system, and [PRODUCT.md](PRODUCT.md) says what Kadr is for.
+A push to `main` deploys to Cloudflare Pages. Bump `VERSION` in `sw.js` with every change, or installed copies keep the old files. [AGENTS.md](AGENTS.md) explains how the code is laid out and the rules it keeps. [DESIGN.md](DESIGN.md) is the design system, and [PRODUCT.md](PRODUCT.md) says what Frame is for.
 
 ## Credits
 

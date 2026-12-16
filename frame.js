@@ -658,13 +658,12 @@
   // What an export carries and what it is called: the one place Remove metadata (clean) applies. src: the original file;
   // jpeg: its bytes when the export reuses them (the lossless path), else null and the export is drawn; framed: paper
   // around the photo; n: how many images (slices). Gives the lossless path's bytes, or the EXIF a drawn export embeds
-  // (null for none), and one name per image, without its extension: "-clean" only on a file that carries no metadata,
-  // "-kadr" (the app's name) on a framed one.
+  // (null for none), and one name per image, without its extension: "-clean" only on a file that carries no metadata.
   function output({ name, src, jpeg, clean, framed, n }) {
     if (jpeg) return { bytes: clean ? cleanJPEG(jpeg) : jpeg, names: [name + (clean ? '-clean' : '')] };
     return {
       exif: clean ? null : root.JPEG.exifFrom(src),
-      names: Array.from({ length: n }, (_, i) => name + (n > 1 ? '-' + (i + 1) + 'of' + n : framed ? '-kadr' : clean ? '-clean' : '')),
+      names: Array.from({ length: n }, (_, i) => name + (n > 1 ? '-' + (i + 1) + 'of' + n : framed ? '-frame' : clean ? '-clean' : '')),
     };
   }
 
