@@ -80,10 +80,10 @@ function readTIFF(t) { // { ifd0, exif, gps }, each { tag: [type, ...values], ne
 }
 const tiffOf = (buf) => (buf[0] === 0xff ? segments(Buffer.from(buf.buffer, buf.byteOffset, buf.length)).find(([m, b]) => m === 0xe1 && b.toString('latin1', 0, 6) === 'Exif\0\0')[1].subarray(6) : buf);
 const pick = (o, keep = () => true) => Object.fromEntries(Object.entries(o).filter(([k, v]) => k !== 'next' && keep(+k, v)));
-// What exifFrom must keep: the named IFD0 tags plus Orientation 1, the Exif IFD bar MakerNote, Interop and big UNDEFINEDs, all of GPS.
+// What exifFrom must keep: the named IFD0 tags plus Orientation 1 and Software Kadr, the Exif IFD bar MakerNote, Interop and big UNDEFINEDs, all of GPS.
 function expected(src) {
   return {
-    ifd0: { ...pick(src.ifd0, (k) => [0x010e, 0x010f, 0x0110, 0x0131, 0x0132, 0x013b, 0x8298].includes(k)), 0x0112: [3, 1] },
+    ifd0: { ...pick(src.ifd0, (k) => [0x010e, 0x010f, 0x0110, 0x0132, 0x013b, 0x8298].includes(k)), 0x0112: [3, 1], 0x0131: [2, ...Buffer.from('Kadr\0')] },
     exif: pick(src.exif, (k, [type, ...vals]) => k !== 0x927c && k !== 0xa005 && !(type === 7 && vals.length > 64)),
     gps: pick(src.gps),
   };

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "generatedAt": "2026-12-11T12:44:02Z",
-  "title": "Design System: Frame",
+  "title": "Design System: Kadr",
   "extensions": {
     "colorMeta": {
       "canvas": {
@@ -403,7 +403,7 @@
     "typographyMeta": {
       "display": {
         "displayName": "Display",
-        "purpose": "The title in the top band, which names the photo (Frame, with none open)."
+        "purpose": "The title in the top band, which names the photo (Kadr, with none open)."
       },
       "headline": {
         "displayName": "Headline",
@@ -569,7 +569,7 @@
       "name": "Top band",
       "kind": "nav",
       "refersTo": "icon-button-top",
-      "description": "The photo's band: the photo's name in Display type over the output's size in mono, then Settings, Photo info and Close as 36px surface-2 icon buttons, 8px apart, on the trailing edge. With no photo: Frame and Settings.",
+      "description": "The photo's band: the photo's name in Display type over the output's size in mono, then Settings, Photo info and Close as 36px surface-2 icon buttons, 8px apart, on the trailing edge. With no photo: Kadr and Settings.",
       "html": "<header class=\"ds-top\"><div class=\"ds-top__band\"><h1>R0002862</h1><div class=\"ds-top__actions\"><button type=\"button\" class=\"ds-icon-btn\" aria-label=\"Settings\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065z\"/><path d=\"M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0\"/></svg></button><button type=\"button\" class=\"ds-icon-btn\" aria-label=\"Photo info\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0\"/><path d=\"M12 8h.01\"/><path d=\"M11 12h1v4h1\"/></svg></button><button type=\"button\" class=\"ds-icon-btn\" aria-label=\"Close photo\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M18 6 6 18\"/><path d=\"M6 6l12 12\"/></svg></button></div></div><p class=\"ds-meta\">4480 × 6940</p></header>",
       "css": ".ds-top { color: var(--ink); } .ds-top__band { display: flex; align-items: center; gap: var(--space-12); height: 52px; padding: 0 16px 0 20px; } .ds-top__band > .ds-icon-btn { flex: none; margin-left: -4px; } .ds-top h1 { flex: 1; min-width: 0; margin: 0; font: 700 28px/34px var(--font-sans); letter-spacing: -.02em; } .ds-top__actions { display: flex; gap: var(--space-8); } .ds-meta { margin: 4px 0 0; padding: 0 20px; font: 400 11px/16px var(--font-mono); color: var(--ink-muted); white-space: nowrap; } .ds-icon-btn { appearance: none; position: relative; display: inline-grid; place-items: center; width: var(--size-control); height: var(--size-control); padding: 0; box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--radius-full); background-color: var(--surface-2); color: var(--ink); cursor: pointer; transition: scale 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-icon-btn::after { content: \"\"; position: absolute; inset: -5px; } .ds-icon-btn:active { scale: .97; background-image: linear-gradient(var(--press, #0000001f), var(--press, #0000001f)); }"
     },
@@ -577,7 +577,7 @@
       "name": "Shape tiles",
       "kind": "custom",
       "refersTo": "tile",
-      "description": "A choice of shape shown as the shape: equal columns, each a picture over its name in Muted Ink; the chosen one Ink at 600 on a control-grey 12px marker that springs to it. Crop ratios are the photo itself cut each way (long side 40px, a hairline edge; the chosen one shows the box as it moves), a contact sheet to choose from. Fit's are glyphs: the paper as a 1.5px outline at its shape (long side 24px in a 28px box) with the photo filled inside. With Slice, Shape's tiles (1:1, 4:5, 3:4) are the photo cut into the images each shape gives, the cuts drawn on it. Under a hovering pointer a muted tile comes up to Ink. Frame has no chips and no sliders.",
+      "description": "A choice of shape shown as the shape: equal columns, each a picture over its name in Muted Ink; the chosen one Ink at 600 on a control-grey 12px marker that springs to it. Crop ratios are the photo itself cut each way (long side 40px, a hairline edge; the chosen one shows the box as it moves), a contact sheet to choose from. Fit's are glyphs: the paper as a 1.5px outline at its shape (long side 24px in a 28px box) with the photo filled inside. With Slice, Shape's tiles (1:1, 4:5, 3:4) are the photo cut into the images each shape gives, the cuts drawn on it. Under a hovering pointer a muted tile comes up to Ink. Kadr has no chips and no sliders.",
       "html": "<div class=\"ds-tiles\" role=\"radiogroup\" aria-label=\"Crop ratio\"><button type=\"button\" class=\"ds-tile is-active\" role=\"radio\" aria-checked=\"true\"><svg width=\"28\" height=\"28\" viewBox=\"0 0 28 28\" aria-hidden=\"true\"><rect x=\"6.00\" y=\"2.00\" width=\"16.00\" height=\"24.00\" rx=\"2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"/></svg><span>Original</span></button><button type=\"button\" class=\"ds-tile\" role=\"radio\" aria-checked=\"false\"><svg width=\"28\" height=\"28\" viewBox=\"0 0 28 28\" aria-hidden=\"true\"><rect x=\"2.00\" y=\"2.00\" width=\"24.00\" height=\"24.00\" rx=\"2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"/></svg><span>1:1</span></button><button type=\"button\" class=\"ds-tile\" role=\"radio\" aria-checked=\"false\"><svg width=\"28\" height=\"28\" viewBox=\"0 0 28 28\" aria-hidden=\"true\"><rect x=\"4.40\" y=\"2.00\" width=\"19.20\" height=\"24.00\" rx=\"2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"/></svg><span>4:5</span></button><button type=\"button\" class=\"ds-tile\" role=\"radio\" aria-checked=\"false\"><svg width=\"28\" height=\"28\" viewBox=\"0 0 28 28\" aria-hidden=\"true\"><rect x=\"6.00\" y=\"2.00\" width=\"16.00\" height=\"24.00\" rx=\"2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"/></svg><span>2:3</span></button><button type=\"button\" class=\"ds-tile\" role=\"radio\" aria-checked=\"false\"><svg width=\"28\" height=\"28\" viewBox=\"0 0 28 28\" aria-hidden=\"true\"><rect x=\"7.25\" y=\"2.00\" width=\"13.50\" height=\"24.00\" rx=\"2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"/></svg><span>9:16</span></button><button type=\"button\" class=\"ds-tile\" role=\"radio\" aria-checked=\"false\"><svg width=\"28\" height=\"28\" viewBox=\"0 0 28 28\" aria-hidden=\"true\"><rect x=\"2.00\" y=\"5.00\" width=\"24.00\" height=\"18.00\" rx=\"2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-dasharray=\"3 2.5\"/></svg><span>Custom</span></button></div>",
       "css": ".ds-tiles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); color: var(--ink-muted); } .ds-tile { appearance: none; display: grid; justify-items: center; gap: var(--space-4); min-width: 0; margin: 0; padding: var(--space-6) 0 var(--space-8); border: 0; border-radius: var(--radius-md); background: none; color: inherit; font: 500 12px/16px var(--font-sans); letter-spacing: .01em; white-space: nowrap; cursor: pointer; transition: scale 150ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-tile svg { display: block; } .ds-tile.is-active { background: var(--control); color: var(--ink); font-weight: 600; } .ds-tile:active { scale: .97; } @media (hover: hover) { .ds-tile:not(.is-active):hover { color: var(--ink); } }"
     },
@@ -648,7 +648,7 @@
   ],
   "narrative": {
     "northStar": "The Quiet Viewfinder",
-    "overview": "Frame is a dark, monochrome instrument that steps back so the photo leads. The photo is the biggest thing on every screen, and everything else sits low and quiet around it: one row of tools, a short readout in mono, and a floating tab bar that never moves. The controls are there when the thumb goes looking for them, and they disappear into the near-black the rest of the time.\n\nThe interface wears the owner's GR III design system. Colour comes in tonal layers, each a step lighter than the one beneath it and edged with a hairline. Ink is the only accent: selected and primary use the inverse fill, so hue only ever signals an error. Everything is set at phone scale and feels installed, not browsed: no page zoom, no selectable text, no white launch flash, sheets that rise, a notice that springs in. The Settings sheet offers Auto, Dark and Light; Auto follows the system, and Dark is the fallback.\n\nMinimal is the first rule, in the owner's words: no extra control, text or feature. Each tool shows only what it needs. An option that depends on another folds away until it applies, and a hint disappears once its gesture has been learned.",
+    "overview": "Kadr is a dark, monochrome instrument that steps back so the photo leads. The photo is the biggest thing on every screen, and everything else sits low and quiet around it: one row of tools, a short readout in mono, and a floating tab bar that never moves. The controls are there when the thumb goes looking for them, and they disappear into the near-black the rest of the time.\n\nThe interface wears the owner's GR III design system. Colour comes in tonal layers, each a step lighter than the one beneath it and edged with a hairline. Ink is the only accent: selected and primary use the inverse fill, so hue only ever signals an error. Everything is set at phone scale and feels installed, not browsed: no page zoom, no selectable text, no white launch flash, sheets that rise, a notice that springs in. The Settings sheet offers Auto, Dark and Light; Auto follows the system, and Dark is the fallback.\n\nMinimal is the first rule, in the owner's words: no extra control, text or feature. Each tool shows only what it needs. An option that depends on another folds away until it applies, and a hint disappears once its gesture has been learned.",
     "keyCharacteristics": [
       "Minimal: no extra control, text or feature",
       "Quiet: monochrome chrome; the photo is the only colour on screen",
@@ -669,7 +669,7 @@
       },
       {
         "name": "The 11px Floor Rule",
-        "body": "No interface text is smaller than 11px, Apple's smallest text style. The app locks page zoom, so nobody can enlarge what is too small. GR III sets subs at 10.5px, labels at 9.5px and mono at 10px; Frame raises them in app.css and leaves vendor/ as it is.",
+        "body": "No interface text is smaller than 11px, Apple's smallest text style. The app locks page zoom, so nobody can enlarge what is too small. GR III sets subs at 10.5px, labels at 9.5px and mono at 10px; Kadr raises them in app.css and leaves vendor/ as it is.",
         "section": "typography"
       },
       {
@@ -689,7 +689,7 @@
       }
     ],
     "dos": [
-      "Do build from the GR III components (window.GR3) and tokens. Frame's own CSS is for layout, the tab bar, the sheet, the notice, the overlays and motion.",
+      "Do build from the GR III components (window.GR3) and tokens. Kadr's own CSS is for layout, the tab bar, the sheet, the notice, the overlays and motion.",
       "Do keep the photo the largest thing on screen. The phone's tool panel holds a fixed height so the photo never jumps as tabs change.",
       "Do set every readout in JetBrains Mono, with spaced middle dots between values: \"JPEG · 6720 × 5598 · no metadata\". A readout that wraps breaks after a dot, never inside a value (dots() in app.js), and any text that wraps leaves no lone word on its last line (text-wrap: pretty).",
       "Do make what a finger presses a pill or circle that presses in to 0.97 (buttons, icon buttons, Export); shape tiles press in too; tabs take an ink wash instead.",

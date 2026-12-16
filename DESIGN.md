@@ -1,5 +1,5 @@
 ---
-name: Frame
+name: Kadr
 description: Frames a photo with its camera details, slices it, or removes its metadata.
 colors:
   canvas: "#0a0a0a"
@@ -207,13 +207,13 @@ components:
     typography: "{typography.sub}"
 ---
 
-# Design System: Frame
+# Design System: Kadr
 
 ## Overview
 
 **Creative North Star: "The Quiet Viewfinder"**
 
-Frame is a dark, monochrome instrument that steps back so the photo leads. The photo is the biggest thing on every screen, and everything else sits low and quiet around it: one row of tools, a short readout in mono, and a floating tab bar that never moves. The controls are there when the thumb goes looking for them, and they disappear into the near-black the rest of the time.
+Kadr is a dark, monochrome instrument that steps back so the photo leads. The photo is the biggest thing on every screen, and everything else sits low and quiet around it: one row of tools, a short readout in mono, and a floating tab bar that never moves. The controls are there when the thumb goes looking for them, and they disappear into the near-black the rest of the time.
 
 The interface wears the owner's GR III design system. Colour comes in tonal layers, each a step lighter than the one beneath it and edged with a hairline. Ink is the only accent: selected and primary use the inverse fill, so hue only ever signals an error. Everything is set at phone scale and feels installed, not browsed: no page zoom, no selectable text, no white launch flash, sheets that rise, a notice that springs in. The Settings sheet offers Auto, Dark and Light; Auto follows the system, and Dark is the fallback.
 
@@ -246,7 +246,7 @@ The palette is monochrome: warm off-white on near-black, the two swapping places
 - **Signal Red** (danger): error words in a tool (the custom ratio's), a failure notice's title and glyph, and the edge of the field at fault. It always comes with words.
 
 ### Print colours
-The frame Frame exports has its own fixed colours, set in `PAPERS` in `frame.js`. The interface's theme never changes them; Colour in the Layout tool chooses the paper, and each paper brings its ink (the caption's first line) and muted ink (the lines under it, at least 4.5:1 on its paper).
+The frame Kadr exports has its own fixed colours, set in `PAPERS` in `frame.js`. The interface's theme never changes them; Colour in the Layout tool chooses the paper, and each paper brings its ink (the caption's first line) and muted ink (the lines under it, at least 4.5:1 on its paper).
 - **White** (the default): paper `{colors.print-paper-light}`, the first line in `{colors.print-ink-light}`, the rest in `{colors.print-muted-light}`.
 - **Slate** (`black`): matte near-black paper as it prints, on the pair's middle hue (216), so a dark photo keeps its edge: paper #20282a, ink #eaf0f1, muted #979ea0.
 - **Frost** (`paper`): a cool white a step under White, on the same hue: #e9f1f3, ink #121718, muted #656d6f.
@@ -266,7 +266,7 @@ The frame Frame exports has its own fixed colours, set in `PAPERS` in `frame.js`
 **Character:** Inter carries the interface at small phone sizes. JetBrains Mono carries everything a camera or a file reports: dimensions, format, size, the export percentage, and the camera's name and exposure on the print. On the print Inter carries the words a person would say: the place, when, the credit. Persian falls to Vazirmatn (OFL), before any system font: after either face in the app, after Inter on the print (the title and words). Its 500 face also answers 600 and 700, so a Persian title is never a synthetic bold.
 
 ### Hierarchy
-- **Display** (700, 28px/34px, −0.02em): the title in the top band, which names the photo (Frame, with none open).
+- **Display** (700, 28px/34px, −0.02em): the title in the top band, which names the photo (Kadr, with none open).
 - **Headline** (700, 16px/20px): the sheet's title ("Export", "Photo info" or "Settings").
 - **Body** (400, 13px/18px): row and line titles, field text and the empty state's title (that one at 600).
 - **Control** (500, 12px/16px): buttons, segments and shape tiles' names, and the hints over the photo and under the preview. A selected segment or tile and the current tab's name set 600.
@@ -282,7 +282,7 @@ On the frame, every size is a percentage of the photo's width (`K` in `frame.js`
 - **Spacing:** capitals are 0.73 of the type size. The first row's capitals 5.2% below the photo, rows 3.9% apart (baseline to baseline), the paper ending 5.4% under the last; at least 4% between a row's two sides. A line is cut short 1.33% in from the photo's edges, and never nearer the paper's edge than 5.2% (so 2.2% in at Thin, 5.2% from the paper's with no border).
 
 ### Named Rules
-**The 11px Floor Rule.** No interface text is smaller than 11px, Apple's smallest text style. The app locks page zoom, so nobody can enlarge what is too small. GR III sets subs at 10.5px, labels at 9.5px and mono at 10px; Frame raises them in `app.css` and leaves `vendor/` as it is.
+**The 11px Floor Rule.** No interface text is smaller than 11px, Apple's smallest text style. The app locks page zoom, so nobody can enlarge what is too small. GR III sets subs at 10.5px, labels at 9.5px and mono at 10px; Kadr raises them in `app.css` and leaves `vendor/` as it is.
 
 **The Mono Is Never Bold Rule.** JetBrains Mono goes up to 500 and no further. On the print the camera's name leads at 500, everything else at 400.
 
@@ -297,7 +297,7 @@ The screen is one editor stacked top to bottom, after an iOS pushed page and tab
 - the current tool
 - the tab bar (Crop, Layout) and Export, which opens the Export sheet
 
-With no photo, the screen is the title (Frame), Settings and the empty state's button: no Photo info, no Close, no tab bar, no Export. Settings stays in the top band with a photo open, so the credit can be set without closing it. A new photo starts fresh: Crop, the whole photo, the frame at its measured defaults, Slices at 3, Remove metadata on. The photo left open comes back at the next launch as it was left; Close forgets it, with Undo in the notice.
+With no photo, the screen is the title (Kadr), Settings and the empty state's button: no Photo info, no Close, no tab bar, no Export. Settings stays in the top band with a photo open, so the credit can be set without closing it. A new photo starts fresh: Crop, the whole photo, the frame at its measured defaults, Slices at 3, Remove metadata on. The photo left open comes back at the next launch as it was left; Close forgets it, with Undo in the notice.
 
 Only the tool panel scrolls. The document never scrolls or zooms.
 
@@ -312,7 +312,7 @@ Only the tool panel scrolls. The document never scrolls or zooms.
 - The whole layout is at most 1440px wide.
 - Settings opens as a right-hand panel (400px, 16px from the right edge), as it does on any screen from 740px wide.
 
-**Desk (1180px and wider, not a touch screen):** the same layout with 64px gutters, the top band 16px lower. Frame has no sidebar to push its content in, so its gutter does that work.
+**Desk (1180px and wider, not a touch screen):** the same layout with 64px gutters, the top band 16px lower. Kadr has no sidebar to push its content in, so its gutter does that work.
 
 **Safe areas are physical edges.** Each piece of chrome adds the inset of the edge it touches. The tab bar floats `max(12px, inset − 13px)` above the bottom edge, in the home indicator's band. The notice sits 8px under the status bar, and the sheet floats 8px from the sides and the bottom.
 
@@ -321,12 +321,12 @@ Only the tool panel scrolls. The document never scrolls or zooms.
 - 12px between a tool's controls, 24px between the Layout list's groups (Style; the paper; what it prints); 24px above a sheet's section label, 12px under it.
 - 10px above and below a row's 36px control; a tool's line is 44px, its control centred.
 - 14px inside rows, and between a title and its control.
-- Screen gutters of 16px, 32px from 740px wide, and 64px on a desk (1180px and wider, not a touch screen), where the top band also sits 16px lower: Frame has no sidebar pushing its content in. Plus the side safe areas.
+- Screen gutters of 16px, 32px from 740px wide, and 64px on a desk (1180px and wider, not a touch screen), where the top band also sits 16px lower: Kadr has no sidebar pushing its content in. Plus the side safe areas.
 - 24px around groups and the sheet.
 
 ## Elevation & Depth
 
-Frame is flat. Depth comes from tonal layers, each with its 1px hairline, never from shadows. There are two exceptions:
+Kadr is flat. Depth comes from tonal layers, each with its 1px hairline, never from shadows. There are two exceptions:
 - the photo sits on a hairline ring so it holds its edge on the canvas
 - the crop handles cast a dark halo so they read on any photo
 
@@ -364,7 +364,7 @@ Tactile pills that press in under the thumb.
 - **Hover:** under a pointer that hovers (a mouse, a trackpad), a muted choice comes up to Ink: an unselected tab, shape tile or segment, and a field's Clear. Nothing else changes; a phone never shows it.
 
 ### Shape tiles
-Frame has no chips. A choice of shape is shown as the shape.
+Kadr has no chips. A choice of shape is shown as the shape.
 - **Style:** equal columns across the line, no track. Each tile is a picture over its name in Control type, in Muted Ink.
 - **Crop ratios: the photo itself.** Original, 1:1, the presets in their current orientation (4:5, 2:3, 9:16 or 5:4, 3:2, 16:9) and Custom, each the photo cut that way, its long side 40px, 2px corners, edged in a Hairline so a dark photo holds its shape on the dark canvas. The chosen one shows the box itself as it moves; the others show the centred cut a tap would give. A contact sheet of the photo: the choice is made by looking at what each ratio keeps. Custom with bad numbers draws a dashed outline instead.
 - **Shape** (in the Layout list with Slice, after Slices): 1:1, 4:5, 3:4, each the photo cut into the images that shape gives at the current count, the cuts drawn as a 1px white line over a 2px dark one so they read on any photo. A tap sets the crop to Custom, the count times the shape; the shape holds as the count changes, and a tile shows chosen whenever the crop gives its shape.
@@ -413,7 +413,7 @@ The tab bar and the top band.
 - **The current tab:** opens into an inverse pill with its name beside the icon; the old one folds back as the new one opens (320ms). A pressed tab takes a light ink wash. A finger sliding across the bar switches as it goes.
 - **Export:** a 56px floating pill at the trailing edge, its share glyph and its name in Control type at 600, so it reads as the way out and not as another tab. It opens the Export sheet.
 - **Placement:** the tab bar never moves, whatever the tool.
-- **The top band:** the title in Display type 4px inside the gutter (20px from the edge on a phone, 36px from 740px, 68px on a desk): the photo's name, or Frame with none open. It is centred on a 52px band with the output's size under it. On the trailing edge, Settings, then Photo info (an info glyph; the original's metadata and file, in the sheet) and Close (back to the empty screen, "Photo closed." with Undo in the notice) once a photo is open. All are 36px `surface-2` icon buttons, 8px apart, each with a 44px hit area.
+- **The top band:** the title in Display type 4px inside the gutter (20px from the edge on a phone, 36px from 740px, 68px on a desk): the photo's name, or Kadr with none open. It is centred on a 52px band with the output's size under it. On the trailing edge, Settings, then Photo info (an info glyph; the original's metadata and file, in the sheet) and Close (back to the empty screen, "Photo closed." with Undo in the notice) once a photo is open. All are 36px `surface-2` icon buttons, 8px apart, each with a 44px hit area.
 - **Preview:** a tap on the framed print (Enter or Space from the keyboard) shows the output alone, filling the screen inside the safe areas, with one line under it in Muted Ink, 12px at 500: "Tap anywhere to close" ("Click" with a mouse), centred over the home indicator. It fades in once the print has landed. A tap anywhere or Esc leaves it; the line is a button, so a keyboard and VoiceOver have a way out. Going in, the print travels and grows to the middle (350ms, the iOS curve) while the editor fades around it (220ms, ease-out); coming out reverses it. A view transition, so it cuts where they don't exist, and with Motion off. A finger that moves less than 6px is a tap and moves nothing; past that it drags the photo, as before. The crop view takes no tap.
 
 ### Export button (signature)
@@ -460,7 +460,7 @@ The box moves when dragged from inside and resizes from a dragged corner, and a 
 ### Empty state
 - **Drawing:** the app icon's two corner marks in Faint Ink (24px, 4px round-capped strokes) at the corners of a 3:2 frame, at most 320px wide: an empty viewfinder. The title ("No photo yet"), the line under it ("Drag a JPEG, PNG or DNG here.": what opens, and that a drop anywhere on the window opens it; on a phone, which has nothing to drag, "A JPEG, PNG or DNG, from Photos or Files.") and Choose a photo sit centred inside.
 - **Motion:** at each launch the marks draw themselves along their stroke, top-left at 120ms and bottom-right at 240ms, each over 600ms on an ease-out. With Motion off or Reduce Motion they are there from the first frame.
-- **The invitation to the Home Screen:** in a browser tab, the empty screen's dock holds one card, as a notice that stays: its icon, a title and the way there, and Dismiss. On iOS it gives the steps as that browser words them (Safari 26 on iPhone: "Tap ••• › Share › Add to Home Screen.", the ••• read as More; an app's own browser: "Open Frame in Safari"); where Chromium offers its install prompt, "Install Frame" with an Install button that opens it. Dismissed, or installed through Chromium's prompt, it never shows again (`homeHinted`); Safari can't tell when its steps were followed, so there it stays until dismissed. It holds while the first photo opens, so the frame doesn't move. Never in the installed app, over a photo, or as anything that blocks Choose a photo. On a phone on its side 375px tall, the empty frame steps down to 280px; shorter still (a browser tab's bars taking the rest), the card waits until the phone is upright.
+- **The invitation to the Home Screen:** in a browser tab, the empty screen's dock holds one card, as a notice that stays: its icon, a title and the way there, and Dismiss. On iOS it gives the steps as that browser words them (Safari 26 on iPhone: "Tap ••• › Share › Add to Home Screen.", the ••• read as More; an app's own browser: "Open Kadr in Safari"); where Chromium offers its install prompt, "Install Kadr" with an Install button that opens it. Dismissed, or installed through Chromium's prompt, it never shows again (`homeHinted`); Safari can't tell when its steps were followed, so there it stays until dismissed. It holds while the first photo opens, so the frame doesn't move. Never in the installed app, over a photo, or as anything that blocks Choose a photo. On a phone on its side 375px tall, the empty frame steps down to 280px; shorter still (a browser tab's bars taking the rest), the card waits until the phone is upright.
 - **Opening the first photo:** the frame holds. After 120ms its words and button hide and the spinner takes their place inside the marks, so a failed open never draws the marks again.
 
 ### App icon
@@ -471,7 +471,7 @@ The box moves when dragged from inside and resizes from a dragged corner, and a 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** build from the GR III components (`window.GR3`) and tokens. Frame's own CSS is for layout, the tab bar, the sheet, the notice, the overlays and motion.
+- **Do** build from the GR III components (`window.GR3`) and tokens. Kadr's own CSS is for layout, the tab bar, the sheet, the notice, the overlays and motion.
 - **Do** keep the photo the largest thing on screen. The phone's tool panel holds a fixed height so the photo never jumps as tabs change.
 - **Do** set every readout in JetBrains Mono, with spaced middle dots between values: "JPEG · 6720 × 5598 · no metadata". A readout that wraps breaks after a dot, never inside a value (`dots()` in app.js), and any text that wraps leaves no lone word on its last line (`text-wrap: pretty`).
 - **Do** make what a finger presses a pill or circle that presses in to 0.97 (buttons, icon buttons, Export); shape tiles press in too; tabs take an ink wash instead.

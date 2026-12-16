@@ -361,13 +361,14 @@
 
   const SIZE = [0, 1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8]; // bytes per value, by TIFF type
   const UNIT = [0, 1, 1, 2, 4, 4, 1, 1, 2, 4, 4, 4, 8]; // byte-swap unit: a rational is two LONGs
-  const IFD0_TAGS = [0x010e, 0x010f, 0x0110, 0x0131, 0x0132, 0x013b, 0x8298]; // Description, Make, Model, Software, DateTime, Artist, Copyright
+  const IFD0_TAGS = [0x010e, 0x010f, 0x0110, 0x0132, 0x013b, 0x8298]; // Description, Make, Model, DateTime, Artist, Copyright
   const EXIF_IFD = 0x8769, GPS_IFD = 0x8825;
 
   // A fresh 'Exif\0\0' + big-endian TIFF for our export, from the original file (a JPEG, or a DNG/TIFF); null when it has
-  // no EXIF. Rebuilt, not copied: IFD0 keeps the description, camera, software, date and author tags and gets Orientation
-  // 1 (our pixels are upright), the Exif IFD loses the MakerNote, large UNDEFINED blobs and the Interop pointer (its
-  // offset would dangle), GPS is kept whole, and there is no thumbnail IFD.
+  // no EXIF. Rebuilt, not copied: IFD0 keeps the description, camera, date and author tags and gets Orientation 1 (our
+  // pixels are upright) and Software "Kadr" (the app's mark, in place of the camera's firmware), the Exif IFD loses the
+  // MakerNote, large UNDEFINED blobs and the Interop pointer (its offset would dangle), GPS is kept whole, and there is
+  // no thumbnail IFD.
   function exifFrom(buf) {
     let t = buf;
     if (buf[0] === 0xff && buf[1] === 0xd8) {
@@ -403,7 +404,7 @@
 
     const ptr = (tag) => ({ tag, type: 4, count: 1, data: new Uint8Array(4) });
     const toExif = ptr(EXIF_IFD), toGPS = ptr(GPS_IFD);
-    ifd0.push({ tag: 0x0112, type: 3, count: 1, data: Uint8Array.of(0, 1) });
+    ifd0.push({ tag: 0x0112, type: 3, count: 1, data: Uint8Array.of(0, 1) }, { tag: 0x0131, type: 2, count: 5, data: bytes('Kadr\0') });
     if (exif.length) ifd0.push(toExif);
     if (gps.length) ifd0.push(toGPS);
     ifd0.sort((a, b) => a.tag - b.tag);

@@ -1,6 +1,6 @@
 {
-  "name": "Frame",
-  "short_name": "Frame",
+  "name": "Kadr",
+  "short_name": "Kadr",
   "id": "/frame/",
   "description": "Frames a photo with its camera details, slices it, or removes its metadata.",
   "start_url": "./",

@@ -1,4 +1,4 @@
-/* Frame's own layout and motion. Everything else comes from the
+/* Kadr's own layout and motion. Everything else comes from the
    GR III tokens and components. */
 :root {
   /* Motion: ease-out for most, iOS's curve for sheets, a small overshoot (spring) for selection markers. */
@@ -496,7 +496,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
   .s-body { padding-bottom: var(--space-12); }
   .s-action { padding-bottom: var(--space-16); }
 }
-/* A desk (a mouse and room to spare): Frame has no sidebar to push its content in,
+/* A desk (a mouse and room to spare): Kadr has no sidebar to push its content in,
    so the gutter doubles and the top band sits 16px lower. An iPad keeps the 32px gutter. */
 @media (min-width: 1180px) and (not (pointer: coarse)) {
   :root { --gutter: 64px; }
