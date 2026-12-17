@@ -578,15 +578,22 @@
   // ---- Warped drawing (WebGL) -------------------------------------------------
 
   // Canvas 2D can't draw a perspective, so a straightened or corrected photo is drawn by WebGL: each output pixel found
-  // in the source through one matrix, its four nearest pixels blended. The source is always a 2D canvas, so orientation
-  // and colour are what the 2D path gives, and the result goes back into a 2D canvas 1:1.
+  // in the source through one matrix, its 4×4 nearest pixels blended (bicubic, Catmull-Rom: sharper than bilinear's 2×2,
+  // and a pixel landing on a pixel keeps its value). The source is always a 2D canvas, so orientation and colour are what
+  // the 2D path gives, and the result goes back into a 2D canvas 1:1.
   // shortcut: no mipmaps (WebGL1), so where a correction shrinks the photo (up to 1.75× at ±30) fine detail aliases a
   // little; a WebGL2 mip chain if that shows.
   // Rows go up as WebGL's do, so readPixels() gives them back top first, as the photo's.
-  const FRAG = 'precision highp float; uniform sampler2D t; uniform mat3 M;'
+  // S: the source's size. Each tap reads one pixel at its centre (NEAREST); the edges repeat (CLAMP_TO_EDGE).
+  const FRAG = 'precision highp float; uniform sampler2D t; uniform mat3 M; uniform vec2 S;'
+    + 'vec4 cr(float x) { return vec4(x * (-0.5 + x * (1.0 - 0.5 * x)), 1.0 + x * x * (1.5 * x - 2.5), x * (0.5 + x * (2.0 - 1.5 * x)), x * x * (0.5 * x - 0.5)); }'
+    + 'vec4 tap(vec2 i, float x, float y) { return texture2D(t, (i + vec2(x, y)) / S); }'
+    + 'vec4 row(vec2 i, float y, vec4 w) { return w.x * tap(i, -0.5, y) + w.y * tap(i, 0.5, y) + w.z * tap(i, 1.5, y) + w.w * tap(i, 2.5, y); }'
     + 'void main() { vec3 q = M * vec3(gl_FragCoord.xy, 1.0); vec2 uv = q.xy / q.z;'
     // Outside the photo, or behind the camera (a mirrored copy would show there): nothing.
-    + 'gl_FragColor = q.z > 0.0 && uv.x >= 0.0 && uv.y >= 0.0 && uv.x <= 1.0 && uv.y <= 1.0 ? texture2D(t, uv) : vec4(0.0); }';
+    + 'if (!(q.z > 0.0 && uv.x >= 0.0 && uv.y >= 0.0 && uv.x <= 1.0 && uv.y <= 1.0)) { gl_FragColor = vec4(0.0); return; }'
+    + 'vec2 p = uv * S - 0.5, i = floor(p), f = p - i; vec4 wx = cr(f.x), wy = cr(f.y);'
+    + 'gl_FragColor = wy.x * row(i, -0.5, wx) + wy.y * row(i, 0.5, wx) + wy.z * row(i, 1.5, wx) + wy.w * row(i, 2.5, wx); }';
   const GL = {};
   // The renderer for a colour space, made at first use: { render(src, M, w, h, keep, into) }, a 2D canvas (into, else its
   // own; w × h) holding src (a 2D canvas) drawn through M (row-major, from the output's pixels, top-left origin, to src
@@ -618,9 +625,9 @@
     g.enableVertexAttribArray(0);
     g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
     g.bindTexture(g.TEXTURE_2D, g.createTexture());
-    [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]].forEach(([k, v]) => g.texParameteri(g.TEXTURE_2D, k, v));
+    [[g.TEXTURE_MIN_FILTER, g.NEAREST], [g.TEXTURE_MAG_FILTER, g.NEAREST], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]].forEach(([k, v]) => g.texParameteri(g.TEXTURE_2D, k, v));
     g.disable(g.DITHER);
-    const uM = g.getUniformLocation(pr, 'M'), out = document.createElement('canvas');
+    const uM = g.getUniformLocation(pr, 'M'), uS = g.getUniformLocation(pr, 'S'), out = document.createElement('canvas');
     let up = null; // the source last sent up, when kept (the preview, every frame of a drag)
     cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); delete GL[colorSpace]; up = null; });
     // shortcut: pixels are filtered as they are, not premultiplied, so a see-through PNG's edges can darken slightly
@@ -635,6 +642,7 @@
         up = keep ? src : null;
       }
       g.uniformMatrix3fv(uM, false, [M[0], M[3], M[6], M[1], M[4], M[7], M[2], M[5], M[8]]); // WebGL's are column-major
+      g.uniform2f(uS, src.width, src.height);
       g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
       if (g.isContextLost()) throw new Error('WebGL context lost');
       const bytes = new Uint8Array(w * h * 4);
@@ -677,7 +685,7 @@
         for (let x = x0; x < x1; x += 512) {
           const w = Math.min(512, x1 - x), h = Math.min(512, y1 - y);
           const c = [[x, y], [x + w, y], [x, y + h], [x + w, y + h]].map(([u, v]) => project(back, u, v));
-          // The photo pixels under the tile, with 2 to spare for the blend at its edges.
+          // The photo pixels under the tile, with 2 to spare for the 4×4 blend at its edges.
           const fx = Math.max(0, Math.floor(Math.min(...c.map((p) => p[0])) - 2)), fy = Math.max(0, Math.floor(Math.min(...c.map((p) => p[1])) - 2));
           const fw = Math.min(pic.W, Math.ceil(Math.max(...c.map((p) => p[0])) + 2)) - fx, fh = Math.min(pic.H, Math.ceil(Math.max(...c.map((p) => p[1])) + 2)) - fy;
           if (tile.width !== fw || tile.height !== fh) { tile.width = fw; tile.height = fh; }

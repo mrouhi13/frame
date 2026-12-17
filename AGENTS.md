@@ -82,7 +82,7 @@ Each of our files is an IIFE that assigns to the global object, so `test.js` and
   - When it is off, `JPEG.exifFrom(photo.src, F.MARK)` carries the original EXIF over, with the mark. A PNG's can't be (`photo.carries`): Export and Photo info then say the file stores none of it.
   - `F.output()` applies the switch, the one place it does, and names the files: only one without the photo's metadata is called `-clean`. `test.js` checks both, and `test-jpeg.js` that exifr reads the mark back.
 - **Colours are never changed:**
-  - Pixels are copied 1:1, never upscaled. The exception the owner accepted: Straighten and Perspective resample (bilinear; the stretched side of a correction is enlarged up to 2.44× at ±30). At 0 nothing changes.
+  - Pixels are copied 1:1, never upscaled. The exception the owner accepted: Straighten and Perspective resample (bicubic, Catmull-Rom, in `FRAG`; the stretched side of a correction is enlarged up to 2.44× at ±30). At 0 nothing changes.
   - The canvas `colorSpace` matches the source (display-p3 or srgb), where the browser really draws in P3 (`P3`, a probe in `app.js`). Firefox doesn't: there a P3 photo is drawn and exported as sRGB, untagged, rather than tagged P3 with sRGB's numbers.
   - The source's ICC profile is always embedded.
 - **Large exports:** iOS caps a canvas near 16.7 MP, and exports reach about 35 MP. `exportImage` therefore renders 512-row strips and encodes them as they arrive.
