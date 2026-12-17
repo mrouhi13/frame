@@ -273,6 +273,13 @@ assert.equal(F.ratios(true)[1].value, 4 / 5);
     const p = F.project(m, x0, y0), q = F.project(m, x1, y1);
     assert.ok(Math.abs(Math.atan((q[0] - p[0]) / (q[1] - p[1])) * 180 / Math.PI) < 0.2, JSON.stringify(got));
   }
+  // And real photos' (December 2026, test-auto.js): a 1.2° turn kept where verticals scattered ±1° stand behind it (it
+  // was taken for level), and a table's grain from above, parallel at 19° with its horizontals askew, not straightened.
+  seed = 9;
+  const posts = [400, 1100, 1900, 2600, 3300, 4100, 4800, 5600].map((x) => [x, 600, x + 2800 * Math.tan((rnd() - 0.5) * 2 * Math.PI / 180), 3400]);
+  close(F.level(taken(posts.concat([[300, 800, 2700, 1052], [3200, 3300, 5700, 3125]]), 1.2, 0, 0), W, H), [1.2, 0, 0]);
+  const grain = Array.from({ length: 10 }, (_, i) => [300 + i * 560 - 516, 500, 300 + i * 560 + 516, 3500]);
+  assert.equal(F.level(grain.concat([[500, 1000, 2500, 1281], [3000, 3000, 5500, 2377]]), W, H), null);
 
   // lines() finds a 2px line, hard bars (a tenth of the pixels or more tied at the threshold) and a soft edge.
   const img = (fn) => { const p = new Uint8ClampedArray(640 * 427 * 4); for (let y = 0; y < 427; y++) for (let x = 0; x < 640; x++) p.fill(fn(x, y), 4 * (y * 640 + x), 4 * (y * 640 + x) + 3); return p; };
@@ -286,6 +293,10 @@ assert.equal(F.ratios(true)[1].value, 4 / 5);
   for (const period of [10, 40]) assert.ok(F.lines(img((x) => (Math.floor(x / period) & 1 ? 230 : 30)), 640, 427).filter((q) => Math.abs(deg(q) - 90) < 0.5).length >= 5);
   const edge = F.lines(img((x, y) => 40 + 160 / (1 + Math.exp(-(y - 213 - (x - 320) * Math.tan(2 * Math.PI / 180)) / 1.2))), 640, 427);
   assert.ok(edge.some((q) => long(q) && Math.abs(deg(q) - 2) < 0.5), JSON.stringify(edge));
+  // An edge under a night photo's grain (±20 a pixel), which growth by the seed's direction broke into bits.
+  seed = 5;
+  const grainy = F.lines(img((x, y) => (y - 213 > (x - 320) * Math.tan(3 * Math.PI / 180) ? 100 : 160) + (rnd() - 0.5) * 40), 640, 427);
+  assert.ok(grainy.some((q) => Math.hypot(q[2] - q[0], q[3] - q[1]) > 100 && Math.abs(deg(q) - 3) < 0.3), JSON.stringify(grainy));
   // A picket fence (every 4px, in a band with ragged ends) makes no line across its pickets: each found runs upright.
   seed = 5;
   const rag = Array.from({ length: 1282 }, () => rnd() * 8), fence = F.lines(img((x, y) => {

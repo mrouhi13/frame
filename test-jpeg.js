@@ -6,7 +6,7 @@ const fs = require('node:fs');
 require('./jpeg.js');
 const J = globalThis.JPEG;
 const exifr = require('./vendor/exifr.umd.js');
-const SAMPLES = __dirname + '/samples', REAL = fs.existsSync(SAMPLES) ? fs.readdirSync(SAMPLES).map((f) => SAMPLES + '/' + f) : [];
+const SAMPLES = __dirname + '/samples', REAL = fs.existsSync(SAMPLES) ? fs.readdirSync(SAMPLES).map((f) => SAMPLES + '/' + f).filter((f) => fs.statSync(f).isFile()) : []; // not samples/auto/ (test-auto.js's)
 const decode = require('./test/jpeg-decoder.js');
 
 const bytesOf = async (blob) => Buffer.from(await (await blob).arrayBuffer());

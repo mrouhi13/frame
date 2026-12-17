@@ -183,11 +183,13 @@
   // ---- Auto: the angles that stand the photo's lines upright --------------------
 
   // The straight edges in an RGBA image (w × h), [x0, y0, x1, y1] each, the 200 longest. The strongest tenth of its edges
-  // (Sobel), grown into regions of one direction (line-support regions, as LSD's), each kept when long and thin: at least
-  // 4% of the diagonal, at most 8px wide (a thin line's two edges, or a soft edge, make one region). A region wider than
-  // that is an edge grown into texture of its own direction (a horizon into waves): its straightest band is kept.
+  // (Sobel), grown into regions of one direction (line-support regions, as LSD's: from the strongest edge first, a pixel
+  // joining by any of its 8 neighbours within 22.5° of the region's direction so far, so the noise along a night photo's
+  // edges doesn't break them into bits), each kept when long and thin: at least 4% of the diagonal, at most 8px wide (a
+  // thin line's two edges, or a soft edge, make one region). A region wider than that is an edge grown into texture of
+  // its own direction (a horizon into waves): its straightest band is kept.
   function lines(px, w, h) {
-    const n = w * h, B = 24, Y = new Float32Array(n), gx = new Float32Array(n), gy = new Float32Array(n), mag = new Float32Array(n);
+    const n = w * h, Y = new Float32Array(n), gx = new Float32Array(n), gy = new Float32Array(n), mag = new Float32Array(n);
     for (let i = 0; i < n; i++) Y[i] = 0.299 * px[4 * i] + 0.587 * px[4 * i + 1] + 0.114 * px[4 * i + 2];
     for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
       const i = y * w + x, a = Y[i - w - 1], b = Y[i - w], c = Y[i - w + 1], d = Y[i - 1], f = Y[i + 1], g = Y[i + w - 1], k = Y[i + w], l = Y[i + w + 1];
@@ -199,10 +201,11 @@
     for (let i = 0, j = 0; i < n; i += 7) some[j++] = mag[i];
     some.sort();
     const t = Math.max(24, some[Math.floor(some.length * 0.9)] || 0);
-    // Each edge pixel's line direction (across its gradient, mod 180°) in B bins; -1 for none. The border has none, so
-    // a region never wraps a row's end.
-    const bin = new Int8Array(n).fill(-1);
-    for (let i = 0; i < n; i++) if (mag[i] >= t) bin[i] = Math.floor(((Math.atan2(gy[i], gx[i]) / Math.PI + 1.5) % 1) * B) % B;
+    // Each edge pixel's line direction (across its gradient, mod 180°) in half turns, 0 to 1; -1 for none. The border has
+    // none, so a region never wraps a row's end.
+    const dir = new Float32Array(n).fill(-1), seeds = [];
+    for (let i = 0; i < n; i++) if (mag[i] >= t) { dir[i] = (Math.atan2(gy[i], gx[i]) / Math.PI + 1.5) % 1; seeds.push(i); }
+    seeds.sort((p, q) => mag[q] - mag[p]);
     const seen = new Uint8Array(n), stack = new Int32Array(n), reg = new Int32Array(n), min = 0.04 * Math.hypot(w, h), out = [];
     // The line through a region's pixels (reg, m of them; only those keep() takes, when given): its centre, direction,
     // length and width (the spread across it), from their covariance; k, how many pixels it took.
@@ -234,20 +237,23 @@
       const nx = -Math.sin(ba), ny = Math.cos(ba), r = fit(m, (x, y) => Math.abs(x * nx + y * ny - bo) <= 1.5);
       return r.k >= r.len ? r : null;
     };
-    for (let s = 0; s < n; s++) {
-      if (bin[s] < 0 || seen[s]) continue;
-      const b0 = bin[s];
-      let top = 0, m = 0;
-      const go = (j) => { if (bin[j] >= 0 && !seen[j] && (bin[j] - b0 + B + 1) % B <= 2) { seen[j] = 1; stack[top++] = j; } };
+    for (const s of seeds) {
+      if (seen[s]) continue;
+      let top = 0, m = 0, cs = 0, sn = 0, u = dir[s]; // u: the region's direction (its pixels' mean, of the doubled angle)
+      const go = (j) => { if (dir[j] >= 0 && !seen[j] && Math.abs((dir[j] - u + 1.5) % 1 - 0.5) <= 0.125) { seen[j] = 1; stack[top++] = j; } };
       seen[s] = 1; stack[top++] = s;
-      while (top) { const i = stack[--top]; reg[m++] = i; go(i - 1); go(i + 1); go(i - w); go(i + w); }
+      while (top) {
+        const i = stack[--top];
+        reg[m++] = i; cs += Math.cos(2 * Math.PI * dir[i]); sn += Math.sin(2 * Math.PI * dir[i]); u = (Math.atan2(sn, cs) / (2 * Math.PI) + 1) % 1;
+        go(i - 1); go(i + 1); go(i - w); go(i + w); go(i - w - 1); go(i - w + 1); go(i + w - 1); go(i + w + 1);
+      }
       if (m < min) continue;
       let r = fit(m);
       if (r.len >= min && r.wide > 64) r = trim(m, r.th);
       if (!r || r.len < min || r.wide > 64) continue;
-      // It runs as its pixels' edges do (within the bins the region grew from), so a band trimmed across dense
+      // It runs as its pixels' edges do (within 11.25° of the region's direction), so a band trimmed across dense
       // parallel edges (a fence's pickets, blinds) makes no line of its own.
-      if (Math.abs(((r.th * 180 / Math.PI - (b0 + 0.5) * 180 / B) % 180 + 270) % 180 - 90) > 270 / B) continue;
+      if (Math.abs(((r.th * 180 / Math.PI - u * 180) % 180 + 270) % 180 - 90) > 11.25) continue;
       const ex = Math.cos(r.th) * r.len / 2, ey = Math.sin(r.th) * r.len / 2;
       out.push([r.mx - ex, r.my - ey, r.mx + ex, r.my + ey, r.len]);
     }
@@ -369,7 +375,9 @@
     // first (at a margin of 10: four horizontals jittered by tenths fit one too often below that), and only up to 10°
     // (more is a building's side receding, not a camera off square); then the tilt (8), judged on the verticals alone
     // against their own straightening, as only verticals across the frame converging show one (a lone pole's lean, or
-    // one side's, is a straightening); then the straightening (5), the common one, and the one a lone horizon sets.
+    // one side's, is a straightening); then the straightening (5), only where it is a lone horizon's: verticals standing
+    // a quarter of the frame set it to a tenth or two (a photo turned by known angles gives them back, test-auto.js), so
+    // the test, which takes a 1° turn for level, is for a horizon's waves and a hillside's ridges alone.
     // Re-solved, the pan stays within the 10° it may keep, so a later step doesn't grow it back unchecked.
     const kept = [lim[0], lim[1], 10], without = (i) => {
       const free = p.map((x, j) => j !== i && x !== 0), from = p.map((x, j) => (j === i ? 0 : x));
@@ -381,10 +389,13 @@
     if (p[2] && Math.abs(pose(p)[2]) > 10) p = solve(V, [1, 1, 0], [p[0], p[1], 0], false);
     else if (p[2] && !better(q = without(2), p, 10)) p = q;
     if (p[1] && !better(solve(V, [1, 0, 0]), solve(V, [1, 1, 0], [p[0], p[1], 0], false), 8, [V])) p = without(1);
-    if (p[0] && !better(q = without(0), p, 5)) p = q;
+    if (p[0] && !up && !better(q = without(0), p, 5)) p = q;
     const [a, v, hz] = pose(p).map((x, i) => Math.round(clamp(x, -LIMIT[i], LIMIT[i]) * 10) / 10 || 0), m = warp(W, H, a, v, hz);
     // Too few lines agree, by their shares of the frame (so an upright photo needs no more of its horizon than a wide one).
-    return all.reduce((n, f) => n + (Math.abs(off(m, f)) < 2 ? f.w : 0), 0) < 0.5 ? null : { a, v, hz };
+    // Past 10°, half the width of its horizontals must too: more than a hand's tilt is more often lines on a slant of
+    // their own (a table's grain from above), which stand one family up and leave the other askew.
+    const agree = (set) => set.reduce((n, f) => n + (Math.abs(off(m, f)) < 2 ? f.w : 0), 0);
+    return agree(all) < 0.5 || (Math.abs(a) > 10 && agree(Hz) < 0.5) ? null : { a, v, hz };
   }
 
   // ---- Layout and drawing ---------------------------------------------------

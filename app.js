@@ -506,7 +506,7 @@
     // Shape is Slice's own crop: the crop and custom ratio it replaced ({ crop, custom }), put back as Style leaves Slice;
     // `shaped` once it holds Slice's, brought back as Style comes back to it (restyle, below).
     const aside = useRef(null);
-    const autoed = useRef(null); // Auto's answer ({ key: the photo and its turn, a, v, hz }): its pill hides while the pose is it
+    const [auto, setAuto] = useState(null); // Auto's answer ({ key: the photo and its turn, got: { a, v, hz } or null })
 
     // Storage can refuse (Safari blocking all cookies, a full disk): the choices then last until the page closes.
     useEffect(() => { try { localStorage.setItem('frame:settings', JSON.stringify(opts)); } catch (e) {} applyLook(opts); }, [opts]);
@@ -800,6 +800,25 @@
       setPose((p) => Object.assign({}, p, { a: 0, v: 0, hz: 0 }));
       fail('Couldn’t straighten this photo.', 'It is level again. Try once more.');
     }, [unwarped]);
+    // Auto: the angles that stand the photo's lines upright (lines() and level() in frame.js), found in a copy of the
+    // photo at most 640px long, smoothed well (stair-stepped edges read as level), its lines carried into the turned
+    // photo's pixels as draw() carries the photo (pic.m). Found once per photo and turn as an angle mode opens (after
+    // its first paint), so its pill shows only when it has angles to give: never a tap that finds none.
+    const angling = tab === 'crop' && mode !== 'crop', autoKey = photo && photo.id + pose.q + pose.flip;
+    useEffect(() => {
+      if (!angling || !warps || (auto && auto.key === autoKey)) return;
+      const t = setTimeout(() => {
+        const k = Math.min(1, 640 / Math.max(photo.W, photo.H)), cv = document.createElement('canvas');
+        const w = cv.width = Math.round(photo.W * k), ht = cv.height = Math.round(photo.H * k), ctx = cv.getContext('2d', { willReadFrequently: true });
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(photo.img, 0, 0, w, ht);
+        const px = ctx.getImageData(0, 0, w, ht).data, s = photo.W / w, [a, b, c, d, e, f] = pic.m;
+        cv.width = 0; // freed at once, as iOS frees late
+        const at = (x, y) => [(a * x + c * y) * s + e, (b * x + d * y) * s + f];
+        setAuto({ key: autoKey, got: F.level(F.lines(px, w, ht).map(([x0, y0, x1, y1]) => [...at(x0, y0), ...at(x1, y1)]), pic.W, pic.H) });
+      });
+      return () => clearTimeout(t);
+    }, [angling, warps, autoKey]);
     const rect = photo && F.cropRect(pic.W, pic.H, ratio, crop.zoom, crop.cx, crop.cy, pic.h);
 
     const date = photo && photo.date;
@@ -1300,24 +1319,13 @@
       const b = aside.current; // the other Style's crop turns too
       if (b) aside.current = Object.assign({}, b, { crop: turned(b.crop), custom: swap(b.crop, b.custom) });
     };
-    // Auto: the angles that stand the photo's lines upright (lines() and level() in frame.js), found in a copy of the
-    // photo at most 640px long, smoothed well (stair-stepped edges read as level), its lines carried into the turned
-    // photo's pixels as draw() carries the photo (pic.m).
+    // Auto's pill gives its answer (found above), shown only while it has one that isn't the pose.
+    const aim = auto && auto.key === autoKey && auto.got, aimed = !aim || (aim.a === pose.a && aim.v === pose.v && aim.hz === pose.hz);
     const autoAngles = (ev) => {
-      const k = Math.min(1, 640 / Math.max(photo.W, photo.H)), cv = document.createElement('canvas');
-      const w = cv.width = Math.round(photo.W * k), ht = cv.height = Math.round(photo.H * k), ctx = cv.getContext('2d', { willReadFrequently: true });
-      ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(photo.img, 0, 0, w, ht);
-      const px = ctx.getImageData(0, 0, w, ht).data, s = photo.W / w, [a, b, c, d, e, f] = pic.m;
-      cv.width = 0; // freed at once, as iOS frees late
-      const at = (x, y) => [(a * x + c * y) * s + e, (b * x + d * y) * s + f];
-      const got = F.level(F.lines(px, w, ht).map(([x0, y0, x1, y1]) => [...at(x0, y0), ...at(x1, y1)]), pic.W, pic.H);
-      if (!got) return fail('Couldn’t find straight lines to level by.', 'Set the angles with the ruler.');
-      if (got.a === pose.a && got.v === pose.v && got.hz === pose.hz) return say({ icon: 'check', title: 'Already level.' }); // the pill stays
+      if (aimed) return;
       const had = document.activeElement === ev.currentTarget;
-      autoed.current = Object.assign({ key: photo.id + pose.q + pose.flip }, got);
       easeNext();
-      ReactDOM.flushSync(() => setPose((p) => Object.assign({}, p, got)));
+      ReactDOM.flushSync(() => setPose((p) => Object.assign({}, p, aim)));
       // The pill leaves: focus goes to the ruler, which reads its new angle out, rather than to the page.
       if (had) document.querySelector('.ruler').focus();
     };
@@ -1333,8 +1341,7 @@
       }
       setLook(v);
     };
-    const level = !pose.a && !pose.v && !pose.hz, angling = tab === 'crop' && mode !== 'crop', au = autoed.current;
-    const autoOn = !!au && !!photo && au.key === photo.id + pose.q + pose.flip && au.a === pose.a && au.v === pose.v && au.hz === pose.hz;
+    const level = !pose.a && !pose.v && !pose.hz;
     // Scrubbing across the tab bar switches as the finger goes.
     const scrub = (e) => {
       if (e.type === 'pointermove' && !e.buttons) return;
@@ -1383,10 +1390,10 @@
           // Both stay in the crop view, so a change of mode fades one out and the other in.
           !preview && (cropView || crop.framed) && h('button', { type: 'button', className: 'hint-pill crop-pill' + (moved && !angling ? '' : ' is-off'), onClick: () => setCropTo(centre()) },
             h(Ico, { name: 'crop', size: 18 }), 'Reset crop'),
-          // In Straighten, Vertical and Horizontal, side by side: Auto, until its answer is the pose, and the way back to level
+          // In Straighten, Vertical and Horizontal, side by side: Auto, while it has an answer that isn't the pose, and the way back to level
           // (turns and flips stay: a tap or three undoes each).
           !preview && cropView && h('div', { className: 'crop-pills' },
-            h('button', { type: 'button', className: 'hint-pill crop-pill' + (angling && warps && !autoOn ? '' : ' is-off'), 'aria-label': 'Auto angles', onClick: autoAngles },
+            h('button', { type: 'button', className: 'hint-pill crop-pill' + (angling && warps && !aimed ? '' : ' is-off'), 'aria-label': 'Auto angles', onClick: autoAngles },
               h(Ico, { name: 'wand', size: 18 }), 'Auto'),
             h('button', { type: 'button', className: 'hint-pill crop-pill' + (angling && !level ? '' : ' is-off'), onClick: () => { easeNext(); setPose((p) => Object.assign({}, p, { a: 0, v: 0, hz: 0 })); } },
               h(Ico, { name: 'angle', size: 18 }), 'Reset angle'))),
