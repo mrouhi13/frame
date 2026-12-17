@@ -16,7 +16,7 @@ node test-auto.js                              # Auto measured on the photos in 
 - The tests are plain `node:assert` scripts with no runner, so there is no way to run a single test. A script stops at its first failing assert.
 - `test-jpeg.js` decodes its output with `test/jpeg-decoder.js` (jpeg-js 0.4.4's decoder, as published; tests only, not in `FILES`). Its real-photo checks read every file in `samples/`, which git ignores (put your own camera JPEGs and DNGs there), and print "skipped" when it is empty or missing.
 - The service worker registers only over https, so a local server has no offline cache and Settings shows no Version row.
-- **Production** is Cloudflare Pages (https://aefmr.app/, its custom domain, December 2026; also https://griii.pages.dev/, project `griii`, connected to the GitHub repo, no build step), which serves the root of `main`. A push to `main` deploys; any other branch pushed gets a preview at `<branch>.griii.pages.dev`. There is no other deployment (GitHub Pages, the first host, was turned off in December 2026).
+- **Production** is https://aefmr.app/ (the main domain since December 2026), the custom domain of the Cloudflare Pages project `griii` (connected to the GitHub repo, no build step), which serves the root of `main`. The project's own https://griii.pages.dev/ serves the same files from another origin, so copies installed from there keep their data there. A push to `main` deploys; any other branch pushed gets a preview at `<branch>.griii.pages.dev`. There is no other deployment (GitHub Pages, the first host, was turned off in December 2026).
 
 ## Deploy checklist
 
