@@ -16,7 +16,7 @@ node test-auto.js                              # Auto measured on the photos in 
 - The tests are plain `node:assert` scripts with no runner, so there is no way to run a single test. A script stops at its first failing assert.
 - `test-jpeg.js` decodes its output with `test/jpeg-decoder.js` (jpeg-js 0.4.4's decoder, as published; tests only, not in `FILES`). Its real-photo checks read every file in `samples/`, which git ignores (put your own camera JPEGs and DNGs there), and print "skipped" when it is empty or missing.
 - The service worker registers only over https, so a local server has no offline cache and Settings shows no Version row.
-- **Production** is Cloudflare Pages (https://griii.pages.dev/, project `griii`, connected to the GitHub repo, no build step), which serves the root of `main`. A push to `main` deploys; any other branch pushed gets a preview at `<branch>.griii.pages.dev`. There is no other deployment (GitHub Pages, the first host, was turned off in December 2026).
+- **Production** is Cloudflare Pages (https://aefmr.app/, its custom domain, December 2026; also https://griii.pages.dev/, project `griii`, connected to the GitHub repo, no build step), which serves the root of `main`. A push to `main` deploys; any other branch pushed gets a preview at `<branch>.griii.pages.dev`. There is no other deployment (GitHub Pages, the first host, was turned off in December 2026).
 
 ## Deploy checklist
 
@@ -77,7 +77,7 @@ Each of our files is an IIFE that assigns to the global object, so `test.js` and
 ## Export rules (the user's hard requirements)
 
 - **Metadata:**
-  - Every export names the app in its EXIF Software (`F.MARK`: "Frame (https://griii.pages.dev)", the owner's choice; a PNG's in its eXIf chunk), in place of the camera's firmware. Change the address there when the domain changes.
+  - Every export names the app in its EXIF Software (`F.MARK`: "Frame (https://aefmr.app)", the owner's choice; a PNG's in its eXIf chunk), in place of the camera's firmware. Change the address there when the domain changes.
   - "Remove metadata" (`opts.clean`) is on by default, and back on for each new photo; then the export carries nothing of the photo's: no EXIF of its own, no XMP or GPS, only the mark. Under it, Export names what the frame itself prints (`shows`: the place, byline, camera), which the switch can't take out.
   - When it is off, `JPEG.exifFrom(photo.src, F.MARK)` carries the original EXIF over, with the mark. A PNG's can't be (`photo.carries`): Export and Photo info then say the file stores none of it.
   - `F.output()` applies the switch, the one place it does, and names the files: only one without the photo's metadata is called `-clean`. `test.js` checks both, and `test-jpeg.js` that exifr reads the mark back.

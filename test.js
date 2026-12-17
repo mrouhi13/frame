@@ -440,7 +440,7 @@ assert.deepEqual([...F.jpegICC(Uint8Array.from([0xff, 0xd8, 0xff, ...seg(1, [5])
   const src = Uint8Array.from([0xff, 0xd8, ...seg(0xe1, 'Exif\0\0', tiff), ...scan]);
   const out = (clean, framed = false, n = 1, jpeg = null) => F.output({ name: 'p', src, jpeg, clean, framed, n });
   const mark = JPEG.exifFrom(null, F.MARK), carried = JPEG.exifFrom(src, F.MARK);
-  assert.ok(Buffer.from(mark).includes('Frame (https://griii.pages.dev)\0') && Buffer.from(carried).includes('GR\0') && Buffer.from(carried).includes(F.MARK));
+  assert.ok(Buffer.from(mark).includes('Frame (https://aefmr.app)\0') && Buffer.from(carried).includes('GR\0') && Buffer.from(carried).includes(F.MARK));
   assert.equal(JPEG.exifFrom(null), null);
   for (const [clean, exif, name] of [[true, mark, 'p-clean'], [false, carried, 'p']]) {
     const o = out(clean, false, 1, src);

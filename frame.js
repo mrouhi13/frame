@@ -914,7 +914,7 @@
     return { exif, names: Array.from({ length: n }, (_, i) => name + (n > 1 ? '-' + (i + 1) + 'of' + n : framed ? '-frame' : clean ? '-clean' : '')) };
   }
   // The app's mark, every export's EXIF Software: its name and address. A clean file carries it and nothing of the photo.
-  const MARK = 'Frame (https://griii.pages.dev)';
+  const MARK = 'Frame (https://aefmr.app)';
 
   // Slices: the crop cut into cols x rows equal parts, in reading order, edges on whole pixels.
   function sliceRects(rect, cols, rows) {
