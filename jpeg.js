@@ -172,13 +172,14 @@
 
   // ---- Encoder ------------------------------------------------------------------
 
-  // The entropy-coded data of whole 16-row bands of RGBA, the first being band `first` of the image; a short last band
+  // The entropy-coded data of whole bands (MCU rows) of RGBA, the first being band `first` of the image; a short last band
   // repeats its last row. Each band after the image's first follows a restart marker (one per MCU row, DRI in encode()),
-  // so its DC starts over and it encodes on its own: on any thread, in any order, to the same bytes.
-  function scan(width, rgba, first, quality) {
-    const qy = quant(LUMA_Q, quality), qc = quant(CHROMA_Q, quality);
-    const stride = width * 4, rows = rgba.length / stride, mcus = Math.ceil(width / 16);
-    let out = new Uint8Array(Math.max(1 << 16, mcus * Math.ceil(rows / 16) * 1024)), pos = 0, acc = 0, nbits = 0;
+  // so its DC starts over and it encodes on its own: on any thread, in any order, to the same bytes. 4:2:0: a band is 16
+  // rows, an MCU four Y blocks and one each of Cb and Cr, the mean of each 2x2 square; full (4:4:4): 8 rows, one block each.
+  function scan(width, rgba, first, quality, full = false) {
+    const qy = quant(LUMA_Q, quality), qc = quant(CHROMA_Q, quality), S = full ? 8 : 16;
+    const stride = width * 4, rows = rgba.length / stride, mcus = Math.ceil(width / S);
+    let out = new Uint8Array(Math.max(1 << 16, rgba.length)), pos = 0, acc = 0, nbits = 0;
     function put(code, len) {
       acc = (acc << len) | code; // only the low nbits + len (< 32) bits matter
       nbits += len;
@@ -191,7 +192,7 @@
     }
     const pad = () => { if (nbits) put((1 << (8 - nbits)) - 1, 8 - nbits); }; // to a whole byte, with ones
 
-    const blk = new Float64Array(384), zz = new Int32Array(64); // the MCU: 4 Y blocks, Cb, Cr
+    const blk = new Float64Array(384), zz = new Int32Array(64); // the MCU: 4 Y blocks, Cb, Cr (Y, Cb, Cr when full)
     function block(o, f, dc, H) {
       fdct(blk, o);
       for (let i = 0; i < 64; i++) {
@@ -218,28 +219,42 @@
     }
 
     const rowAt = new Int32Array(16);
-    const colAt = Int32Array.from({ length: mcus * 16 }, (_, x) => Math.min(x, width - 1) * 4); // past the edges: repeat the last column
-    for (let y = 0, b = first; y < rows; y += 16, b++) {
+    const colAt = Int32Array.from({ length: mcus * S }, (_, x) => Math.min(x, width - 1) * 4); // past the edges: repeat the last column
+    for (let y = 0, b = first; y < rows; y += S, b++) {
       if (b) { pad(); out[pos++] = 0xff; out[pos++] = 0xd0 + ((b - 1) & 7); } // RST0..7 in turn
-      for (let r = 0; r < 16; r++) rowAt[r] = Math.min(y + r, rows - 1) * stride; // ... and the last row
+      for (let r = 0; r < S; r++) rowAt[r] = Math.min(y + r, rows - 1) * stride; // ... and the last row
       let dcY = 0, dcB = 0, dcR = 0;
       for (let m = 0; m < mcus; m++) {
-        blk.fill(0, 256);
-        for (let r = 0; r < 16; r++) {
-          const ro = rowAt[r], yo = ((r & 8) << 4) | ((r & 7) << 3), co = 256 + ((r >> 1) << 3);
-          for (let c = 0, x = m * 16; c < 16; c++, x++) {
-            const p = ro + colAt[x], R = rgba[p], G = rgba[p + 1], B = rgba[p + 2], k = co + (c >> 1);
-            blk[yo | ((c & 8) << 3) | (c & 7)] = 0.299 * R + 0.587 * G + 0.114 * B - 128;
-            blk[k] += -0.042184 * R - 0.082816 * G + 0.125 * B; // Cb and Cr: the mean of each 2x2 square
-            blk[k + 64] += 0.125 * R - 0.104672 * G - 0.020328 * B;
+        if (full) {
+          for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+              const p = rowAt[r] + colAt[m * 8 + c], R = rgba[p], G = rgba[p + 1], B = rgba[p + 2], k = (r << 3) | c;
+              blk[k] = 0.299 * R + 0.587 * G + 0.114 * B - 128;
+              blk[k + 64] = -0.168736 * R - 0.331264 * G + 0.5 * B;
+              blk[k + 128] = 0.5 * R - 0.418688 * G - 0.081312 * B;
+            }
           }
+          dcY = block(0, qy.f, dcY, HUFF_Y);
+          dcB = block(64, qc.f, dcB, HUFF_C);
+          dcR = block(128, qc.f, dcR, HUFF_C);
+        } else {
+          blk.fill(0, 256);
+          for (let r = 0; r < 16; r++) {
+            const ro = rowAt[r], yo = ((r & 8) << 4) | ((r & 7) << 3), co = 256 + ((r >> 1) << 3);
+            for (let c = 0, x = m * 16; c < 16; c++, x++) {
+              const p = ro + colAt[x], R = rgba[p], G = rgba[p + 1], B = rgba[p + 2], k = co + (c >> 1);
+              blk[yo | ((c & 8) << 3) | (c & 7)] = 0.299 * R + 0.587 * G + 0.114 * B - 128;
+              blk[k] += -0.042184 * R - 0.082816 * G + 0.125 * B; // Cb and Cr: the mean of each 2x2 square
+              blk[k + 64] += 0.125 * R - 0.104672 * G - 0.020328 * B;
+            }
+          }
+          dcY = block(0, qy.f, dcY, HUFF_Y);
+          dcY = block(64, qy.f, dcY, HUFF_Y);
+          dcY = block(128, qy.f, dcY, HUFF_Y);
+          dcY = block(192, qy.f, dcY, HUFF_Y);
+          dcB = block(256, qc.f, dcB, HUFF_C);
+          dcR = block(320, qc.f, dcR, HUFF_C);
         }
-        dcY = block(0, qy.f, dcY, HUFF_Y);
-        dcY = block(64, qy.f, dcY, HUFF_Y);
-        dcY = block(128, qy.f, dcY, HUFF_Y);
-        dcY = block(192, qy.f, dcY, HUFF_Y);
-        dcB = block(256, qc.f, dcB, HUFF_C);
-        dcR = block(320, qc.f, dcR, HUFF_C);
         if (pos > out.length - 8192) { const o = new Uint8Array(out.length * 2); o.set(out); out = o; } // an MCU is under 3 KB
       }
     }
@@ -247,17 +262,18 @@
     return out.slice(0, pos);
   }
 
-  // Baseline JPEG, YCbCr 4:2:0, from RGBA strips (whole rows each, top to bottom). It writes SOI, EXIF (APP1) and the
-  // ICC profile (APP2) when given, the tables, the scan and EOI: no JFIF, no comments, nothing else. icc: raw profile
-  // bytes or null. exif: 'Exif\0\0' + TIFF, or null. onProgress(done 0..1) as the bands are encoded.
+  // Baseline JPEG, YCbCr 4:2:0, or 4:4:4 with full (colour at every pixel), from RGBA strips (whole rows each, top to
+  // bottom). It writes SOI, EXIF (APP1) and the ICC profile (APP2) when given, the tables, the scan and EOI: no JFIF, no
+  // comments, nothing else. icc: raw profile bytes or null. exif: 'Exif\0\0' + TIFF, or null. onProgress(done 0..1) as
+  // the bands are encoded.
   // The rows go out in pieces of 64 to the workers (jpeg.js again), one piece each at a time, at most two per worker
   // held; without workers (Node, none would start, one failed, or another encode has them) each piece is encoded here.
-  async function encode(width, height, strips, { quality = 92, icc = null, exif = null, onProgress = null } = {}) {
+  async function encode(width, height, strips, { quality = 92, full = false, icc = null, exif = null, onProgress = null } = {}) {
     if (!(width >= 1 && width <= 65535 && height >= 1 && height <= 65535)) throw new Error('JPEG: bad size ' + width + 'x' + height);
     if (!(quality >= 1 && quality <= 100)) throw new Error('JPEG: bad quality ' + quality);
     if (exif && ascii(exif, 0, 6) !== 'Exif\0\0') throw new Error('JPEG: EXIF must start with Exif\\0\\0');
     quality = Math.round(quality);
-    const qy = quant(LUMA_Q, quality), qc = quant(CHROMA_Q, quality), mcus = Math.ceil(width / 16);
+    const qy = quant(LUMA_Q, quality), qc = quant(CHROMA_Q, quality), S = full ? 8 : 16, mcus = Math.ceil(width / S);
     const parts = [Uint8Array.of(0xff, 0xd8)];
     if (exif) parts.push(segment(0xe1, exif)); // EXIF's standard wants APP1 right after SOI
     if (icc && icc.length) {
@@ -266,12 +282,12 @@
     }
     parts.push(
       segment(0xdb, [0], qy.dqt, [1], qc.dqt),
-      segment(0xc0, [8, height >> 8, height & 255, width >> 8, width & 255, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1]),
+      segment(0xc0, [8, height >> 8, height & 255, width >> 8, width & 255, 3, 1, full ? 0x11 : 0x22, 0, 2, 0x11, 1, 3, 0x11, 1]),
       segment(0xc4, [0x00], ...DC_LUMA, [0x10], ...AC_LUMA, [0x01], ...DC_CHROMA, [0x11], ...AC_CHROMA),
       segment(0xdd, [mcus >> 8, mcus & 255]), // a restart marker after every MCU row
       segment(0xda, [3, 1, 0x00, 2, 0x11, 3, 0x11, 0, 63, 0]));
 
-    const stride = width * 4, PIECE = 64 * stride; // 64 rows: four bands
+    const stride = width * 4, PIECE = 64 * stride; // 64 rows: four bands, eight when full
     const pool = hire(), free = pool.slice(), pieces = [];
     let wake = null, failed = null, encoded = 0;
     const idle = async () => {
@@ -285,13 +301,15 @@
       if (pool.length && pieces.length >= 2 * pool.length) await pieces[pieces.length - 2 * pool.length];
       const w = pool.length && !broken && await idle();
       // No workers, or one failed before it had a job (its script couldn't load): this piece is encoded here.
-      if (!w || broken) { pieces.push(scan(width, rgba, first, quality)); return done(rows); }
+      if (!w || broken) { pieces.push(scan(width, rgba, first, quality, full)); return done(rows); }
       const job = new Promise((resolve, reject) => {
         w.onmessage = (e) => { w.fail = null; free.push(w); done(rows); resolve(e.data); if (wake) wake(); };
         w.fail = (err) => { failed = err; reject(err); if (wake) wake(); };
       });
       job.catch(() => {}); // seen by Promise.all below, or by idle()
-      w.postMessage([width, rgba, first, quality], [rgba.buffer]);
+      // An object, not the array of the deploys before 4:4:4: their worker (after a rollback) fails on it, loudly, rather
+      // than encoding 4:2:0 under this header's 4:4:4.
+      w.postMessage({ job: [width, rgba, first, quality, full] }, [rgba.buffer]);
       pieces.push(job);
     }
 
@@ -306,7 +324,7 @@
           piece.set(rgba.subarray(s, s + n), fill);
           fill += n;
           s += n;
-          if (fill === PIECE) { await send(piece, band); band += 4; piece = new Uint8Array(PIECE); fill = 0; }
+          if (fill === PIECE) { await send(piece, band); band += 64 / S; piece = new Uint8Array(PIECE); fill = 0; }
         }
       }
       if (got !== height) throw new Error('JPEG: got ' + got + ' rows, expected ' + height);
@@ -436,6 +454,10 @@
   root.JPEG = { encode, exifFrom, segments, ascii, scan }; // ascii for frame.js; scan for test-jpeg.js's fake workers
   // In a worker of encode()'s pool, jpeg.js encodes the pieces it is sent.
   if (typeof WorkerGlobalScope !== 'undefined' && root instanceof WorkerGlobalScope) {
-    root.onmessage = ({ data: [width, rgba, first, quality] }) => { const out = scan(width, rgba, first, quality); root.postMessage(out, [out.buffer]); };
+    // A page before 4:4:4 sends the array alone, without full: 4:2:0, as its header says.
+    root.onmessage = ({ data }) => {
+      const [width, rgba, first, quality, full] = data.job || data, out = scan(width, rgba, first, quality, full);
+      root.postMessage(out, [out.buffer]);
+    };
   }
 })(typeof window !== 'undefined' ? window : globalThis);

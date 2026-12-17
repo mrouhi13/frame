@@ -871,7 +871,7 @@
   }
 
   // Full-resolution export of L, drawn in strips (iOS caps a canvas near 16.7 MP; exports reach 35) and encoded as they come.
-  // o: { format: 'png' | 'jpeg', quality, exif, m (the photo turned, as draw's), onProgress(done 0..1) }
+  // o: { format: 'png' | 'jpeg', quality, full (JPEG 4:4:4), exif, m (the photo turned, as draw's), onProgress(done 0..1) }
   async function exportImage(img, L, paper, colorSpace, icc, o = {}) {
     const STRIP = 512; // a multiple of 16, a JPEG's band
     const cv = document.createElement('canvas');
@@ -898,7 +898,7 @@
     }
     try {
       return o.format === 'jpeg' // its progress: rows encoded, as its workers finish them
-        ? await root.JPEG.encode(L.W, L.H, strips(), { quality: o.quality || 92, icc, exif: o.exif || null, onProgress: o.onProgress })
+        ? await root.JPEG.encode(L.W, L.H, strips(), { quality: o.quality || 92, full: !!o.full, icc, exif: o.exif || null, onProgress: o.onProgress })
         : await encodePNG(L.W, L.H, strips(), icc, o.exif || null);
     } finally { cv.width = cv.height = 0; } // free the strip's memory on iOS
   }

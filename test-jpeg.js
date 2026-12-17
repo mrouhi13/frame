@@ -3,6 +3,7 @@
 // The real-photo checks read every file in samples/ (git ignores it: put your own camera JPEGs and DNGs there).
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const vm = require('node:vm');
 require('./jpeg.js');
 const J = globalThis.JPEG;
 const exifr = require('./vendor/exifr.umd.js');
@@ -128,6 +129,26 @@ async function checkExifr(src, icc) {
   const psnr = 10 * Math.log10(255 * 255 / (se / (w * h * 3)));
   assert.ok(psnr > 38, 'PSNR ' + psnr.toFixed(2));
   console.log('jpeg.js: PSNR at q92, 37x23 in strips of 10, 7 and 6 rows: ' + psnr.toFixed(2) + ' dB');
+  // 4:4:4 (full): one 8x8 block each of Y, Cb and Cr per MCU, so 3 MCU rows here and 2 markers; closer to the source
+  const jpg4 = await bytesOf(J.encode(w, h, stripsOf(rgba, w, [10, 7, 6])(), { full: true }));
+  const sof4 = segments(jpg4).find(([m]) => m === 0xc0)[1];
+  assert.equal(segments.rst, 2);
+  assert.deepEqual([sof4.readUInt16BE(1), sof4.readUInt16BE(3), sof4[7], sof4[10], sof4[13]], [h, w, 0x11, 0x11, 0x11]);
+  assert.equal(segments(jpg4).find(([m]) => m === 0xdd)[1].readUInt16BE(0), Math.ceil(w / 8));
+  const psnrOf = (buf, src, wd, ht) => {
+    const d = decode(buf, { useTArray: true });
+    assert.deepEqual([d.width, d.height], [wd, ht]);
+    let e = 0;
+    for (let i = 0; i < src.length; i++) if (i % 4 !== 3) e += (d.data[i] - src[i]) ** 2;
+    return 10 * Math.log10(255 * 255 / (e / (wd * ht * 3)));
+  };
+  assert.ok(psnrOf(jpg4, rgba, w, h) > psnr, '4:4:4 ' + psnrOf(jpg4, rgba, w, h).toFixed(2) + ' dB');
+  // Colour detail 4:2:0 averages away: 1px red and blue stripes keep their colour at 4:4:4
+  const sw = 32, stripes = new Uint8ClampedArray(sw * sw * 4).map((_, i) => [x => (x & 1 ? 255 : 0), () => 0, x => (x & 1 ? 0 : 255), () => 255][i & 3]((i >> 2) % sw));
+  const p420 = psnrOf(await bytesOf(J.encode(sw, sw, stripsOf(stripes, sw, [sw])())), stripes, sw, sw);
+  const p444 = psnrOf(await bytesOf(J.encode(sw, sw, stripsOf(stripes, sw, [sw])(), { full: true })), stripes, sw, sw);
+  assert.ok(p444 > p420 + 15, 'stripes: 4:2:0 ' + p420.toFixed(2) + ' dB, 4:4:4 ' + p444.toFixed(2) + ' dB');
+  console.log('jpeg.js: 1px red and blue stripes at q92: ' + p420.toFixed(2) + ' dB at 4:2:0, ' + p444.toFixed(2) + ' dB at 4:4:4');
   await assert.rejects(J.encode(w, h + 1, stripsOf(rgba, w, [10, 7, 6])()), /rows/);
   await assert.rejects(J.encode(w, h - 1, stripsOf(rgba, w, [10, 7, 6])()), /rows/);
   await assert.rejects(J.encode(w, h, stripsOf(rgba, w, [10.5])()), /whole rows/);
@@ -142,9 +163,17 @@ async function checkExifr(src, icc) {
   assert.deepEqual([decode(once, { useTArray: true })].map((d) => [d.width, d.height]), [[w, 300]]);
   const seen = []; await J.encode(w, 300, stripsOf(tall, w, [300])(), { onProgress: (p) => seen.push(p) });
   assert.deepEqual(seen, [64, 128, 192, 256, 300].map((n) => n / 300));
+  // ... and at 4:4:4: 38 MCU rows of 8, 37 markers, an interval of ceil(37 / 8) MCUs
+  const once4 = await bytesOf(J.encode(w, 300, stripsOf(tall, w, [300])(), { full: true }));
+  assert.deepEqual(once4, await bytesOf(J.encode(w, 300, stripsOf(tall, w, [5, 64, 100, 1, 130])(), { full: true })));
+  assert.equal(segments(once4).find(([m]) => m === 0xdd)[1].readUInt16BE(0), Math.ceil(w / 8));
+  assert.equal(segments.rst, 37);
+  assert.ok(psnrOf(once4, tall, w, 300) > 0);
 
-  // Workers: a fresh jpeg.js that sees a page (document.currentScript) and a Worker hires fakes. Fakes answering late and
-  // out of order give the page's bytes. Fakes whose script can't load fail at once, as a browser's do, before any job
+  // Workers: a fresh jpeg.js that sees a page (document.currentScript) and a Worker hires fakes. Fakes running jpeg.js's
+  // own worker handler, answering late and out of order, give the page's bytes, at 4:2:0 and 4:4:4. A worker of a deploy
+  // before 4:4:4 (its handler read an array, and knew no full) fails on today's message: that export fails, the next is
+  // encoded on the page; it never writes 4:2:0 under a 4:4:4 header. Fakes whose script can't load fail at once, as a browser's do, before any job
   // (the page encodes it all) or after the first jobs went out (the export fails, never waits forever, and the next is
   // encoded on the page). An export the fakes left waiting fails after 2s here.
   {
@@ -160,9 +189,26 @@ async function checkExifr(src, icc) {
     const within = (p) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error('encode still waiting after 2s')), 2000); })]).finally(() => clearTimeout(t)); };
     const later = (rgba, w, rows) => async function* () { for (let y = 0; y < rows; y += 50) { await new Promise((r) => setTimeout(r, 5)); yield rgba.subarray(y * w * 4, Math.min(rows, y + 50) * w * 4); } };
     let hired = 0;
-    const Late = class { constructor() { hired++; } postMessage([wd, rgba, first, q]) { const out = J.scan(wd, rgba, first, q); setTimeout(() => this.onmessage({ data: out }), (first * 7) % 5); } terminate() {} };
+    const SRC = fs.readFileSync(__dirname + '/jpeg.js', 'utf8');
+    const workerOf = (old) => class {
+      constructor() {
+        hired++;
+        const g = { WorkerGlobalScope: { [Symbol.hasInstance]: () => true }, Uint8Array, Float64Array, Int32Array };
+        g.postMessage = (out) => setTimeout(() => this.onmessage({ data: out }), (out.length * 7) % 5);
+        vm.runInNewContext(SRC, g);
+        if (old) g.onmessage = ({ data: [wd, rgba, first, q] }) => { const out = g.JPEG.scan(wd, rgba, first, q); g.postMessage(out, [out.buffer]); };
+        this.g = g;
+      }
+      postMessage(data) { try { this.g.onmessage({ data }); } catch (err) { setTimeout(() => this.onerror({ message: err.message, preventDefault() {} })); } } // as a browser reports a worker's throw
+      terminate() {}
+    };
+    const Late = workerOf(false);
     assert.deepEqual(await bytesOf(within(withWorkers(Late).encode(w, 300, stripsOf(tall, w, [300])()))), once);
+    assert.deepEqual(await bytesOf(within(withWorkers(Late).encode(w, 300, stripsOf(tall, w, [300])(), { full: true }))), once4);
     assert.ok(hired > 0, 'the workers were hired');
+    const Old = withWorkers(workerOf(true));
+    await assert.rejects(within(Old.encode(w, 300, stripsOf(tall, w, [300])(), { full: true })), /iterable/);
+    assert.deepEqual(await bytesOf(within(Old.encode(w, 300, stripsOf(tall, w, [300])(), { full: true }))), once4);
     const Dead = class { constructor() { setTimeout(() => this.onerror && this.onerror({ preventDefault() {} })); } postMessage() {} terminate() {} };
     assert.deepEqual(await bytesOf(within(withWorkers(Dead).encode(w, 300, later(tall, w, 300)()))), once);
     const K = withWorkers(Dead);

@@ -49,7 +49,8 @@
   const FITS = ['off', '1:1', '4:5', '2:3', '9:16'];
   // Shape: each slice's shape, width to height, as a carousel takes it (Instagram's square, 4:5 and 3:4).
   const SHAPES = [[1, 1], [4, 5], [3, 4]];
-  // JPEG quality for each choice in the Export sheet. The lossless path runs at High, or with PNG.
+  // JPEG quality for each choice in the Export sheet. The lossless path runs at High, or with PNG. High also keeps the
+  // colour of every pixel (4:4:4); Medium and Low average it over 2x2 squares (4:2:0), as they are asked for a smaller file.
   const QUALITY = { high: 92, medium: 80, low: 60 };
   // iOS's share sheet saves to Photos, and a download only reaches Files; elsewhere (Android, desktops) a share sheet
   // may offer no save, and a download lands in Downloads, which the gallery shows: there Export offers Save too.
@@ -1216,7 +1217,7 @@
           files = [];
           for (let i = 0; i < jobs.length; i++) {
             const blob = await F.exportImage(photo.img, jobs[i], opts.paper, photo.colorSpace, photo.icc, {
-              format: opts.format, quality: QUALITY[opts.quality], exif: out.exif, pic, onProgress: (p) => setProgress((i + p) / jobs.length),
+              format: opts.format, quality: QUALITY[opts.quality], full: opts.quality === 'high', exif: out.exif, pic, onProgress: (p) => setProgress((i + p) / jobs.length),
             });
             files.push(new File([blob], out.names[i] + '.' + ext, { type }));
           }
