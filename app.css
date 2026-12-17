@@ -164,6 +164,13 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .crop-pill::before { content: ""; position: absolute; inset: -6px; } /* its tap reaches 44px */
 .crop-pill:active { scale: .97; }
 .crop-pill .gr-icon { animation: none; }
+/* Auto and Reset angle, side by side where the crop pill sits. One leaving fades out of the row (absolute, so the other
+   takes the middle at once) where it stood alone; both leaving fade where they stand, the row keeping its height. */
+.crop-pills { position: absolute; left: 50%; bottom: calc(var(--below, 0%) + var(--space-12)); translate: -50% 0; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-8);
+  width: max-content; max-width: calc(100% - 2 * var(--space-16)); pointer-events: none; }
+.crop-pills > .crop-pill { position: relative; inset: auto; translate: none; max-width: none; animation-name: crop-pills-in; }
+.crop-pills > .crop-pill.is-off { position: absolute; bottom: 0; }
+.crop-pills:not(:has(> .crop-pill:not(.is-off))) > .crop-pill { position: relative; }
 
 /* Dropping a file anywhere opens it. */
 .drop {
@@ -485,6 +492,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 /* Hidden at the start, its round cap included, then drawn along the path. */
 @keyframes mark-draw { from { stroke-dashoffset: 1; opacity: 0; } 10% { opacity: 1; } }
 @keyframes crop-pill-in { from { opacity: 0; translate: -50% 8px; scale: .9; } }
+@keyframes crop-pills-in { from { opacity: 0; translate: 0 8px; scale: .9; } }
 @keyframes pill-in { from { opacity: 0; translate: -50% calc(-50% + 8px); scale: .9; } }
 @keyframes notice-in { from { transform: translateY(calc(-100% - var(--sa-t) - 16px)); } }
 @keyframes notice-out { to { transform: translateY(calc(-100% - var(--sa-t) - 16px)); } }

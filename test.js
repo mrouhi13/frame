@@ -199,6 +199,103 @@ assert.equal(F.ratios(true)[1].value, 4 / 5);
   }
 }
 
+// Auto: lines() finds a turned rectangle's edges; level() gives back the angles a photo's lines were taken at, and
+// leaves at 0 an angle no lines speak for.
+{
+  const w = 400, ht = 300, t = 4 * Math.PI / 180, px = new Uint8ClampedArray(w * ht * 4), soft = (e) => F.clamp(e + 0.5, 0, 1);
+  for (let y = 0; y < ht; y++) for (let x = 0; x < w; x++) {
+    const u = (x - 200) * Math.cos(t) + (y - 150) * Math.sin(t), v = (y - 150) * Math.cos(t) - (x - 200) * Math.sin(t);
+    px.fill(40 + 160 * soft(120 - Math.abs(u)) * soft(80 - Math.abs(v)), 4 * (y * w + x), 4 * (y * w + x) + 3);
+  }
+  const segs = F.lines(px, w, ht), deg = ([x0, y0, x1, y1]) => ((Math.atan2(y1 - y0, x1 - x0) * 180 / Math.PI) % 180 + 180) % 180;
+  assert.equal(segs.length, 4, JSON.stringify(segs));
+  assert.ok(segs.every((s) => Math.abs(deg(s) - 4) < 1 || Math.abs(deg(s) - 94) < 1), JSON.stringify(segs.map(deg)));
+  assert.deepEqual(F.level(segs, w, ht), { a: -4, v: 0, hz: 0 });
+
+  const W = 6000, H = 4000, grid = [];
+  for (const x of [600, 1500, 2400, 3600, 4500, 5400]) grid.push([x, 500, x, 3500]);
+  for (const y of [600, 1400, 2600, 3400]) grid.push([500, y, 5500, y]);
+  // Level lines as a photo taken at (a, v, hz) shows them.
+  const taken = (lines, a, v, hz, w = W, h = H) => {
+    const m = F.invert(F.warp(w, h, a, v, hz));
+    return lines.map(([x0, y0, x1, y1]) => [...F.project(m, x0, y0).slice(0, 2), ...F.project(m, x1, y1).slice(0, 2)]);
+  };
+  // Within 0.3°: the angles are found in tenths, hz as a turn about the upright, so their rounding adds up.
+  const close = (got, [a, v, hz]) => assert.ok(got && [got.a - a, got.v - v, got.hz - hz].every((d) => Math.abs(d) <= 0.3), JSON.stringify([got, a, v, hz]));
+  for (const pose of [[3, 0, 0], [-6, 8, 0], [2, -5, 4], [-12, -15, 7], [1, 20, -8]]) {
+    assert.ok(F.angles(F.rotation(...pose)).every((x, i) => Math.abs(x - pose[i]) < 1e-9));
+    close(F.level(taken(grid, ...pose), W, H), pose);
+    // A street's two curbs, long and a few degrees off level, pull nothing.
+    close(F.level(taken(grid.concat([[0, 4000, 5500, 3440], [0, 3700, 5500, 3440]]), ...pose), W, H), pose);
+  }
+  assert.deepEqual(F.level(grid, W, H), { a: 0, v: 0, hz: 0 });
+  assert.deepEqual(F.level(taken(grid.slice(0, 6), 2, 10, 0), W, H), { a: 2, v: 10, hz: 0 }); // verticals alone: no hz
+  assert.deepEqual(F.level(taken([[0, 2000, 6000, 2000]], 5, 0, 0), W, H), { a: 5, v: 0, hz: 0 }); // a horizon: no v
+  assert.equal(F.level(taken(grid, 0, 0, 15), W, H).hz, 0); // receding, not off square
+  assert.equal(F.level([], W, H), null);
+  assert.equal(F.level([[0, 0, 300, 10]], W, H), null); // too little to go by
+
+  // The review's cases, each wrong before: v within the ruler's 30 however steep; a reaching 25 with no pan made up;
+  // an upright photo's grid, and its horizon over 70% of the width (no more needed than a wide one's); horizontals off
+  // by tenths either way set no pan; a pole leaning against a level horizon sets nothing, wide or upright; rows with no
+  // verticals set no pan (nothing gives the upright to turn about).
+  for (const pose of [[0, 32, 9], [0, 35, 0]]) assert.equal(F.level(taken(grid, ...pose), W, H).v, 30);
+  close(F.level(taken(grid, 25, 0, 0), W, H), [25, 0, 0]);
+  const tall = [...[500, 1300, 2000, 2700, 3500].map((x) => [x, 500, x, 5500]), ...[800, 2200, 3800, 5200].map((y) => [400, y, 3600, y])];
+  close(F.level(taken(tall, 1, -6, 5, 4000, 6000), 4000, 6000), [1, -6, 5]);
+  assert.deepEqual(F.level([[1200, 2700, 4000, 2700 + 2800 * Math.tan(2 * Math.PI / 180)]], 4000, 6000), { a: -2, v: 0, hz: 0 });
+  const jit = [600, 1400, 2600, 3400].map((y, i) => [500, y + (i & 1 ? 22 : -22), 5500, y - (i & 1 ? 22 : -22)]); // ±0.5°
+  assert.deepEqual(F.level(grid.slice(0, 6).concat(jit), W, H), { a: 0, v: 0, hz: 0 });
+  for (const lean of [3, 6]) {
+    const t = Math.tan(lean * Math.PI / 180);
+    assert.deepEqual(F.level([[60, 1800, 5940, 1800], [1800, 3900, 1800 + 3700 * t, 200], [1870, 3900, 1870 + 3700 * t, 200]], W, H), { a: 0, v: 0, hz: 0 });
+    assert.deepEqual(F.level([[0, 2700, 4000, 2700], [1200, 6000, 1200 + 5700 * t, 300], [1260, 6000, 1260 + 5700 * t, 300]], 4000, 6000), { a: 0, v: 0, hz: 0 });
+  }
+  const rows = [600, 1400, 2000, 2600, 3400].map((y) => [500, y, 5500, y]);
+  assert.deepEqual(F.level(taken(rows, 2, 0, -5), W, H), { a: 2, v: 0, hz: 0 });
+  // And the second check's: a hill at 18° with nothing upright isn't levelled (10° at most without verticals); eight
+  // trunks leaning at random (sd 3°) set a tilt in at most 2 of 40 scenes (the tilt's margin); a facade tilted up 15°
+  // with its side receding at 14° (past the 10° a pan may be) ends with its verticals plumb, from them alone.
+  assert.equal(F.level([[0, 1000, 6000, 1000 + 6000 * Math.tan(18 * Math.PI / 180)]], W, H), null);
+  let seed = 11;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, trunk = (x, y, len, d) => {
+    const dx = Math.cos(d * Math.PI / 180) * len / 2, dy = Math.sin(d * Math.PI / 180) * len / 2;
+    return [x - dx, y - dy, x + dx, y + dy];
+  };
+  let tilted = 0;
+  for (let k = 0; k < 40; k++) {
+    const g = F.level(Array.from({ length: 8 }, () => trunk(200 + rnd() * 5600, 2000 + (rnd() - 0.5) * 800, 1500 + rnd() * 2000, 90 + 6 * (rnd() + rnd() + rnd() - 1.5))), W, H);
+    if (g && Math.abs(g.v) >= 5) tilted++;
+  }
+  assert.ok(tilted <= 2, tilted + ' of 40 tilted');
+  const side = taken(grid, 0, 15, 14), got = F.level(side, W, H), m = F.warp(W, H, got.a, got.v, got.hz);
+  for (const [x0, y0, x1, y1] of side.slice(0, 6)) {
+    const p = F.project(m, x0, y0), q = F.project(m, x1, y1);
+    assert.ok(Math.abs(Math.atan((q[0] - p[0]) / (q[1] - p[1])) * 180 / Math.PI) < 0.2, JSON.stringify(got));
+  }
+
+  // lines() finds a 2px line, hard bars (a tenth of the pixels or more tied at the threshold) and a soft edge.
+  const img = (fn) => { const p = new Uint8ClampedArray(640 * 427 * 4); for (let y = 0; y < 427; y++) for (let x = 0; x < 640; x++) p.fill(fn(x, y), 4 * (y * 640 + x), 4 * (y * 640 + x) + 3); return p; };
+  const long = (q) => Math.hypot(q[2] - q[0], q[3] - q[1]) > 600, c = Math.cos(5 * Math.PI / 180), sn = Math.sin(5 * Math.PI / 180);
+  const thin = F.lines(img((x, y) => { // drawn smoothly, as the app draws its copy: 4 × 4 samples a pixel
+    let n = 0;
+    for (let i = 0.125; i < 1; i += 0.25) for (let j = 0.125; j < 1; j += 0.25) n += Math.abs((y + j - 213) * c - (x + i - 320) * sn) < 1;
+    return 60 + 150 * n / 16;
+  }), 640, 427);
+  assert.ok(thin.some((q) => long(q) && Math.abs(deg(q) - 5) < 0.5), JSON.stringify(thin));
+  for (const period of [10, 40]) assert.ok(F.lines(img((x) => (Math.floor(x / period) & 1 ? 230 : 30)), 640, 427).filter((q) => Math.abs(deg(q) - 90) < 0.5).length >= 5);
+  const edge = F.lines(img((x, y) => 40 + 160 / (1 + Math.exp(-(y - 213 - (x - 320) * Math.tan(2 * Math.PI / 180)) / 1.2))), 640, 427);
+  assert.ok(edge.some((q) => long(q) && Math.abs(deg(q) - 2) < 0.5), JSON.stringify(edge));
+  // A picket fence (every 4px, in a band with ragged ends) makes no line across its pickets: each found runs upright.
+  seed = 5;
+  const rag = Array.from({ length: 1282 }, () => rnd() * 8), fence = F.lines(img((x, y) => {
+    let n = 0;
+    for (let i = 0.125; i < 1; i += 0.25) for (let j = 0.125; j < 1; j += 0.25) n += y + j < 200 + rag[x] || y + j > 270 - rag[640 + x] ? 100 : (x + i) % 4 < 2 ? 225 : 70;
+    return n / 16;
+  }), 640, 427);
+  assert.ok(fence.every((q) => Math.abs(deg(q) - 90) < 1.5), JSON.stringify(fence));
+}
+
 // Layout: no details means an even border; details add rows below the photo
 const crop = { x: 0, y: 0, w: 1000, h: 800 };
 const none = F.layout(crop, 4, {});
@@ -325,16 +422,25 @@ assert.deepEqual([...F.jpegICC(Uint8Array.from([0xff, 0xd8, 0xff, ...seg(1, [5])
   assert.equal(F.cleanJPEG(Uint8Array.from([0x89, 0x50])), null);
   assert.equal(F.cleanJPEG(Uint8Array.from([0xff, 0xd8, ...seg(0xe1, 'Exif'), 0xff, 0xda, 0, 2, 1])), null); // no end: refuse, don't guess
 
-  // What leaves: with Remove metadata on, the original's bytes lose their EXIF and a drawn export embeds none; off, the
-  // bytes stay the original's and a drawn export gets its EXIF. Only a file without metadata is named -clean.
+  // What leaves: every export names the app in its EXIF Software (F.MARK); with Remove metadata on, nothing else (the
+  // original's bytes lose theirs), off, the photo's too (the bytes get it rebuilt, their image data untouched). Only a
+  // file without the photo's metadata is named -clean.
   const tiff = [0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1, 0x01, 0x0f, 0, 2, 0, 0, 0, 3, 0x47, 0x52, 0, 0, 0, 0, 0, 0]; // Make: GR
   const src = Uint8Array.from([0xff, 0xd8, ...seg(0xe1, 'Exif\0\0', tiff), ...scan]);
   const out = (clean, framed = false, n = 1, jpeg = null) => F.output({ name: 'p', src, jpeg, clean, framed, n });
-  assert.ok(JPEG.exifFrom(src));
-  assert.deepEqual([JPEG.exifFrom(out(true, false, 1, src).bytes), out(true, false, 1, src).names], [null, ['p-clean']]);
-  assert.deepEqual([out(false, false, 1, src).bytes, out(false, false, 1, src).names], [src, ['p']]);
-  assert.deepEqual([out(true).exif, out(true).names, out(true, true).names], [null, ['p-clean'], ['p-frame']]);
-  assert.deepEqual([out(false).exif, out(false).names, out(false, true).names], [JPEG.exifFrom(src), ['p'], ['p-frame']]);
+  const mark = JPEG.exifFrom(null, F.MARK), carried = JPEG.exifFrom(src, F.MARK);
+  assert.ok(Buffer.from(mark).includes('Frame (https://griii.pages.dev)\0') && Buffer.from(carried).includes('GR\0') && Buffer.from(carried).includes(F.MARK));
+  assert.equal(JPEG.exifFrom(null), null);
+  for (const [clean, exif, name] of [[true, mark, 'p-clean'], [false, carried, 'p']]) {
+    const o = out(clean, false, 1, src);
+    assert.deepEqual([JPEG.exifFrom(o.bytes), F.cleanJPEG(o.bytes), o.names], [exif, F.cleanJPEG(src), [name]]);
+  }
+  assert.deepEqual([out(true).exif, out(true).names, out(true, true).names], [mark, ['p-clean'], ['p-frame']]);
+  assert.deepEqual([out(false).exif, out(false).names, out(false, true).names], [carried, ['p'], ['p-frame']]);
+  // A JFIF header keeps the lead; the new EXIF follows it, before the rest, and the old leaves.
+  const markers = (b) => [...JPEG.segments(b)].map(([m]) => m);
+  assert.deepEqual(markers(F.withExif(jpeg, mark)), [0xe0, 0xe1, 0xdb, 0xfe, 0xe1, 0xe2, 0xee, 0xc0, 0xc4, 0xe2, 0xda]);
+  assert.deepEqual(JPEG.exifFrom(F.withExif(jpeg, mark)), mark);
   assert.deepEqual([out(true, false, 3).names, out(false, false, 2).names], [['p-1of3', 'p-2of3', 'p-3of3'], ['p-1of2', 'p-2of2']]);
 }
 

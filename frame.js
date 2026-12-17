@@ -105,17 +105,29 @@
   // The centre stays where it is, at its own scale: pixels there are neither enlarged nor shrunk.
   function warp(W, H, a = 0, v = 0, hz = 0) {
     if (!a && !v && !hz) return null;
-    const f = Math.hypot(W, H), cx = W / 2, cy = H / 2, ca = Math.cos(a * RAD), sa = Math.sin(a * RAD);
-    const kx = v * RAD, ky = hz * RAD, t = Math.hypot(kx, ky);
+    const f = Math.hypot(W, H), cx = W / 2, cy = H / 2;
+    const K = [f, 0, cx, 0, f, cy, 0, 0, 1], Ki = [1 / f, 0, -cx / f, 0, 1 / f, -cy / f, 0, 0, 1];
+    const H0 = mul(mul(K, rotation(a, v, hz)), Ki);
+    const [px, py, w] = project(H0, cx, cy), s = Math.abs(w) ** 1.5; // det H0 = 1, so the centre's scale is 1/w³
+    return mul([s, 0, cx - s * px, 0, s, cy - s * py, 0, 0, 1], H0);
+  }
+  // warp()'s turn of the camera: by a about its axis, then the tilt, one rotation by t about the axis (v, hz, 0)
+  // (Rodrigues).
+  function rotation(a, v, hz) {
+    const ca = Math.cos(a * RAD), sa = Math.sin(a * RAD), kx = v * RAD, ky = hz * RAD, t = Math.hypot(kx, ky);
     let R = [1, 0, 0, 0, 1, 0, 0, 0, 1];
-    if (t) { // Rodrigues: the rotation by t about the axis (x, y, 0)
+    if (t) {
       const x = kx / t, y = ky / t, s = Math.sin(t), c1 = 1 - Math.cos(t);
       R = [1 + c1 * (x * x - 1), c1 * x * y, s * y, c1 * x * y, 1 + c1 * (y * y - 1), -s * x, -s * y, s * x, 1 - c1];
     }
-    const K = [f, 0, cx, 0, f, cy, 0, 0, 1], Ki = [1 / f, 0, -cx / f, 0, 1 / f, -cy / f, 0, 0, 1];
-    const H0 = mul(mul(mul(K, R), [ca, -sa, 0, sa, ca, 0, 0, 0, 1]), Ki);
-    const [px, py, w] = project(H0, cx, cy), s = Math.abs(w) ** 1.5; // det H0 = 1, so the centre's scale is 1/w³
-    return mul([s, 0, cx - s * px, 0, s, cy - s * py, 0, 0, 1], H0);
+    return mul(R, [ca, -sa, 0, sa, ca, 0, 0, 0, 1]);
+  }
+  // And back: the [a, v, hz] of a rotation. The tilt is what takes the axis (0, 0, 1) where R takes it (its third column,
+  // [sin t · y, −sin t · x, cos t]); a is what is left, about the axis.
+  function angles(R) {
+    const t = Math.acos(clamp(R[8], -1, 1)), s = Math.sin(t), v = s ? -R[5] / s * t / RAD : 0, hz = s ? R[2] / s * t / RAD : 0;
+    const T = rotation(0, v, hz), Z = mul([T[0], T[3], T[6], T[1], T[4], T[7], T[2], T[5], T[8]], R); // Tᵀ·R
+    return [Math.atan2(Z[3], Z[0]) / RAD, v, hz];
   }
   // A quarter turn left or a flip across (how: 'left', 'flipH'; three lefts make a right, a flip and two lefts an
   // upside-down one) with the straightening and perspective carried along, so the photo looks the same turned.
@@ -166,6 +178,213 @@
     ht = Math.min(ht, room(cx, cy));
     const h = Math.max(1, Math.floor(ht)), w = Math.max(1, Math.min(Math.floor(r * ht), Math.round(r * h)));
     return { x: clamp(Math.round(cx - w / 2), 0, W - w), y: clamp(Math.round(cy - h / 2), 0, H - h), w, h };
+  }
+
+  // ---- Auto: the angles that stand the photo's lines upright --------------------
+
+  // The straight edges in an RGBA image (w × h), [x0, y0, x1, y1] each, the 200 longest. The strongest tenth of its edges
+  // (Sobel), grown into regions of one direction (line-support regions, as LSD's), each kept when long and thin: at least
+  // 4% of the diagonal, at most 8px wide (a thin line's two edges, or a soft edge, make one region). A region wider than
+  // that is an edge grown into texture of its own direction (a horizon into waves): its straightest band is kept.
+  function lines(px, w, h) {
+    const n = w * h, B = 24, Y = new Float32Array(n), gx = new Float32Array(n), gy = new Float32Array(n), mag = new Float32Array(n);
+    for (let i = 0; i < n; i++) Y[i] = 0.299 * px[4 * i] + 0.587 * px[4 * i + 1] + 0.114 * px[4 * i + 2];
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x, a = Y[i - w - 1], b = Y[i - w], c = Y[i - w + 1], d = Y[i - 1], f = Y[i + 1], g = Y[i + w - 1], k = Y[i + w], l = Y[i + w + 1];
+      gx[i] = c + 2 * f + l - a - 2 * d - g; gy[i] = g + 2 * k + l - a - 2 * b - c; mag[i] = Math.sqrt(gx[i] * gx[i] + gy[i] * gy[i]);
+    }
+    // The threshold from every 7th pixel (a stride no common width is a multiple of, so the sample doesn't fall on the
+    // same columns in every row), and inclusive: where a tenth of the edges tie at the top (hard graphics), they count.
+    const some = new Float32Array(Math.ceil(n / 7));
+    for (let i = 0, j = 0; i < n; i += 7) some[j++] = mag[i];
+    some.sort();
+    const t = Math.max(24, some[Math.floor(some.length * 0.9)] || 0);
+    // Each edge pixel's line direction (across its gradient, mod 180°) in B bins; -1 for none. The border has none, so
+    // a region never wraps a row's end.
+    const bin = new Int8Array(n).fill(-1);
+    for (let i = 0; i < n; i++) if (mag[i] >= t) bin[i] = Math.floor(((Math.atan2(gy[i], gx[i]) / Math.PI + 1.5) % 1) * B) % B;
+    const seen = new Uint8Array(n), stack = new Int32Array(n), reg = new Int32Array(n), min = 0.04 * Math.hypot(w, h), out = [];
+    // The line through a region's pixels (reg, m of them; only those keep() takes, when given): its centre, direction,
+    // length and width (the spread across it), from their covariance; k, how many pixels it took.
+    const fit = (m, keep) => {
+      let k = 0, sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0;
+      for (let j = 0; j < m; j++) {
+        const i = reg[j], x = i % w, y = (i - x) / w;
+        if (keep && !keep(x, y)) continue;
+        k++; sx += x; sy += y; sxx += x * x; syy += y * y; sxy += x * y;
+      }
+      const mx = sx / k, my = sy / k, cxx = sxx / k - mx * mx, cyy = syy / k - my * my, cxy = sxy / k - mx * my, dd = Math.hypot((cxx - cyy) / 2, cxy);
+      return { k, mx, my, len: Math.sqrt(12 * ((cxx + cyy) / 2 + dd)), wide: 12 * ((cxx + cyy) / 2 - dd), th: Math.atan2(2 * cxy, cxx - cyy) / 2 };
+    };
+    // A region's straightest band: the angle (within 12° of its own, in halves) and 3px band holding the most of its
+    // pixels (a small Hough transform; from about 3000 of them, as a region can hold most of the image), refitted on
+    // all of them; null unless they run unbroken (one or more a pixel of length), so texture scattered along a band
+    // makes no line.
+    const hist = new Int32Array(2 * Math.ceil(Math.hypot(w, h)) + 3), mid = (hist.length - 1) / 2;
+    const trim = (m, th) => {
+      let best = 0, ba = 0, bo = 0;
+      const st = Math.ceil(m / 3000);
+      for (let s = -24; s <= 24; s++) {
+        const an = th + s * Math.PI / 360, nx = -Math.sin(an), ny = Math.cos(an);
+        let lo = hist.length, hi = 0;
+        for (let j = 0; j < m; j += st) { const i = reg[j], x = i % w, o = Math.round(x * nx + ((i - x) / w) * ny + mid); hist[o]++; if (o < lo) lo = o; if (o > hi) hi = o; }
+        for (let o = lo; o <= hi; o++) { const c = hist[o - 1] + hist[o] + hist[o + 1]; if (c > best) { best = c; ba = an; bo = o - mid; } }
+        hist.fill(0, lo, hi + 1);
+      }
+      const nx = -Math.sin(ba), ny = Math.cos(ba), r = fit(m, (x, y) => Math.abs(x * nx + y * ny - bo) <= 1.5);
+      return r.k >= r.len ? r : null;
+    };
+    for (let s = 0; s < n; s++) {
+      if (bin[s] < 0 || seen[s]) continue;
+      const b0 = bin[s];
+      let top = 0, m = 0;
+      const go = (j) => { if (bin[j] >= 0 && !seen[j] && (bin[j] - b0 + B + 1) % B <= 2) { seen[j] = 1; stack[top++] = j; } };
+      seen[s] = 1; stack[top++] = s;
+      while (top) { const i = stack[--top]; reg[m++] = i; go(i - 1); go(i + 1); go(i - w); go(i + w); }
+      if (m < min) continue;
+      let r = fit(m);
+      if (r.len >= min && r.wide > 64) r = trim(m, r.th);
+      if (!r || r.len < min || r.wide > 64) continue;
+      // It runs as its pixels' edges do (within the bins the region grew from), so a band trimmed across dense
+      // parallel edges (a fence's pickets, blinds) makes no line of its own.
+      if (Math.abs(((r.th * 180 / Math.PI - (b0 + 0.5) * 180 / B) % 180 + 270) % 180 - 90) > 270 / B) continue;
+      const ex = Math.cos(r.th) * r.len / 2, ey = Math.sin(r.th) * r.len / 2;
+      out.push([r.mx - ex, r.my - ey, r.mx + ex, r.my + ey, r.len]);
+    }
+    return out.sort((p, q) => q[4] - p[4]).slice(0, 200).map((p) => p.slice(0, 4));
+  }
+  // The straightening and perspective (warp()'s a, v, hz, in tenths, within the ruler's limits) under which the photo's
+  // near-vertical segments (within 25°) stand vertical and its near-horizontal ones lie level, or null when too few
+  // agree. segs: lines()'s, in the turned photo's pixels (W × H). Each counts by its share of the frame (a vertical's
+  // of the height, a horizontal's of the width), robustly, so a street receding at 20° doesn't pull; and an angle is
+  // set only where it lines the lines up beyond their own scatter, so trees leaning at random or a horizon's waves set
+  // none.
+  function level(segs, W, H) {
+    const DEG = 180 / Math.PI, LIMIT = [45, 30, 30], gap = 0.02 * Math.max(W, H); // LIMIT: the ruler's, as app.js's
+    let V = [], Hz = [];
+    for (const [x0, y0, x1, y1] of segs) {
+      const len = Math.hypot(x1 - x0, y1 - y0), d = ((Math.atan2(y1 - y0, x1 - x0) * DEG) % 180 + 180) % 180;
+      if (!len) continue;
+      const vert = Math.abs(d - 90) <= 25, f = { x0, y0, x1, y1, len, w: len / (vert ? H : W), ux: (x1 - x0) / len, uy: (y1 - y0) / len, vert };
+      if (f.vert) V.push(f); else if (d <= 25 || d >= 155) Hz.push(f);
+    }
+    // One structure counts once: a segment beside a longer one, parallel within 1° and nearer than 2% of the long side
+    // (a pole's other edge, a frame's inner one), is left out, so a pole's two edges don't outweigh a horizon.
+    const once = (set) => set.sort((p, q) => q.len - p.len).reduce((kept, f) => {
+      const x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2, beside = (g) => {
+        const along = (x - g.x0) * g.ux + (y - g.y0) * g.uy;
+        return Math.abs(f.ux * g.uy - f.uy * g.ux) < 0.0175 && Math.abs((x - g.x0) * g.uy - (y - g.y0) * g.ux) < gap && along > 0 && along < g.len;
+      };
+      if (!kept.some(beside)) kept.push(f);
+      return kept;
+    }, []);
+    V = once(V); Hz = once(Hz);
+    const all = V.concat(Hz), up = V.reduce((n, f) => n + f.w, 0) >= 1 / 4;
+    if (!up && !Hz.length) return null;
+    // How far each angle may go: straightening to 25° (the most a line may lean and still count), or 10° with no
+    // verticals, as a horizon tilted more is more likely a hillside or a roof; the tilt to the ruler's 30°; the pan to
+    // 12°, a little past the 10° it may keep (below), so lines receding on purpose aren't chased further.
+    const lim = [up ? 25 : 10, 30, 12];
+    // [a, v, d]: straightened by a and tilted by v, then turned d about the upright (a pan, which keeps the verticals
+    // where a and v stood them); as warp()'s [a, v, hz].
+    const pose = ([a, v, d]) => {
+      if (!d) return [a, v, 0];
+      const c = Math.cos(d * RAD), s = Math.sin(d * RAD);
+      return angles(mul([c, 0, s, 0, 1, 0, -s, 0, c], rotation(a, v, 0)));
+    };
+    // A segment's angle from its axis once warped by m, in degrees (project() written out: this runs ~10⁵ times a tap).
+    const off = (m, f) => {
+      let dx = f.x1 - f.x0, dy = f.y1 - f.y0;
+      if (m) {
+        const w0 = m[6] * f.x0 + m[7] * f.y0 + m[8], w1 = m[6] * f.x1 + m[7] * f.y1 + m[8];
+        dx = (m[0] * f.x1 + m[1] * f.y1 + m[2]) / w1 - (m[0] * f.x0 + m[1] * f.y0 + m[2]) / w0;
+        dy = (m[3] * f.x1 + m[4] * f.y1 + m[5]) / w1 - (m[3] * f.x0 + m[4] * f.y0 + m[5]) / w0;
+      }
+      return Math.atan(f.vert ? dx / dy : dy / dx) * DEG;
+    };
+    // How far off a set of segments is under p, robustly at s degrees; horizontals at a quarter of it, so only those
+    // lined up closely count (a horizon, a frontal facade's courses), not those a pan or perspective has tilted.
+    const cost = (set, p, s = 2) => {
+      const m = warp(W, H, ...pose(p));
+      let c = 0;
+      for (const f of set) { const d = off(m, f), t = f.vert ? s : s / 4; c += f.w * d * d / (d * d + t * t); }
+      return c;
+    };
+    // The angles that line a set up best, only the free ones moving (the others as in `from`): a 3° grid, judged
+    // loosely so it lands near the answer (unless only refining from `from`), then steps of 1°, 0.3°, 0.1° and 0.03° to
+    // the best neighbour (diagonals too), and on the same way while that is better still, for as long as one is, within L.
+    const solve = (set, free, from = [0, 0, 0], grid = true, L = lim) => {
+      const span = (i) => { const r = 3 * Math.floor(L[i] / 3); return free[i] && grid ? Array.from({ length: 2 * r / 3 + 1 }, (_, k) => k * 3 - r) : [from[i]]; };
+      let best = from, bc = Infinity;
+      for (const a of span(0)) for (const v of span(1)) for (const d of span(2)) {
+        const c = cost(set, [a, v, d], 4);
+        if (c < bc) { bc = c; best = [a, v, d]; }
+      }
+      bc = cost(set, best);
+      const at = (b, [i, j, k]) => [clamp(b[0] + i, -L[0], L[0]), clamp(b[1] + j, -L[1], L[1]), clamp(b[2] + k, -L[2], L[2])];
+      for (const st of [1, 0.3, 0.1, 0.03]) for (let way = true, n = 0; way && n < 30; n++) {
+        const b = best, near = (i) => (free[i] ? [-st, 0, st] : [0]);
+        way = null;
+        for (const i of near(0)) for (const j of near(1)) for (const k of near(2)) {
+          const p = at(b, [i, j, k]), c = cost(set, p);
+          if (c < bc - 1e-9) { bc = c; best = p; way = [i, j, k]; }
+        }
+        for (let p = way && at(best, way), c; p && (c = cost(set, p)) < bc - 1e-9; p = at(p, way)) { bc = c; best = p; }
+      }
+      return best;
+    };
+    // Whether q (an angle more) lines the lines up beyond p by more than their own scatter explains: a likelihood ratio
+    // under Cauchy errors, each line weighted by its share of the frame (the lines counted fairly when those differ), the
+    // errors' scale, per family, from the median error of whichever lines them up better (allowing for an angle fitted;
+    // at least 0.1°, all one can tell of a line), so lines q leaves off count against it. Lines neither lines up (a
+    // street's curbs) count about the same under both.
+    const better = (p, q, margin, sets = [V, Hz]) => {
+      const mp = warp(W, H, ...pose(p)), mq = warp(W, H, ...pose(q));
+      let w = 0, w2 = 0, gain = 0;
+      for (const set of sets) {
+        if (!set.length) continue;
+        const e = set.map((f) => [f.w, off(mp, f), off(mq, f)]), sum = e.reduce((n, x) => n + x[0], 0), median = (k) => {
+          const by = e.slice().sort((x, y) => Math.abs(x[k]) - Math.abs(y[k]));
+          let i = 0;
+          for (let acc = by[0][0]; acc < sum / 2;) acc += by[++i][0];
+          return Math.abs(by[i][k]);
+        };
+        const s = Math.max(Math.min(median(1), median(2)) / 0.6745 * (e.length > 1 ? Math.sqrt(e.length / (e.length - 1)) : 1), 0.1), rho = (d) => Math.log(1 + (d / s) * (d / s));
+        for (const [l, dp, dq] of e) { w += l; w2 += l * l; gain += l * (rho(dp) - rho(dq)); }
+      }
+      return gain * w / w2 > margin;
+    };
+    // The verticals' straightening and tilt (receding lines never cross them), or with too few the horizon's
+    // straightening; then the pan, the camera turned about that upright, from the horizontals (only where verticals set
+    // the upright: a horizon's lines can't tell a turn from waves receding); then straightening and tilt again from
+    // every line, the pan held, so a level horizon tells a tilt from a turn where verticals stand on one side only;
+    // then all three together. Each from two starts, the verticals' and every line's straightening (within the
+    // horizon's 10°, so a roof's slope isn't taken for one), so a leaning pole doesn't outvote a level horizon; the
+    // better kept.
+    const pan = up && Hz.length > 0, flat = solve(all, [1, 0, 0], [0, 0, 0], true, [10, 30, 12]);
+    const starts = (up ? [solve(V, [1, 1, 0]), flat] : [flat]).map((p) => (pan ? solve(Hz, [0, 0, 1], p) : p));
+    if (starts.length > 1 && starts[0].every((x, i) => Math.abs(x - starts[1][i]) < 1)) starts.pop(); // one way, once
+    let p = starts.map((p) => solve(all, [1, up, pan], p, false)).reduce((p, q) => (cost(all, q) < cost(all, p) ? q : p));
+    // Each angle then stays only where it earns its place (better()), the others solved afresh without it: the pan
+    // first (at a margin of 10: four horizontals jittered by tenths fit one too often below that), and only up to 10°
+    // (more is a building's side receding, not a camera off square); then the tilt (8), judged on the verticals alone
+    // against their own straightening, as only verticals across the frame converging show one (a lone pole's lean, or
+    // one side's, is a straightening); then the straightening (5), the common one, and the one a lone horizon sets.
+    // Re-solved, the pan stays within the 10° it may keep, so a later step doesn't grow it back unchecked.
+    const kept = [lim[0], lim[1], 10], without = (i) => {
+      const free = p.map((x, j) => j !== i && x !== 0), from = p.map((x, j) => (j === i ? 0 : x));
+      return solve(all, free, free[0] ? solve(all, [1, 0, 0], from, true, kept) : from, false, kept); // straightening afresh, the rest from where they were
+    };
+    let q;
+    // A pan past 10° is a side receding: the verticals alone then set straightening and tilt, as that side's lines
+    // would pull them.
+    if (p[2] && Math.abs(pose(p)[2]) > 10) p = solve(V, [1, 1, 0], [p[0], p[1], 0], false);
+    else if (p[2] && !better(q = without(2), p, 10)) p = q;
+    if (p[1] && !better(solve(V, [1, 0, 0]), solve(V, [1, 1, 0], [p[0], p[1], 0], false), 8, [V])) p = without(1);
+    if (p[0] && !better(q = without(0), p, 5)) p = q;
+    const [a, v, hz] = pose(p).map((x, i) => Math.round(clamp(x, -LIMIT[i], LIMIT[i]) * 10) / 10 || 0), m = warp(W, H, a, v, hz);
+    // Too few lines agree, by their shares of the frame (so an upright photo needs no more of its horizon than a wide one).
+    return all.reduce((n, f) => n + (Math.abs(off(m, f)) < 2 ? f.w : 0), 0) < 0.5 ? null : { a, v, hz };
   }
 
   // ---- Layout and drawing ---------------------------------------------------
@@ -569,6 +788,19 @@
     return join([jpeg.subarray(0, 2), app1, jpeg.subarray(2)]);
   }
 
+  // The JPEG with exif ('Exif\0\0' + TIFF) as its EXIF: any it had leaves, and it goes first (after a JFIF header, which
+  // must lead), so before the colour profile, as encode() writes it. The image data is untouched.
+  function withExif(jpeg, exif) {
+    const head = [jpeg.subarray(0, 2), Uint8Array.of(0xff, 0xe1, (exif.length + 2) >> 8, (exif.length + 2) & 255), exif], rest = [];
+    for (const [m, i, end] of root.JPEG.segments(jpeg)) {
+      if (m === 0xda) return join([...head, ...rest, jpeg.subarray(i)]);
+      if (m === 0xe1 && root.JPEG.ascii(jpeg, i + 4, i + 10) === 'Exif\0\0') continue;
+      if (m === 0xe0 && !rest.length && head.length === 3 && root.JPEG.ascii(jpeg, i + 4, i + 9) === 'JFIF\0') head.splice(1, 0, jpeg.subarray(i, end));
+      else rest.push(jpeg.subarray(i, end));
+    }
+    return jpeg; // no image data: left as it is
+  }
+
   // ---- PNG ------------------------------------------------------------------
 
   const CRC = new Int32Array(256).map((_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n; });
@@ -662,15 +894,16 @@
 
   // What an export carries and what it is called: the one place Remove metadata (clean) applies. src: the original file;
   // jpeg: its bytes when the export reuses them (the lossless path), else null and the export is drawn; framed: paper
-  // around the photo; n: how many images (slices). Gives the lossless path's bytes, or the EXIF a drawn export embeds
-  // (null for none), and one name per image, without its extension: "-clean" only on a file that carries no metadata.
+  // around the photo; n: how many images (slices). Gives the lossless path's bytes, or the EXIF a drawn export embeds,
+  // either way with the app's mark (MARK, below) and, when clean, nothing else; and one name per image, without its
+  // extension: "-clean" only on a file that carries none of the photo's metadata.
   function output({ name, src, jpeg, clean, framed, n }) {
-    if (jpeg) return { bytes: clean ? cleanJPEG(jpeg) : jpeg, names: [name + (clean ? '-clean' : '')] };
-    return {
-      exif: clean ? null : root.JPEG.exifFrom(src),
-      names: Array.from({ length: n }, (_, i) => name + (n > 1 ? '-' + (i + 1) + 'of' + n : framed ? '-frame' : clean ? '-clean' : '')),
-    };
+    const exif = root.JPEG.exifFrom(clean ? null : src, MARK);
+    if (jpeg) return { bytes: withExif(clean ? cleanJPEG(jpeg) : jpeg, exif), names: [name + (clean ? '-clean' : '')] };
+    return { exif, names: Array.from({ length: n }, (_, i) => name + (n > 1 ? '-' + (i + 1) + 'of' + n : framed ? '-frame' : clean ? '-clean' : '')) };
   }
+  // The app's mark, every export's EXIF Software: its name and address. A clean file carries it and nothing of the photo.
+  const MARK = 'Frame (https://griii.pages.dev)';
 
   // Slices: the crop cut into cols x rows equal parts, in reading order, edges on whole pixels.
   function sliceRects(rect, cols, rows) {
@@ -685,5 +918,5 @@
     return out;
   }
 
-  root.Frame = { MONO, smoothRect, str, fmtCamera, fmtArtist, fmtSettings, fmtDate, fmtTime, fmtWhen, taken, ratios, cropRect, clamp, turn, unturn, warp, repose, project, invert, layout, limits, wordsTo, draw, gl, correct, jpegICC, pngICC, iccName, cleanJPEG, rawPreview, withOrientation, crc32, encodePNG, exportImage, output, sliceRects, fit, K, PAPERS };
+  root.Frame = { MONO, smoothRect, str, fmtCamera, fmtArtist, fmtSettings, fmtDate, fmtTime, fmtWhen, taken, ratios, cropRect, clamp, turn, unturn, warp, rotation, angles, repose, project, invert, lines, level, layout, limits, wordsTo, draw, gl, correct, jpegICC, pngICC, iccName, cleanJPEG, withExif, rawPreview, withOrientation, crc32, encodePNG, exportImage, output, MARK, sliceRects, fit, K, PAPERS };
 })(typeof window !== 'undefined' ? window : globalThis);

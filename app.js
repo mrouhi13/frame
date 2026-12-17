@@ -148,6 +148,8 @@
     app: 'M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z|M6 8h.01|M9 8h.01',
     contrast: 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0|M12 17a5 5 0 0 0 0-10v10',
     wave: 'M21 12h-2c-.894 0-1.662-.857-1.761-2c-.296-3.45-.749-6-2.749-6s-2.5 3.582-2.5 8s-.5 8-2.5 8s-2.452-2.547-2.749-6c-.1-1.147-.867-2-1.763-2h-2',
+    // The Byline's: the photo's own date and credit put back, as if by magic.
+    sparkles: 'M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2-2a2 2 0 0 1-2-2a2 2 0 0 1-2 2zm0-12a2 2 0 0 1 2 2a2 2 0 0 1 2-2a2 2 0 0 1-2-2a2 2 0 0 1-2 2zm-7 12a6 6 0 0 1 6-6a6 6 0 0 1-6-6a6 6 0 0 1-6 6a6 6 0 0 1 6 6z',
     wand: 'M6 21 21 6l-3-3L3 18l3 3|M15 6l3 3|M9 3a2 2 0 0 0 2 2a2 2 0 0 0-2 2a2 2 0 0 0-2-2a2 2 0 0 0 2-2|M19 13a2 2 0 0 0 2 2a2 2 0 0 0-2 2a2 2 0 0 0-2-2a2 2 0 0 0 2-2',
     alert: 'M12 9v4|M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636-2.87L13.637 3.59a1.914 1.914 0 0 0-3.274 0z|M12 16h.01',
   };
@@ -504,6 +506,7 @@
     // Shape is Slice's own crop: the crop and custom ratio it replaced ({ crop, custom }), put back as Style leaves Slice;
     // `shaped` once it holds Slice's, brought back as Style comes back to it (restyle, below).
     const aside = useRef(null);
+    const autoed = useRef(null); // Auto's answer ({ key: the photo and its turn, a, v, hz }): its pill hides while the pose is it
 
     // Storage can refuse (Safari blocking all cookies, a full disk): the choices then last until the page closes.
     useEffect(() => { try { localStorage.setItem('frame:settings', JSON.stringify(opts)); } catch (e) {} applyLook(opts); }, [opts]);
@@ -1297,6 +1300,27 @@
       const b = aside.current; // the other Style's crop turns too
       if (b) aside.current = Object.assign({}, b, { crop: turned(b.crop), custom: swap(b.crop, b.custom) });
     };
+    // Auto: the angles that stand the photo's lines upright (lines() and level() in frame.js), found in a copy of the
+    // photo at most 640px long, smoothed well (stair-stepped edges read as level), its lines carried into the turned
+    // photo's pixels as draw() carries the photo (pic.m).
+    const autoAngles = (ev) => {
+      const k = Math.min(1, 640 / Math.max(photo.W, photo.H)), cv = document.createElement('canvas');
+      const w = cv.width = Math.round(photo.W * k), ht = cv.height = Math.round(photo.H * k), ctx = cv.getContext('2d', { willReadFrequently: true });
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(photo.img, 0, 0, w, ht);
+      const px = ctx.getImageData(0, 0, w, ht).data, s = photo.W / w, [a, b, c, d, e, f] = pic.m;
+      cv.width = 0; // freed at once, as iOS frees late
+      const at = (x, y) => [(a * x + c * y) * s + e, (b * x + d * y) * s + f];
+      const got = F.level(F.lines(px, w, ht).map(([x0, y0, x1, y1]) => [...at(x0, y0), ...at(x1, y1)]), pic.W, pic.H);
+      if (!got) return fail('Couldn’t find straight lines to level by.', 'Set the angles with the ruler.');
+      if (got.a === pose.a && got.v === pose.v && got.hz === pose.hz) return say({ icon: 'check', title: 'Already level.' }); // the pill stays
+      const had = document.activeElement === ev.currentTarget;
+      autoed.current = Object.assign({ key: photo.id + pose.q + pose.flip }, got);
+      easeNext();
+      ReactDOM.flushSync(() => setPose((p) => Object.assign({}, p, got)));
+      // The pill leaves: focus goes to the ruler, which reads its new angle out, rather than to the page.
+      if (had) document.querySelector('.ruler').focus();
+    };
     // Into or out of Slice, a Shape's crop and the one it replaced change places (aside, above). Without a Shape, or once the
     // crop was changed by hand in Slice, the crop stays as it is.
     const restyle = (v) => {
@@ -1309,7 +1333,8 @@
       }
       setLook(v);
     };
-    const level = !pose.a && !pose.v && !pose.hz, angling = tab === 'crop' && mode !== 'crop';
+    const level = !pose.a && !pose.v && !pose.hz, angling = tab === 'crop' && mode !== 'crop', au = autoed.current;
+    const autoOn = !!au && !!photo && au.key === photo.id + pose.q + pose.flip && au.a === pose.a && au.v === pose.v && au.hz === pose.hz;
     // Scrubbing across the tab bar switches as the finger goes.
     const scrub = (e) => {
       if (e.type === 'pointermove' && !e.buttons) return;
@@ -1358,9 +1383,13 @@
           // Both stay in the crop view, so a change of mode fades one out and the other in.
           !preview && (cropView || crop.framed) && h('button', { type: 'button', className: 'hint-pill crop-pill' + (moved && !angling ? '' : ' is-off'), onClick: () => setCropTo(centre()) },
             h(Ico, { name: 'crop', size: 18 }), 'Reset crop'),
-          // In Straighten, Vertical and Horizontal, the way back to level (turns and flips stay: a tap or three undoes each).
-          !preview && cropView && h('button', { type: 'button', className: 'hint-pill crop-pill' + (angling && !level ? '' : ' is-off'), onClick: () => { easeNext(); setPose((p) => Object.assign({}, p, { a: 0, v: 0, hz: 0 })); } },
-            h(Ico, { name: 'angle', size: 18 }), 'Reset angle')),
+          // In Straighten, Vertical and Horizontal, side by side: Auto, until its answer is the pose, and the way back to level
+          // (turns and flips stay: a tap or three undoes each).
+          !preview && cropView && h('div', { className: 'crop-pills' },
+            h('button', { type: 'button', className: 'hint-pill crop-pill' + (angling && warps && !autoOn ? '' : ' is-off'), 'aria-label': 'Auto angles', onClick: autoAngles },
+              h(Ico, { name: 'wand', size: 18 }), 'Auto'),
+            h('button', { type: 'button', className: 'hint-pill crop-pill' + (angling && !level ? '' : ' is-off'), onClick: () => { easeNext(); setPose((p) => Object.assign({}, p, { a: 0, v: 0, hz: 0 })); } },
+              h(Ico, { name: 'angle', size: 18 }), 'Reset angle'))),
         !photo && h('div', { className: 'empty' },
           // The icon's two corner marks around the way in: an empty frame waiting for a photo.
           h(Mark), h(Mark),
@@ -1440,11 +1469,11 @@
               words('place', 'Place', place, setPlace, lim.place, 'Type a place',
                 h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': photo.gps ? 'Name the place from the photo’s location' : 'No location in this photo', title: photo.gps ? 'Name the place from the photo’s location' : 'No location in this photo', 'aria-busy': locating || undefined, disabled: locating || !photo.gps, onClick: () => locate(true) },
                   locating ? h(G.Spinner, { size: 20, label: 'Naming the place' }) : h(Ico, { name: 'map-pin', size: 22 }))),
-              // The Byline: the photo's day · who took it, or what is typed, at most what its line holds. Its button puts
-              // the photo's back, as Place's names the place again; dimmed for a photo with neither a date nor a name.
+              // The Byline: the photo's day · who took it, or what is typed, at most what its line holds. Its button (sparkles)
+              // puts the photo's back, as Place's names the place again; dimmed for a photo with neither a date nor a name.
               words('line', 'Byline', line, setLineEdit, lim.line, 'Date · name',
                 h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': lineOwn ? 'Use the photo’s date and credit' : 'No date or credit for this photo', title: lineOwn ? 'Use the photo’s date and credit' : 'No date or credit for this photo', disabled: !lineOwn, onClick: () => { easeNext(); setLineEdit(null); } },
-                  h(Ico, { name: 'wand', size: 22 })))),
+                  h(Ico, { name: 'sparkles', size: 22 })))),
           ] : look === 'slice' ? [
             // The photo alone, cut into columns side by side: a carousel's cut.
             h('div', { key: 'cut', className: 'group' },
@@ -1535,7 +1564,7 @@
           h(G.ListGroup, null, h(G.ListRow, {
             icon: 'shield', title: 'Remove metadata',
             subtitle: opts.clean ? 'The file stores no location, camera or date' : keeps ? 'The file keeps the photo’s location, camera and date'
-              : 'This photo’s metadata can’t be carried over, so the file stores none',
+              : 'This photo’s metadata can’t be carried over, so the file stores none of it',
             trailing: toggle('Remove metadata', opts.clean, (v) => set('clean', v)),
           })),
           // What the switch can't take out: the words printed on the frame, which anyone who sees the image reads.

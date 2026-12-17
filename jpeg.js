@@ -364,41 +364,14 @@
   const IFD0_TAGS = [0x010e, 0x010f, 0x0110, 0x0131, 0x0132, 0x013b, 0x8298]; // Description, Make, Model, Software, DateTime, Artist, Copyright
   const EXIF_IFD = 0x8769, GPS_IFD = 0x8825;
 
-  // A fresh 'Exif\0\0' + big-endian TIFF for our export, from the original file (a JPEG, or a DNG/TIFF); null when it has
-  // no EXIF. Rebuilt, not copied: IFD0 keeps the description, camera, software, date and author tags and gets Orientation
+  // A fresh 'Exif\0\0' + big-endian TIFF for our export, from the original file (a JPEG, or a DNG/TIFF; null for none),
+  // with software (the app's mark, in place of the camera's firmware) as its Software when given; null when it has
+  // nothing. Rebuilt, not copied: IFD0 keeps the description, camera, software, date and author tags and gets Orientation
   // 1 (our pixels are upright), the Exif IFD loses the MakerNote, large UNDEFINED blobs and the Interop pointer (its
   // offset would dangle), GPS is kept whole, and there is no thumbnail IFD.
-  function exifFrom(buf) {
-    let t = buf;
-    if (buf[0] === 0xff && buf[1] === 0xd8) {
-      t = null;
-      for (const [m, i, end] of segments(buf)) if (m === 0xe1 && ascii(buf, i + 4, i + 10) === 'Exif\0\0') { t = buf.subarray(i + 10, end); break; }
-      if (!t) return null;
-    }
-    const le = t[0] === 0x49 && t[1] === 0x49 && t[2] === 42 && t[3] === 0;
-    if (t.length < 8 || (!le && !(t[0] === 0x4d && t[1] === 0x4d && t[2] === 0 && t[3] === 42))) return null;
-    const v = new DataView(t.buffer, t.byteOffset, t.byteLength);
-
-    // The entries keep() accepts, values turned big-endian, sorted by tag. Entries pointing outside the file are dropped.
-    function ifd(off, keep) {
-      const out = [];
-      if (!off || off + 2 > t.length) return out;
-      for (let i = 0, n = v.getUint16(off, le); i < n && off + 14 + 12 * i <= t.length; i++) {
-        const p = off + 2 + 12 * i, tag = v.getUint16(p, le), type = v.getUint16(p + 2, le), count = v.getUint32(p + 4, le), size = SIZE[type] * count;
-        if (!SIZE[type] || !keep(tag, type, count)) continue;
-        const at = size <= 4 ? p + 8 : v.getUint32(p + 8, le);
-        if (at + size > t.length) continue;
-        const data = new Uint8Array(t.subarray(at, at + size)); // a copy: Buffer.slice would share, and we swap in place
-        if (le) for (let j = 0, u = UNIT[type]; u > 1 && j < size; j += u) data.subarray(j, j + u).reverse();
-        out.push({ tag, type, count, data });
-      }
-      return out.sort((a, b) => a.tag - b.tag).filter((e, i, a) => !i || e.tag !== a[i - 1].tag);
-    }
-    const first = v.getUint32(4, le);
-    const pointer = (tag) => { const e = ifd(first, (g, type, count) => g === tag && type === 4 && count === 1)[0]; return e ? new DataView(e.data.buffer).getUint32(0) : 0; };
-    const ifd0 = ifd(first, (tag) => IFD0_TAGS.includes(tag));
-    const exif = ifd(pointer(EXIF_IFD), (tag, type, count) => tag !== 0x927c && tag !== 0xa005 && !(type === 7 && count > 64));
-    const gps = ifd(pointer(GPS_IFD), () => true);
+  function exifFrom(buf, software = '') {
+    let [ifd0, exif, gps] = buf ? read(buf) : [[], [], []];
+    if (software) ifd0 = ifd0.filter((e) => e.tag !== 0x0131).concat({ tag: 0x0131, type: 2, count: software.length + 1, data: bytes(software + '\0') });
     if (!ifd0.length && !exif.length && !gps.length) return null;
 
     const ptr = (tag) => ({ tag, type: 4, count: 1, data: new Uint8Array(4) });
@@ -427,6 +400,37 @@
       }
     });
     return out;
+  }
+  // What exifFrom keeps of a file's EXIF: [IFD0, Exif IFD, GPS IFD], each empty where it has none.
+  function read(buf) {
+    let t = buf;
+    if (buf[0] === 0xff && buf[1] === 0xd8) {
+      t = null;
+      for (const [m, i, end] of segments(buf)) if (m === 0xe1 && ascii(buf, i + 4, i + 10) === 'Exif\0\0') { t = buf.subarray(i + 10, end); break; }
+      if (!t) return [[], [], []];
+    }
+    const le = t[0] === 0x49 && t[1] === 0x49 && t[2] === 42 && t[3] === 0;
+    if (t.length < 8 || (!le && !(t[0] === 0x4d && t[1] === 0x4d && t[2] === 0 && t[3] === 42))) return [[], [], []];
+    const v = new DataView(t.buffer, t.byteOffset, t.byteLength);
+
+    // The entries keep() accepts, values turned big-endian, sorted by tag. Entries pointing outside the file are dropped.
+    function ifd(off, keep) {
+      const out = [];
+      if (!off || off + 2 > t.length) return out;
+      for (let i = 0, n = v.getUint16(off, le); i < n && off + 14 + 12 * i <= t.length; i++) {
+        const p = off + 2 + 12 * i, tag = v.getUint16(p, le), type = v.getUint16(p + 2, le), count = v.getUint32(p + 4, le), size = SIZE[type] * count;
+        if (!SIZE[type] || !keep(tag, type, count)) continue;
+        const at = size <= 4 ? p + 8 : v.getUint32(p + 8, le);
+        if (at + size > t.length) continue;
+        const data = new Uint8Array(t.subarray(at, at + size)); // a copy: Buffer.slice would share, and we swap in place
+        if (le) for (let j = 0, u = UNIT[type]; u > 1 && j < size; j += u) data.subarray(j, j + u).reverse();
+        out.push({ tag, type, count, data });
+      }
+      return out.sort((a, b) => a.tag - b.tag).filter((e, i, a) => !i || e.tag !== a[i - 1].tag);
+    }
+    const first = v.getUint32(4, le);
+    const pointer = (tag) => { const e = ifd(first, (g, type, count) => g === tag && type === 4 && count === 1)[0]; return e ? new DataView(e.data.buffer).getUint32(0) : 0; };
+    return [ifd(first, (tag) => IFD0_TAGS.includes(tag)), ifd(pointer(EXIF_IFD), (tag, type, count) => tag !== 0x927c && tag !== 0xa005 && !(type === 7 && count > 64)), ifd(pointer(GPS_IFD), () => true)];
   }
 
   root.JPEG = { encode, exifFrom, segments, ascii, scan }; // ascii for frame.js; scan for test-jpeg.js's fake workers

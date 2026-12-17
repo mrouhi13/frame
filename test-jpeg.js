@@ -209,6 +209,10 @@ async function checkExifr(src, icc) {
   assert.equal(J.exifFrom(Uint8Array.from([0x89, 0x50, 0x4e, 0x47])), null);
   assert.equal(J.exifFrom(buildTIFF(true, [[[0x0100, 3, [160]]]])), null); // nothing worth keeping
   for (let n = 0; n < le.length; n += 7) J.exifFrom(le.subarray(0, n)); // truncated: never throws
+  // The app's mark as Software, in place of the camera's, with the rest kept; or alone, for a file with nothing of the photo.
+  const SW = 'Frame (https://griii.pages.dev)', marked = await exifr.parse(await bytesOf(J.encode(16, 16, grey(16, 16), { exif: J.exifFrom(le, SW), icc })), { translateValues: false });
+  const bare = await exifr.parse(await bytesOf(J.encode(16, 16, grey(16, 16), { exif: J.exifFrom(null, SW), icc })), { translateValues: false });
+  assert.deepEqual([marked.Software, marked.Make, bare.Software, bare.Make, bare.latitude], [SW, 'RICOH IMAGING COMPANY, LTD.', SW, undefined, undefined]);
 
   // Real files, when present
   if (!REAL.length) console.log('jpeg.js: skipped the real-photo checks, no files in samples/');
