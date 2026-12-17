@@ -214,6 +214,15 @@
     return { place: fits(d.camera, 'name'), line: fits(d.settings, 'foot') };
   }
 
+  // Words too long for their line (a paste, say) cut at their last whole word, never inside a word or an emoji: Kreuzstraße,
+  // Leipzig, not Kreuzstraße, Leip. One word longer than the line is cut where the line ends.
+  function wordsTo(t, max) {
+    const a = Array.from(t);
+    if (a.length <= max) return t;
+    const head = a.slice(0, max + 1).join(''), at = head.search(/[\s,،·]+[^\s,،·]*$/);
+    return at > 0 ? head.slice(0, at) : a.slice(0, max).join('');
+  }
+
   // Two rows at most, each a left and a right side (`row`, dropped once placed).
   function rowsOf(d, room, u) {
     const wide = (ln) => Array.from(ln.text).length * ADVANCE * K[ln.kind] * u, gap = K.side * u;
@@ -349,9 +358,9 @@
     // Outside the photo, or behind the camera (a mirrored copy would show there): nothing.
     + 'gl_FragColor = q.z > 0.0 && uv.x >= 0.0 && uv.y >= 0.0 && uv.x <= 1.0 && uv.y <= 1.0 ? texture2D(t, uv) : vec4(0.0); }';
   const GL = {};
-  // The renderer for a colour space, made at first use: { render(src, M, w, h, keep) }, a 2D canvas (w × h) holding src
-  // (a 2D canvas) drawn through M (row-major, from the output's pixels, top-left origin, to src as fractions of its
-  // size). Only numbers pass through WebGL: src's pixels go in as bytes (getImageData) and come back as bytes
+  // The renderer for a colour space, made at first use: { render(src, M, w, h, keep, into) }, a 2D canvas (into, else its
+  // own; w × h) holding src (a 2D canvas) drawn through M (row-major, from the output's pixels, top-left origin, to src
+  // as fractions of its size). Only numbers pass through WebGL: src's pixels go in as bytes (getImageData) and come back as bytes
   // (readPixels, putImageData), so no colour is converted on the way, whatever the browser's WebGL manages (iOS's draws
   // and uploads in sRGB only, so a P3 photo failed the probe there). As fast as drawImage() of the WebGL canvas in
   // Chromium. null where it can't be trusted: no WebGL, no full-precision floats (Apple's medium is several pixels off
@@ -381,12 +390,12 @@
     g.bindTexture(g.TEXTURE_2D, g.createTexture());
     [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]].forEach(([k, v]) => g.texParameteri(g.TEXTURE_2D, k, v));
     g.disable(g.DITHER);
-    const uM = g.getUniformLocation(pr, 'M'), out = document.createElement('canvas'), oc = out.getContext('2d', { colorSpace });
+    const uM = g.getUniformLocation(pr, 'M'), out = document.createElement('canvas');
     let up = null; // the source last sent up, when kept (the preview, every frame of a drag)
     cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); delete GL[colorSpace]; up = null; });
     // shortcut: pixels are filtered as they are, not premultiplied, so a see-through PNG's edges can darken slightly
     // where they are straightened; premultiply on the way in if one ever shows it.
-    function render(src, M, w, h, keep = false) {
+    function render(src, M, w, h, keep = false, into = out) {
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
       if (g.drawingBufferWidth !== w || g.drawingBufferHeight !== h) throw new Error('WebGL can’t draw ' + w + ' × ' + h);
       g.viewport(0, 0, w, h);
@@ -400,9 +409,9 @@
       if (g.isContextLost()) throw new Error('WebGL context lost');
       const bytes = new Uint8Array(w * h * 4);
       g.readPixels(0, 0, w, h, g.RGBA, g.UNSIGNED_BYTE, bytes);
-      if (out.width !== w || out.height !== h) { out.width = w; out.height = h; }
-      oc.putImageData(new ImageData(new Uint8ClampedArray(bytes.buffer), w, h, { colorSpace }), 0, 0);
-      return out;
+      if (into.width !== w || into.height !== h) { into.width = w; into.height = h; }
+      into.getContext('2d', { colorSpace }).putImageData(new ImageData(new Uint8ClampedArray(bytes.buffer), w, h, { colorSpace }), 0, 0);
+      return into;
     }
     // The probe: four different pixels (a P3 red where P3), drawn 1:1, must read back exactly, which also catches
     // which way up and the matrix's order.
@@ -416,18 +425,14 @@
   // The turn (turn()'s m) undone: from the turned photo's pixels back to the photo's own, as a 3×3.
   const unturnM = ([a, b, c, d, e, f]) => [a, b, -(a * e + b * f), c, d, -(c * e + d * f), 0, 0, 1];
   // The whole turned photo corrected (pic: turn()'s { W, H, m } with h, warp()'s), drawn from src (the photo, W × H,
-  // unturned, at any size) into out, a 2D canvas at src's scale: what the previews draw, as they draw an upright photo.
-  function correct(out, src, W, H, pic, colorSpace) {
+  // unturned, at any size) into out, a 2D canvas at src's scale times `scale`: what the previews draw, as they draw an
+  // upright photo. Straight into out, with no copy in between (one less photo-sized canvas held on iOS).
+  function correct(out, src, W, H, pic, colorSpace, scale = 1) {
     const r = gl(colorSpace);
     if (!r) throw new Error('No WebGL');
-    const sf = src.width / W, ow = Math.max(1, Math.round(pic.W * sf)), oh = Math.max(1, Math.round(pic.H * sf));
+    const sf = src.width / W * scale, ow = Math.max(1, Math.round(pic.W * sf)), oh = Math.max(1, Math.round(pic.H * sf));
     const M = mul(mul(mul([1 / W, 0, 0, 0, 1 / H, 0, 0, 0, 1], unturnM(pic.m)), invert(pic.h)), [pic.W / ow, 0, 0, 0, pic.H / oh, 0, 0, 0, 1]);
-    const drawn = r.render(src, M, ow, oh, true);
-    if (out.width !== ow || out.height !== oh) { out.width = ow; out.height = oh; }
-    const ctx = out.getContext('2d', { colorSpace });
-    ctx.clearRect(0, 0, ow, oh);
-    ctx.drawImage(drawn, 0, 0);
-    return out;
+    return r.render(src, M, ow, oh, true, out);
   }
   // draw()'s painter for a warped export: the part of the crop on ctx's canvas (a strip's rows), in 512px tiles, each
   // from only the photo pixels under it (drawn turned, 1:1, into a small 2D canvas), so nothing holds the whole photo.
@@ -680,5 +685,5 @@
     return out;
   }
 
-  root.Frame = { MONO, smoothRect, str, fmtCamera, fmtArtist, fmtSettings, fmtDate, fmtTime, fmtWhen, taken, ratios, cropRect, clamp, turn, unturn, warp, repose, project, invert, layout, limits, draw, gl, correct, jpegICC, pngICC, iccName, cleanJPEG, rawPreview, withOrientation, crc32, encodePNG, exportImage, output, sliceRects, fit, K, PAPERS };
+  root.Frame = { MONO, smoothRect, str, fmtCamera, fmtArtist, fmtSettings, fmtDate, fmtTime, fmtWhen, taken, ratios, cropRect, clamp, turn, unturn, warp, repose, project, invert, layout, limits, wordsTo, draw, gl, correct, jpegICC, pngICC, iccName, cleanJPEG, rawPreview, withOrientation, crc32, encodePNG, exportImage, output, sliceRects, fit, K, PAPERS };
 })(typeof window !== 'undefined' ? window : globalThis);

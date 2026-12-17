@@ -28,6 +28,9 @@
   const fontsReady = loadFonts('Aƒß').then(() => { fontsLoaded = true; });
   const captionText = (L) => L.lines.map((l) => l.text).join('');
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'off';
+  // The motion tokens (app.css: --ease-out, --dur-base…), so what script animates keeps app.css's curves and times.
+  const tokens = getComputedStyle(document.documentElement);
+  const curve = (n) => tokens.getPropertyValue('--ease-' + n).trim() || 'ease-out', dur = (n) => parseFloat(tokens.getPropertyValue('--dur-' + n)) || 0;
   // A phone, upright or on its side: sheets pull down to close, and Close is left to VoiceOver. As in app.css.
   const PHONE = '(pointer: coarse) and ((max-width: 739px) or (max-height: 500px))';
   // The sheet's detents, as app.css's: upright and narrow. On its side, a phone shows the panel.
@@ -230,9 +233,11 @@
     // The satellites' clock, in UTC: "2026:12:02" and "15:6:44" (or [15, 6, 44]).
     const [gh, gm] = String(e.GPSTimeStamp || '').split(/[:,]/).map(Number);
     const gpsTime = Number.isFinite(gm) && [F.str(e.GPSDateStamp).replace(/:/g, '-'), String(gh).padStart(2, '0') + ':' + String(gm).padStart(2, '0'), 'UTC'].filter(Boolean).join(' ');
+    const profile = F.str(e.ProfileDescription) || (p3 ? 'Display P3' : 'sRGB');
     const mode = [EXPOSURE_PROGRAMS[e.ExposureProgram], ev && (ev > 0 ? '+' : '−') + Math.abs(ev) + ' EV', e.Flash & 1 && 'Flash fired'].filter(Boolean).join(' · ');
     return {
       id: url, url, img, preview, sf: preview.width / W, W, H, colorSpace, icc: p3 ? icc : null, src,
+      profile, space: p3 ? 'Display P3' : 'sRGB', converted: !!icc && !p3 && !/sRGB/i.test(profile),
       // An upright JPEG cleanJPEG can follow is cleaned without decoding it; anything else is re-drawn.
       jpeg: !raw && (e.Orientation || 1) === 1 && F.cleanJPEG(bytes) ? bytes : null,
       // Whether a drawn export can carry the original's metadata: exifFrom reads a JPEG's or a DNG's EXIF, not a PNG's.
@@ -262,7 +267,7 @@
       file: [
         ['file', 'Format', (raw ? 'DNG' : (file.type.split('/')[1] || 'image').toUpperCase()) + ' · ' + MB(buf.byteLength)],
         ['pixels', 'Pixels', W + ' × ' + H + ' · ' + (W * H / 1e6).toFixed(1) + ' MP'],
-        ['palette', 'Colour profile', F.str(e.ProfileDescription) || (p3 ? 'Display P3' : 'sRGB')],
+        ['palette', 'Colour profile', profile],
       ],
     };
   }
@@ -496,6 +501,9 @@
     const shown = useRef(null); // the latest file picked: an earlier pick that answers later is dropped
     const looked = useRef(null); // the photo whose place is being looked up: an answer for any other is dropped
     const held = useRef(null); // the photo just closed, and what it printed, while its notice offers Undo
+    // Shape is Slice's own crop: the crop and custom ratio it replaced ({ crop, custom }), put back as Style leaves Slice;
+    // `shaped` once it holds Slice's, brought back as Style comes back to it (restyle, below).
+    const aside = useRef(null);
 
     // Storage can refuse (Safari blocking all cookies, a full disk): the choices then last until the page closes.
     useEffect(() => { try { localStorage.setItem('frame:settings', JSON.stringify(opts)); } catch (e) {} applyLook(opts); }, [opts]);
@@ -599,7 +607,9 @@
         if (shown.current !== file) return URL.revokeObjectURL(p.url);
         if (photo) free(photo);
         p.original = file;
+        if (!was) holdIn(); // a photo reopened at launch comes back as it was left, at once
         setPhoto(p);
+        aside.current = null;
         setNotice((n) => (n && n.undo ? null : n)); // a closed photo's Undo would now replace this one
         if (was) {
           setCrop(was.crop); setPose(Object.assign({}, UPRIGHT, was.pose)); setLook(was.look); setSlice(was.slice); setTab(was.tab); setMode('crop');
@@ -646,6 +656,7 @@
     // notice offers Undo, and freed once it goes; the device forgets it at once.
     function close() {
       held.current = { photo, place, lineEdit, id: Date.now() };
+      holdOut();
       setPhoto(null); setPreview(false); setPlace(''); setLineEdit(null); setLocating(false);
       looked.current = null;
       kept.forget();
@@ -654,6 +665,7 @@
     function undo() {
       const k = held.current;
       if (!k) return;
+      holdIn();
       setPhoto(k.photo); setPlace(k.place); setLineEdit(k.lineEdit);
       looked.current = k.photo; // its place as it was, not named again
       kept.put('photo', { file: k.photo.original, name: k.photo.original.name, type: k.photo.original.type });
@@ -680,7 +692,7 @@
     const swipe = useRef(null);
     const settle = (el) => {
       el.animate([{ translate: el.style.translate || '0 0', opacity: el.style.opacity || 1 }, { translate: '0 0', opacity: 1 }],
-        { duration: still() ? 0 : 320, easing: 'cubic-bezier(0.32, 1.25, 0.5, 1)' });
+        { duration: still() ? 0 : dur('panel'), easing: curve('spring') });
       el.style.translate = ''; el.style.opacity = '';
     };
     const swipeAway = (id) => ({
@@ -715,7 +727,7 @@
         if (s.axis === 'x' && (Math.abs(s.d) > 80 || flick)) {
           el.style.pointerEvents = 'none';
           el.animate([{ translate: el.style.translate, opacity: el.style.opacity }, { translate: Math.sign(s.d) * (el.offsetWidth + 32) + 'px 0', opacity: 0 }],
-            { duration: still() ? 0 : 200, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' })
+            { duration: still() ? 0 : 200, easing: curve('out'), fill: 'forwards' })
             .finished.then(() => setNotice((n) => (n && n.id === id ? null : n)));
           return;
         }
@@ -771,8 +783,12 @@
     const sc = shotCache.current;
     if (pic && pic.h) {
       try {
-        const k = photo.id + pic.h.join();
-        if (sc.key !== k) { sc.key = ''; F.correct(sc.cv, photo.preview, photo.W, photo.H, pic, photo.colorSpace); sc.key = k; }
+        // A canvas keeps the colour space it was first drawn in: a photo in another one gets a canvas of its own.
+        if (sc.space !== photo.colorSpace) Object.assign(sc, { cv: document.createElement('canvas'), space: photo.colorSpace, key: '' });
+        // While a ruler is held, the copy is drawn at the crop view's own pixels, then whole again once it is let go:
+        // reading the whole copy back from WebGL cost a ruler frame 21ms (5 at the crop view's size, in Chrome).
+        const k = photo.id + pic.h.join(), fit = levelling && canvas.current ? Math.min(1, canvas.current.width / (pic.W * photo.sf)) : 1;
+        if (sc.key !== k || (sc.small && !levelling)) { sc.key = ''; F.correct(sc.cv, photo.preview, photo.W, photo.H, pic, photo.colorSpace, fit); sc.key = k; sc.small = fit < 1; }
         shot = sc.cv;
       } catch (err) { console.error(err); pic.h = null; unwarped = true; }
     } else if (sc.key) { sc.key = ''; sc.cv.width = 0; }
@@ -820,6 +836,21 @@
     const live = useRef(''); // the key now: an export that finishes after a change isn't left waiting
     const fontText = useRef(''); // the caption last checked, so each is checked once (a check costs a drag frame 2ms) and a face that can't load is asked once
     live.current = key;
+
+    // Layout's panel takes the room a wide print leaves on an upright screen (--tool-x, app.css), up to its whole list, so
+    // what it prints shows without a scroll and the print stays as large. Measured as the tab opens and as the screen
+    // changes, never as a setting changes, so its controls never move under the finger. Before the drawing, which fits
+    // the stage this leaves.
+    useLayoutEffect(() => {
+      const box = stage.current, app = box.parentElement, t = app.querySelector('.tool--frame');
+      const was = parseFloat(app.style.getPropertyValue('--tool-x')) || 0;
+      let x = 0;
+      if (tab === 'frame' && L && t) {
+        const room = box.clientHeight + was, print = (box.clientWidth - 2) * L.H / L.W + 2;
+        x = Math.max(0, Math.floor(Math.min(room - print, t.scrollHeight - (t.clientHeight - was))));
+      }
+      if (x !== was) app.style.setProperty('--tool-x', x + 'px');
+    }, [tab, photo, innerWidth, innerHeight]); // the screen's size, not `size`, which a face loading (Persian typed) bumps too
 
     // Live preview, drawn before the screen paints so a rotation never shows an empty canvas. The framed view uses the
     // same drawing as the export, from the small copy; the crop view shows the whole photo under the crop box.
@@ -874,7 +905,7 @@
         const t = setTimeout(() => paint(to), 150);
         return () => clearTimeout(t);
       }
-      const a = new Animation(new KeyframeEffect(null, null, { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }));
+      const a = new Animation(new KeyframeEffect(null, null, { duration: dur('panel'), easing: curve('out'), fill: 'forwards' }));
       let raf = 0;
       const step = () => {
         const p = a.effect.getComputedTiming().progress || 0;
@@ -893,7 +924,7 @@
       if (!s || !cv || still()) return;
       const k = ' scale(' + s.w / cv.offsetHeight + ')';
       const from = { left: 'rotate(90deg)' + k, flipH: 'scaleX(-1)' }[s.how];
-      cv.animate([{ transform: from }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+      cv.animate([{ transform: from }, { transform: 'none' }], { duration: 420, easing: curve('out') });
     }, [key]);
 
     // A pointer's place in photo pixels, and screen px per photo px (the crop view shows the whole photo).
@@ -965,7 +996,8 @@
     // it, and back (a view transition, with the print as its own layer in app.css). Without View Transitions, or with
     // Motion off, it changes at once.
     const showPreview = (on) => {
-      const go = () => ReactDOM.flushSync(() => setPreview(on));
+      // Out of it, focus goes back to the print, as the hint that held it is gone.
+      const go = () => { ReactDOM.flushSync(() => setPreview(on)); if (!on && canvas.current) canvas.current.focus({ preventScroll: true }); };
       if (document.startViewTransition && !still()) document.startViewTransition(go); else go();
     };
     // Between tabs and between Styles (Frame, Slice, None): the photo holds still while the drawing around it changes.
@@ -974,6 +1006,11 @@
     // Where the new drawing reaches past the old one (paper coming in), it fades in first, then the old copy fades out,
     // so the photo never dims. Not a view transition: WebKit snapped the controls changed inside one (the Style marker,
     // the tab bar's pill) instead of sliding them. The rest changes at once; with Motion off, all of it cuts.
+    // fly(r, P, Q): the transform that puts box P ({ x, y, w }, on screen) of element r on box Q, at P's own shape.
+    const fly = (r, P, Q) => {
+      const s = Q.w / P.w, cx = r.x + r.width / 2, cy = r.y + r.height / 2;
+      return 'translate(' + (Q.x - cx - s * (P.x - cx)) + 'px,' + (Q.y - cy - s * (P.y - cy)) + 'px) scale(' + s + ')';
+    };
     const travel = (update) => {
       const c = canvas.current, was = onScreen.current, a = !still() && c && was && c.getBoundingClientRect();
       stage.current.querySelectorAll('.ghost').forEach((n) => n.remove()); // one still dissolving is let go
@@ -990,13 +1027,9 @@
       if (old) c.getAnimations().forEach((x) => x instanceof CSSAnimation || x.cancel());
       const b = old && c.getBoundingClientRect(), now = onScreen.current;
       if (!b || !b.width || now === was) return;
-      // The photo's box on screen, before (A) and after (B); fly(r, P, Q): the transform that puts box P of element r on Q.
+      // The photo's box on screen, before (A) and after (B).
       const box = (r, f) => ({ x: r.x + f[0] * r.width, y: r.y + f[1] * r.height, w: f[2] * r.width });
       const A = box(a, was.at), B = box(b, now.at), k = A.w / B.w;
-      const fly = (r, P, Q) => {
-        const s = Q.w / P.w, cx = r.x + r.width / 2, cy = r.y + r.height / 2;
-        return 'translate(' + (Q.x - cx - s * (P.x - cx)) + 'px,' + (Q.y - cy - s * (P.y - cy)) + 'px) scale(' + s + ')';
-      };
       // The new drawing's box as it starts, at the old photo: within the old drawing's, the old copy alone dissolves.
       const x0 = A.x - k * (B.x - b.x), y0 = A.y - k * (B.y - b.y);
       const within = x0 >= a.x - 1 && y0 >= a.y - 1 && x0 + k * b.width <= a.right + 1 && y0 + k * b.height <= a.bottom + 1;
@@ -1005,13 +1038,74 @@
       Object.assign(old.style, { left: a.x - s.x + 'px', top: a.y - s.y + 'px', width: a.width + 'px', height: a.height + 'px', boxShadow: within ? '' : 'none' });
       c.after(old);
       // The move on the sheet's iOS curve; the dissolve on a gentler one, as the iOS curve spends most of itself at once.
-      const css = getComputedStyle(document.documentElement), duration = parseFloat(css.getPropertyValue('--dur-push')) || 350;
-      const move = { duration, easing: css.getPropertyValue('--ease-ios').trim() || 'ease-out' }, fade = { duration, easing: 'ease' };
+      const duration = dur('push'), move = { duration, easing: curve('ios') }, fade = { duration, easing: 'ease' };
       c.animate([{ transform: fly(b, B, A) }, { transform: 'none' }], move);
       old.animate([{ transform: 'none' }, { transform: fly(a, A, B) }], move);
       if (!within) c.animate([{ opacity: 0 }, { opacity: 1, offset: 0.5 }, { opacity: 1 }], fade);
       old.animate(within ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 1 }, { opacity: 1, offset: 0.5 }, { opacity: 0 }], fade).onfinish = () => old.remove();
     };
+    // The viewfinder opens onto the photo and closes after it. As a photo comes in over the empty frame (open, Undo), it
+    // grows out of the frame into its place while the frame's two corner marks fly out to its corners (the crop box's,
+    // or the photo's on the print) and fade as they reach them. As it goes (Close), it shrinks back into the frame and
+    // dissolves while the marks fly in from its corners. The marks flown are copies, over the stage, as the empty frame
+    // comes and goes under them; with Motion off all of it cuts.
+    const bracket = useRef(null);
+    // The photo's box on screen at its last paint, with the canvas's (r).
+    const photoBox = () => {
+      const cv = canvas.current, at = onScreen.current && onScreen.current.at, r = cv && cv.getBoundingClientRect();
+      return r && r.width && at ? { r, x: r.x + at[0] * r.width, y: r.y + at[1] * r.height, w: at[2] * r.width, h: at[3] * r.height } : null;
+    };
+    // Before a photo comes in: the empty frame, and copies of its marks if they have drawn (a photo opened at launch can
+    // land while they draw).
+    const holdIn = () => {
+      const e = stage.current.querySelector('.empty'), ms = e ? [...e.querySelectorAll('.empty__mark')] : [];
+      const drawing = ms.some((m) => m.firstChild.getAnimations().some((a) => a.playState === 'running'));
+      bracket.current = e && !still() ? { E: e.getBoundingClientRect(), marks: drawing ? [] : ms.map((m) => [m.cloneNode(true), m.getBoundingClientRect()]), was: onScreen.current, t: performance.now() } : null;
+    };
+    // Before the photo goes: where it is, and a copy of it to dissolve.
+    const holdOut = () => {
+      const P = !still() && photoBox(), c = canvas.current;
+      if (!P) return;
+      const ghost = document.createElement('canvas');
+      ghost.width = c.width; ghost.height = c.height; ghost.className = 'ghost';
+      ghost.getContext('2d', { colorSpace: photo.colorSpace }).drawImage(c, 0, 0);
+      bracket.current = { P, ghost };
+    };
+    useLayoutEffect(() => {
+      const b = bracket.current, st = stage.current, out = b && !b.P;
+      if (!b) return;
+      // Coming in, it flies once the photo is drawn (its faces may still be loading), or not at all if that takes long.
+      const drawn = !out || onScreen.current !== b.was, late = out && performance.now() - b.t > 400;
+      if (!drawn && !late) return;
+      bracket.current = null;
+      const e = st.querySelector('.empty'), P = drawn && !late && (b.P || photoBox()), E = out ? b.E : e && e.getBoundingClientRect();
+      if (!P || !E) return;
+      const s = st.getBoundingClientRect(), move = { duration: dur('push'), easing: curve('ios') };
+      // The photo at its own shape, fitted and centred in the frame.
+      const k = Math.min(E.width / P.w, E.height / P.h), small = fly(P.r, P, { x: E.x + (E.width - k * P.w) / 2, y: E.y + (E.height - k * P.h) / 2, w: k * P.w });
+      if (out) canvas.current.animate([{ transform: small }, { transform: 'none' }], move);
+      else {
+        Object.assign(b.ghost.style, { left: P.r.x - s.x + 'px', top: P.r.y - s.y + 'px', width: P.r.width + 'px', height: P.r.height + 'px' });
+        st.append(b.ghost);
+        b.ghost.animate([{ transform: 'none' }, { transform: small }], move);
+        // Gone sooner than it travels: an exit is quicker than an entrance.
+        b.ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: dur('base'), easing: 'ease-out', fill: 'forwards' }).onfinish = () => b.ghost.remove();
+      }
+      (out ? b.marks : [...e.querySelectorAll('.empty__mark')].map((m) => [m, m.getBoundingClientRect()])).forEach(([m, r], i) => {
+        const g = out ? m : m.cloneNode(true);
+        g.classList.add('is-flying');
+        Object.assign(g.style, { left: r.x - s.x + 'px', top: r.y - s.y + 'px', right: 'auto', bottom: 'auto', rotate: i ? '180deg' : 'none' });
+        st.append(g);
+        // The top-left mark's corner on the photo's top-left, the bottom-right one's on its bottom-right.
+        const d = i ? P.x + P.w - r.right + 'px ' + (P.y + P.h - r.bottom) + 'px' : P.x - r.x + 'px ' + (P.y - r.y) + 'px';
+        g.animate({ translate: out ? ['0 0', d] : [d, '0 0'] }, move);
+        g.animate({ opacity: out ? [1, 1, 0] : [0, 1, 1] }, { duration: move.duration, easing: 'ease' }).onfinish = () => g.remove();
+        // The empty frame's own mark is there under its copy as it lands, drawn.
+        if (!out) { m.firstChild.getAnimations().forEach((a) => a.finish()); m.animate({ opacity: [0, 0] }, move.duration); }
+      });
+    }, [photo, key, size]);
+    // What a choice brings into its tool (a Style's groups, a mode's control) fades in where it stands; nothing moves.
+    const enter = (sel) => still() || document.querySelectorAll(sel).forEach((n) => n.animate([{ opacity: 0, offset: 0 }], { duration: dur('base'), easing: curve('out') }));
     // The tab asked for last, so a finger scrubbing across the tab bar asks for each tab once.
     const asked = useRef(tab);
     useLayoutEffect(() => { asked.current = tab; }, [tab]);
@@ -1040,10 +1134,12 @@
     async function share(files, made, save) {
       const size = MB(files.reduce((n, f) => n + f.size, 0));
       const what = dots(files.length > 1 && files.length + ' images', size);
-      // What the file kept, as the readout says it: its size in pixels, the colour profile, the metadata.
+      // What the file is, as the readout says it: its size in pixels, its colour profile (the original's own, untouched),
+      // the metadata.
+      const space = lossless ? photo.profile : photo.space;
       const done = files.length > 1
-        ? dots(files.length + ' images', parts[0].w + ' × ' + parts[0].h + ' each', 'colour profile kept', meta, size)
-        : dots(L.W + ' × ' + L.H, 'colour profile kept', meta, size);
+        ? dots(files.length + ' images', parts[0].w + ' × ' + parts[0].h + ' each', space, meta, size)
+        : dots(L.W + ' × ' + L.H, space, meta, size);
       if (!save && navigator.canShare && navigator.canShare({ files })) {
         try {
           await navigator.share({ files });
@@ -1054,7 +1150,7 @@
           if (err.name !== 'NotAllowedError') throw err;
           // iOS only shares right after a tap; a long export loses that, so the next tap shares, unless the photo or
           // its settings changed meanwhile.
-          if (made !== live.current) return say({ icon: 'alert', title: 'The photo changed during the export.', note: 'Tap Export again.' });
+          if (made !== live.current) return say({ icon: 'alert', title: 'Couldn’t share this export.', note: 'The photo changed while it was made. Tap Export again.' });
           setReady(files);
           say({ icon: 'share', title: 'Ready to share.', note: what + '. Tap Share again.' });
         }
@@ -1120,6 +1216,7 @@
     const openSheet = (which) => {
       ReactDOM.flushSync(() => setSheetFor(which));
       sheet.current.dataset.detent = which === 'export' ? 'fit' : 'medium'; sheet.current.showModal(); setSheetOpen(true);
+      sheet.current.querySelector('.s-body').scrollTop = 0; // its list kept the last face's scroll: each opens at its top
     };
     const closeSheet = () => {
       const d = sheet.current;
@@ -1134,7 +1231,7 @@
     const moved = !!(rect && (rect.x !== def.x || rect.y !== def.y || rect.w !== def.w));
     const isPreset = crop.ratio !== 'orig' && crop.ratio !== 'custom' && crop.ratio !== '1:1';
     const has = photo && { camera: !!photo.camera, settings: !!photo.settings };
-    const fmt = opts.format === 'png' ? 'PNG' : 'JPEG q' + QUALITY[opts.quality], meta = keeps ? 'metadata kept' : 'no metadata';
+    const fmt = opts.format === 'png' ? 'PNG' : 'JPEG', meta = keeps ? 'metadata kept' : 'no metadata';
     const readout = !photo ? ''
       : lossless ? dots('JPEG', 'original image data', meta)
       : sliced ? dots(parts.length + ' images', fmt, parts[0].w + ' × ' + parts[0].h + ' each', meta)
@@ -1144,7 +1241,7 @@
     const shows = !photo || look !== 'frame' ? [] : [place.trim() && 'place', line.trim() && 'byline',
       ((opts.show.camera && photo.camera) || (opts.show.settings && photo.settings)) && 'camera'].filter(Boolean);
     // Under the title, only what comes out: its size in pixels (each image's, sliced). Export's sheet says the rest.
-    const outSize = !photo ? '' : sliced ? parts[0].w + ' × ' + parts[0].h + ' each' : L.W + ' × ' + L.H;
+    const outSize = !photo ? '' : 'Output ' + (sliced ? parts[0].w + ' × ' + parts[0].h + ' each' : L.W + ' × ' + L.H);
     const face = photo ? sheetFor : 'settings', forExport = face === 'export'; // Export and Photo info need a photo
     const tool = (id, ...children) => h('section', { key: id, className: 'tool tool--' + id + (tab === id ? ' is-current' : ''), 'aria-label': TOOLS.find((t) => t.id === id).label }, ...children);
     const toggle = (label, checked, onChange) => h(G.Toggle, { label, checked, onChange });
@@ -1156,7 +1253,11 @@
     // Words to print (the place, the byline, the credit): typed, at most `max` characters, and empty prints nothing; Persian runs
     // right to left as it's typed. Clear sits in the field while it holds any; from the keyboard, focus goes back to it.
     const typed = (name, label, value, onChange, max, placeholder) => h('div', { className: 'line__field clearable' },
-      h(G.Field, { label, name, placeholder, enterKeyHint: 'done', autoComplete: 'off', dir: 'auto', maxLength: max, value, onChange: (e) => onChange(e.target.value) }),
+      h(G.Field, {
+        label, name, placeholder, enterKeyHint: 'done', autoComplete: 'off', autoCorrect: 'off', spellCheck: false, dir: 'auto', value,
+        // A letter typed past the line is refused, as a full field's; a paste too long is cut at its last whole word.
+        onChange: (e) => { const v = e.target.value; onChange(Array.from(v).length <= max ? v : Array.from(v).length - Array.from(value).length > 1 ? F.wordsTo(v, max) : value); },
+      }),
       value && h('button', {
         type: 'button', className: 'field-clear', 'aria-label': 'Clear ' + label.toLowerCase(),
         onClick: (e) => { onChange(''); if (!e.detail) document.getElementById('gr-field-' + name).focus(); },
@@ -1164,7 +1265,7 @@
     // Full, the field takes no more, and says why under it.
     const words = (name, label, value, onChange, max, placeholder, after) => [
       h('div', { key: name, className: 'line' }, title(label), typed(name, label, value, onChange, max, placeholder), after),
-      value.length >= max && h('p', { key: name + '-full', className: 'gr-fineprint line__note' }, 'Its line on the frame holds ' + max + ' letters.')];
+      Array.from(value).length >= max && h('p', { key: name + '-full', className: 'gr-fineprint line__note' }, 'Its line on the frame holds ' + max + ' letters.')];
     // The box's way round: a preset to its other orientation (4:5 to 5:4), a custom ratio's sides swapped (5:6 to 6:5);
     // the box re-centres and eases into its new shape. Original and 1:1 have no other way round.
     const turnable = isPreset || (crop.ratio === 'custom' && !customBad);
@@ -1178,6 +1279,7 @@
     // Slices of a shape: the crop becomes Custom, `cols` of that shape side by side, at `at` (centred for a Shape tap,
     // where it was for a new count); the print eases into it.
     const toShape = (id, cols, at) => {
+      if (!shape) aside.current = { crop, custom: opts.custom };
       const [w, ht] = id.split(':').map(Number);
       set('custom', [String(cols * w), String(ht)]);
       setCropTo(Object.assign({ ratio: 'custom' }, at));
@@ -1188,8 +1290,24 @@
     const reposeBy = (how) => {
       spin.current = { how, w: canvas.current.offsetWidth };
       setPose((p) => F.repose(p, how));
-      setCrop((c) => Object.assign({}, c, how === 'left' ? { portrait: !c.portrait, cx: c.cy, cy: pic.W - c.cx } : { cx: pic.W - c.cx }));
-      if (how === 'left' && crop.ratio === 'custom') set('custom', [opts.custom[1], opts.custom[0]]);
+      const turned = (c) => Object.assign({}, c, how === 'left' ? { portrait: !c.portrait, cx: c.cy, cy: pic.W - c.cx } : { cx: pic.W - c.cx });
+      const swap = (c, custom) => (how === 'left' && c.ratio === 'custom' ? [custom[1], custom[0]] : custom);
+      setCrop(turned);
+      if (how === 'left' && crop.ratio === 'custom') set('custom', swap(crop, opts.custom));
+      const b = aside.current; // the other Style's crop turns too
+      if (b) aside.current = Object.assign({}, b, { crop: turned(b.crop), custom: swap(b.crop, b.custom) });
+    };
+    // Into or out of Slice, a Shape's crop and the one it replaced change places (aside, above). Without a Shape, or once the
+    // crop was changed by hand in Slice, the crop stays as it is.
+    const restyle = (v) => {
+      const b = aside.current, leaving = look === 'slice';
+      if (leaving || v === 'slice') {
+        if (b && (leaving ? shape : b.shaped)) {
+          aside.current = { crop, custom: opts.custom, shaped: leaving };
+          setCrop(b.crop); set('custom', b.custom);
+        } else if (leaving) aside.current = null;
+      }
+      setLook(v);
     };
     const level = !pose.a && !pose.v && !pose.hz, angling = tab === 'crop' && mode !== 'crop';
     // Scrubbing across the tab bar switches as the finger goes.
@@ -1211,7 +1329,7 @@
       // The top band: the photo's name, with what the original carries (its own sheet) and Close, back to the empty
       // screen, on the trailing edge. With no photo, Frame and Settings: the app's own choices wait there.
       h('header', { className: 'top' },
-        h('h1', null, photo ? photo.name : 'Frame'),
+        h('h1', { key: photo ? photo.id : '' }, photo ? photo.name : 'Frame'), // a new name fades in
         h('div', { className: 'top__actions' },
           h(G.IconButton, { icon: 'settings', label: 'Settings', 'aria-haspopup': 'dialog', onClick: () => openSheet('settings') }),
           photo && h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': 'Photo info', 'aria-haspopup': 'dialog', onClick: () => openSheet('info') }, h(Ico, { name: 'info' })),
@@ -1264,14 +1382,14 @@
             h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': 'Rotate left', title: 'Rotate left', onClick: () => reposeBy('left') }, h(Ico, { name: 'rotate', size: 22 })),
             h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': 'Flip horizontally', title: 'Flip horizontally', onClick: () => reposeBy('flipH') }, h(Ico, { name: 'flip', size: 22 })),
             crop.ratio === 'custom' ? h('div', { className: 'ratio', onFocus: () => setTyping(true), onBlur: (e) => setTyping(e.currentTarget.contains(e.relatedTarget)) },
-              h(G.Field, { label: 'Ratio width', name: 'ratio-w', inputMode: 'decimal', enterKeyHint: 'done', placeholder: '4', value: opts.custom[0], className: bad[0] ? 'is-bad' : undefined, 'aria-invalid': bad[0] || undefined, 'aria-describedby': bad[0] ? 'ratio-error' : undefined, onChange: (e) => set('custom', [e.target.value, opts.custom[1]]) }),
+              h(G.Field, { label: 'Ratio width', name: 'ratio-w', inputMode: 'decimal', enterKeyHint: 'done', placeholder: 'W', value: opts.custom[0], className: bad[0] ? 'is-bad' : undefined, 'aria-invalid': bad[0] || undefined, 'aria-describedby': bad[0] ? 'ratio-error' : undefined, onChange: (e) => set('custom', [e.target.value, opts.custom[1]]) }),
               h('span', { className: 'ratio__colon', 'aria-hidden': true }, ':'),
-              h(G.Field, { label: 'Ratio height', name: 'ratio-h', inputMode: 'decimal', enterKeyHint: 'done', placeholder: '3', value: opts.custom[1], className: bad[1] ? 'is-bad' : undefined, 'aria-invalid': bad[1] || undefined, 'aria-describedby': bad[1] ? 'ratio-error' : undefined, onChange: (e) => set('custom', [opts.custom[0], e.target.value]) }))
+              h(G.Field, { label: 'Ratio height', name: 'ratio-h', inputMode: 'decimal', enterKeyHint: 'done', placeholder: 'H', value: opts.custom[1], className: bad[1] ? 'is-bad' : undefined, 'aria-invalid': bad[1] || undefined, 'aria-describedby': bad[1] ? 'ratio-error' : undefined, onChange: (e) => set('custom', [opts.custom[0], e.target.value]) }))
               // Otherwise what the box holds, in the photo's own pixels.
               : h('span', { className: 'crop-bar__size mono', 'aria-label': 'Crop size ' + rect.w + ' by ' + rect.h + ' pixels' }, rect.w + ' × ' + rect.h),
             h(Seg, { label: 'Orientation', off: !turnable, value: way, onChange: turn, options: [{ id: 'tall', label: h(Way, { tall: true }) }, { id: 'wide', label: h(Way, {}) }] })),
           h('div', { className: 'line fitted' }, h(Seg, {
-            label: 'Adjust', value: mode, onChange: setMode,
+            label: 'Adjust', value: mode, onChange: (v) => { if (v !== mode) { ReactDOM.flushSync(() => setMode(v)); enter('.tool--crop > :is(.tiles, .ruler)'); } },
             options: [{ id: 'crop', label: 'Ratio' }, { id: 'a', label: 'Straighten' }, { id: 'v', label: 'Vertical' }, { id: 'hz', label: 'Horizontal' }],
           })),
           // The ratios as the photo itself, cut each way; Custom's needs two good numbers.
@@ -1291,7 +1409,7 @@
         // the paper (Fit, Border, Colour, Corners), then what it prints (Camera, Place, Byline).
         tool('frame',
           h('div', { key: 'style', className: 'line' }, title('Style'), h(Seg, {
-            label: 'Style', value: look, onChange: (v) => travel(() => setLook(v)),
+            label: 'Style', value: look, onChange: (v) => { if (v !== look) { travel(() => restyle(v)); enter('.tool--frame > .group'); } },
             // None: no style, the photo alone, for whoever only wants its metadata out.
             options: [{ id: 'frame', label: 'Frame' }, { id: 'slice', label: 'Slice' }, { id: 'none', label: 'None' }],
           })),
@@ -1377,7 +1495,7 @@
           disabled: busy || customBad, onClick: ready ? exportFrame : () => openSheet('export'),
         },
           h(G.Icon, { name: 'share', size: 22 }),
-          busy ? h('span', { className: 'export-btn__pct' }, '0%') : h('span', null, ready ? 'Share' : 'Export'),
+          busy ? h('span', { key: 'pct', className: 'export-btn__pct' }, '0%') : h('span', { key: ready ? 'share' : 'export' }, ready ? 'Share' : 'Export'),
           ready && h('i', { className: 'lamp', 'aria-hidden': true }))),
 
       // Read out from the live regions below, which are always there; a region mounted with its words is often missed.
@@ -1448,7 +1566,8 @@
           ]),
           h(G.SectionLabel, null, 'File'),
           h(G.ListGroup, { className: 'found' }, photo.file.map(([icon, title, sub]) => h(Row, { key: title, icon, title, sub }))),
-          h('p', { className: 'gr-fineprint s-note' }, 'The colour profile always stays, so colours look the same everywhere.'),
+          // An untouched original (the lossless path) keeps even a converted profile; the export's notice names it.
+          h('p', { className: 'gr-fineprint s-note' }, photo.converted ? 'Frame converts this profile to sRGB, so colours look the same everywhere.' : 'The colour profile stays, so colours look the same everywhere.'),
         ] : [
           h(G.SectionLabel, null, 'Appearance'),
           h(G.ListGroup, null,

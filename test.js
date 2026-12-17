@@ -267,6 +267,13 @@ assert.deepEqual([none.ox, none.oy, none.pw], [0, 0, none.W]);
 {
   const lim = F.limits({ camera: 'RICOH GR III', settings: EXP });
   assert.deepEqual([F.limits({}), lim], [{ place: 62, line: 62 }, { place: 44, line: 29 }]);
+  // Too long for its line, the words are cut at the last whole one
+  assert.equal(F.wordsTo('Kreuzstraße, Leipzig', 20), 'Kreuzstraße, Leipzig');
+  assert.equal(F.wordsTo('Kreuzstraße, Leipzig', 17), 'Kreuzstraße');
+  assert.equal(F.wordsTo('Kreuzstraße, Leipzig ', 20), 'Kreuzstraße, Leipzig');
+  assert.equal(F.wordsTo('December 2, 2026 · @majid', 22), 'December 2, 2026');
+  assert.equal(F.wordsTo('Augustusplatz', 6), 'August');
+  assert.equal(F.wordsTo('ab \u{1F600}\u{1F600}', 3), 'ab');
   const tooLong = (n) => 'M'.repeat(n);
   for (const b of [0, 3, 6]) {
     const L = F.layout(crop, b, { camera: 'RICOH GR III', settings: EXP, location: tooLong(lim.place), line: tooLong(lim.line) });
