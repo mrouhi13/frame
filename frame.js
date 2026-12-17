@@ -584,9 +584,10 @@
   // shortcut: no mipmaps (WebGL1), so where a correction shrinks the photo (up to 1.75× at ±30) fine detail aliases a
   // little; a WebGL2 mip chain if that shows.
   // Rows go up as WebGL's do, so readPixels() gives them back top first, as the photo's.
-  // S: the source's size. Each tap reads one pixel at its centre (NEAREST); the edges repeat (CLAMP_TO_EDGE).
-  const FRAG = 'precision highp float; uniform sampler2D t; uniform mat3 M; uniform vec2 S;'
-    + 'vec4 cr(float x) { return vec4(x * (-0.5 + x * (1.0 - 0.5 * x)), 1.0 + x * x * (1.5 * x - 2.5), x * (0.5 + x * (2.0 - 1.5 * x)), x * x * (0.5 * x - 0.5)); }'
+  // S: the source's size. Each tap reads one pixel at its centre (NEAREST); the edges repeat (CLAMP_TO_EDGE). L: bilinear
+  // weights instead, for the shrunk copy drawn while a ruler is held, where Catmull-Rom flickered (the owner's choice).
+  const FRAG = 'precision highp float; uniform sampler2D t; uniform mat3 M; uniform vec2 S; uniform float L;'
+    + 'vec4 cr(float x) { return L > 0.5 ? vec4(0.0, 1.0 - x, x, 0.0) : vec4(x * (-0.5 + x * (1.0 - 0.5 * x)), 1.0 + x * x * (1.5 * x - 2.5), x * (0.5 + x * (2.0 - 1.5 * x)), x * x * (0.5 * x - 0.5)); }'
     + 'vec4 tap(vec2 i, float x, float y) { return texture2D(t, (i + vec2(x, y)) / S); }'
     + 'vec4 row(vec2 i, float y, vec4 w) { return w.x * tap(i, -0.5, y) + w.y * tap(i, 0.5, y) + w.z * tap(i, 1.5, y) + w.w * tap(i, 2.5, y); }'
     + 'void main() { vec3 q = M * vec3(gl_FragCoord.xy, 1.0); vec2 uv = q.xy / q.z;'
@@ -627,12 +628,12 @@
     g.bindTexture(g.TEXTURE_2D, g.createTexture());
     [[g.TEXTURE_MIN_FILTER, g.NEAREST], [g.TEXTURE_MAG_FILTER, g.NEAREST], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]].forEach(([k, v]) => g.texParameteri(g.TEXTURE_2D, k, v));
     g.disable(g.DITHER);
-    const uM = g.getUniformLocation(pr, 'M'), uS = g.getUniformLocation(pr, 'S'), out = document.createElement('canvas');
+    const uM = g.getUniformLocation(pr, 'M'), uS = g.getUniformLocation(pr, 'S'), uL = g.getUniformLocation(pr, 'L'), out = document.createElement('canvas');
     let up = null; // the source last sent up, when kept (the preview, every frame of a drag)
     cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); delete GL[colorSpace]; up = null; });
     // shortcut: pixels are filtered as they are, not premultiplied, so a see-through PNG's edges can darken slightly
     // where they are straightened; premultiply on the way in if one ever shows it.
-    function render(src, M, w, h, keep = false, into = out) {
+    function render(src, M, w, h, keep = false, into = out, linear = false) {
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
       if (g.drawingBufferWidth !== w || g.drawingBufferHeight !== h) throw new Error('WebGL can’t draw ' + w + ' × ' + h);
       g.viewport(0, 0, w, h);
@@ -643,6 +644,7 @@
       }
       g.uniformMatrix3fv(uM, false, [M[0], M[3], M[6], M[1], M[4], M[7], M[2], M[5], M[8]]); // WebGL's are column-major
       g.uniform2f(uS, src.width, src.height);
+      g.uniform1f(uL, linear ? 1 : 0);
       g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
       if (g.isContextLost()) throw new Error('WebGL context lost');
       const bytes = new Uint8Array(w * h * 4);
@@ -670,7 +672,7 @@
     if (!r) throw new Error('No WebGL');
     const sf = src.width / W * scale, ow = Math.max(1, Math.round(pic.W * sf)), oh = Math.max(1, Math.round(pic.H * sf));
     const M = mul(mul(mul([1 / W, 0, 0, 0, 1 / H, 0, 0, 0, 1], unturnM(pic.m)), invert(pic.h)), [pic.W / ow, 0, 0, 0, pic.H / oh, 0, 0, 0, 1]);
-    return r.render(src, M, ow, oh, true, out);
+    return r.render(src, M, ow, oh, true, out, scale < 1); // shrunk only while a ruler is held: bilinear, as FRAG says
   }
   // draw()'s painter for a warped export: the part of the crop on ctx's canvas (a strip's rows), in 512px tiles, each
   // from only the photo pixels under it (drawn turned, 1:1, into a small 2D canvas), so nothing holds the whole photo.
