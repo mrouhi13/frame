@@ -803,11 +803,12 @@
     }, [unwarped]);
     // Auto: the angles that stand the photo's lines upright (lines() and level() in frame.js), found in a copy of the
     // photo at most 640px long, smoothed well (stair-stepped edges read as level), its lines carried into the turned
-    // photo's pixels as draw() carries the photo (pic.m). Found once per photo and turn as an angle mode opens (after
-    // its first paint), so its pill shows only when it has angles to give: never a tap that finds none.
+    // photo's pixels as draw() carries the photo (pic.m). Found once per photo and turn as the crop view opens (after its
+    // first paint; in Ratio, where a photo opens, after the photo's way in), so its pill shows only when it has angles to
+    // give: never a tap that finds none.
     const angling = tab === 'crop' && mode !== 'crop', autoKey = photo && photo.id + pose.q + pose.flip;
     useEffect(() => {
-      if (!angling || !warps || (auto && auto.key === autoKey)) return;
+      if (tab !== 'crop' || !warps || (auto && auto.key === autoKey)) return;
       const t = setTimeout(() => {
         const k = Math.min(1, 640 / Math.max(photo.W, photo.H)), cv = document.createElement('canvas');
         const w = cv.width = Math.round(photo.W * k), ht = cv.height = Math.round(photo.H * k), ctx = cv.getContext('2d', { willReadFrequently: true });
@@ -817,9 +818,9 @@
         cv.width = 0; // freed at once, as iOS frees late
         const at = (x, y) => [(a * x + c * y) * s + e, (b * x + d * y) * s + f];
         setAuto({ key: autoKey, got: F.level(F.lines(px, w, ht).map(([x0, y0, x1, y1]) => [...at(x0, y0), ...at(x1, y1)]), pic.W, pic.H) });
-      });
+      }, angling ? 0 : dur('push'));
       return () => clearTimeout(t);
-    }, [angling, warps, autoKey]);
+    }, [tab, angling, warps, autoKey]);
     const rect = photo && F.cropRect(pic.W, pic.H, ratio, crop.zoom, crop.cx, crop.cy, pic.h);
 
     const date = photo && photo.date;
@@ -1321,14 +1322,15 @@
       if (b) aside.current = Object.assign({}, b, { crop: turned(b.crop), custom: swap(b.crop, b.custom) });
     };
     // Auto's pill gives its answer (found above), shown only while it has one that isn't the pose.
-    const aim = auto && auto.key === autoKey && auto.got, aimed = !aim || (aim.a === pose.a && aim.v === pose.v && aim.hz === pose.hz);
+    const aim = auto && auto.key === autoKey && auto.got, aimed = !aim || (aim.a === pose.a && aim.v === pose.v && aim.hz === pose.hz), unlevel = useRef(null);
     const autoAngles = (ev) => {
       if (aimed) return;
       const had = document.activeElement === ev.currentTarget;
       easeNext();
       ReactDOM.flushSync(() => setPose((p) => Object.assign({}, p, aim)));
-      // The pill leaves: focus goes to the ruler, which reads its new angle out, rather than to the page.
-      if (had) document.querySelector('.ruler').focus();
+      // The pill leaves: focus goes to the ruler, which reads its new angle out, or in Ratio to Reset angle, the way back,
+      // rather than to the page.
+      if (had) (document.querySelector('.ruler') || unlevel.current).focus();
     };
     // Into or out of Slice, a Shape's crop and the one it replaced change places (aside, above). Without a Shape, or once the
     // crop was changed by hand in Slice, the crop stays as it is.
@@ -1343,6 +1345,10 @@
       setLook(v);
     };
     const level = !pose.a && !pose.v && !pose.hz;
+    // The way back to the whole shape: in the crop view's Ratio once the box moved, on the print once a pinch or a drag
+    // there did.
+    const resetCrop = h('button', { type: 'button', className: 'hint-pill crop-pill' + (moved && !angling ? '' : ' is-off'), onClick: () => setCropTo(centre()) },
+      h(Ico, { name: 'crop', size: 18 }), 'Reset crop');
     // Scrubbing across the tab bar switches as the finger goes.
     const scrub = (e) => {
       if (e.type === 'pointermove' && !e.buttons) return;
@@ -1387,17 +1393,16 @@
           cropView && h('div', { className: 'hint-pill' + (opts.hinted ? ' is-off' : ''), 'aria-hidden': true }, h(Ico, { name: 'move', size: 18 }),
             // Two halves, so a narrow photo breaks the line after the comma.
             h('span', null, h('span', null, 'Drag a corner to resize,'), ' ', h('span', null, 'or inside to move'))),
-          // The way back to the whole shape: in the crop view once the box moved, on the print once a pinch or a drag there did.
-          // Both stay in the crop view, so a change of mode fades one out and the other in.
-          !preview && (cropView || crop.framed) && h('button', { type: 'button', className: 'hint-pill crop-pill' + (moved && !angling ? '' : ' is-off'), onClick: () => setCropTo(centre()) },
-            h(Ico, { name: 'crop', size: 18 }), 'Reset crop'),
-          // In Straighten, Vertical and Horizontal, side by side: Auto, while it has an answer that isn't the pose, and the way back to level
-          // (turns and flips stay: a tap or three undoes each).
+          !preview && !cropView && crop.framed && resetCrop,
+          // In the crop view, in every mode, side by side: Auto, while it has an answer that isn't the pose; the way back to
+          // level (turns and flips stay: a tap or three undoes each); and in Ratio, Reset crop. All stay, so a change of mode
+          // or a tap fades one out and another in (the owner's choice, December 2026: Auto in Ratio, and it stays in Ratio).
           !preview && cropView && h('div', { className: 'crop-pills' },
-            h('button', { type: 'button', className: 'hint-pill crop-pill' + (angling && warps && !aimed ? '' : ' is-off'), 'aria-label': 'Auto angles', onClick: autoAngles },
+            h('button', { type: 'button', className: 'hint-pill crop-pill' + (warps && !aimed ? '' : ' is-off'), 'aria-label': 'Auto angles', onClick: autoAngles },
               h(Ico, { name: 'wand', size: 18 }), 'Auto'),
-            h('button', { type: 'button', className: 'hint-pill crop-pill' + (angling && !level ? '' : ' is-off'), onClick: () => { easeNext(); setPose((p) => Object.assign({}, p, { a: 0, v: 0, hz: 0 })); } },
-              h(Ico, { name: 'angle', size: 18 }), 'Reset angle'))),
+            h('button', { type: 'button', ref: unlevel, className: 'hint-pill crop-pill' + (!level ? '' : ' is-off'), onClick: () => { easeNext(); setPose((p) => Object.assign({}, p, { a: 0, v: 0, hz: 0 })); } },
+              h(Ico, { name: 'angle', size: 18 }), 'Reset angle'),
+            resetCrop)),
         !photo && h('div', { className: 'empty' },
           // The icon's two corner marks around the way in: an empty frame waiting for a photo.
           h(Mark), h(Mark),
