@@ -12,6 +12,44 @@ const F = globalThis.Frame;
   assert.equal(F.fit(ctx, '\u{1F600}\u{1F600}\u{1F600}\u{1F600}', 45), '\u{1F600}…');
 }
 
+// Grain's noise: the same every time, its mean 0 and spread 1 (added and taken away alike, it keeps the photo's
+// brightness), heavier-tailed than a bell (the reference's stray specks), and seamless (a column beside its wrapped
+// neighbour as alike as beside its real one); its sizes follow u.
+{
+  const n = 256, v = F.grainNoise(n);
+  assert.deepEqual(v, F.grainNoise(n));
+  const mean = v.reduce((m, x) => m + x, 0) / v.length, sd = Math.sqrt(v.reduce((m, x) => m + (x - mean) ** 2, 0) / v.length);
+  const kurt = v.reduce((m, x) => m + (x - mean) ** 4, 0) / v.length / sd ** 4;
+  assert.ok(Math.abs(mean) < 1e-6 && Math.abs(sd - 1) < 1e-6, mean + ' ' + sd);
+  assert.ok(kurt > 3.2 && kurt < 4.5, 'kurtosis ' + kurt);
+  const corr = (c1, c2) => { let s = 0; for (let y = 0; y < n; y++) s += v[y * n + c1] * v[y * n + c2]; return s / n; };
+  const rows = (r1, r2) => { let s = 0; for (let x = 0; x < n; x++) s += v[r1 * n + x] * v[r2 * n + x]; return s / n; };
+  const near = corr(0, 1), wrapped = corr(0, n - 1), far = corr(0, n / 2), down = rows(0, n - 1);
+  assert.ok(near > 0.5 && wrapped > 0.5 && down > 0.5 && Math.abs(far) < 0.2, [near, wrapped, down, far].join());
+  assert.equal(F.grainFor('none', 'medium', 60), null);
+  assert.deepEqual(F.grainFor('heavy', 'fine', 60), { size: F.GRAIN.size.fine * 60, amount: F.GRAIN.amount.heavy });
+}
+
+// Black and white: its tone runs from black to white without a step back, black under its black point and white over
+// its white one (the references' crushed shadows and white sky), the middle lifted; Hard is the darker in the deep
+// shadows, the lighter above.
+{
+  for (const id of ['soft', 'hard']) {
+    const bw = F.BW[id];
+    let last = -1;
+    for (let i = 0; i <= 255; i++) { const v = F.bwTone(bw, i / 255); assert.ok(v >= last - 1e-12 && v >= 0 && v <= 1, id + ' at ' + i); last = v; }
+    assert.equal(F.bwTone(bw, bw.black), 0);
+    assert.equal(F.bwTone(bw, bw.white), 1);
+    assert.ok(Math.abs(F.bwTone(bw, (bw.black + bw.white) / 2) - (0.5 + bw.lift / 4)) < 1e-12, id + ': the middle lifted');
+    // bwOver draws both as alphas, which canvas ignores past 1.
+    assert.ok(1 / (bw.white - bw.black) - 1 <= 1 && bw.lift <= 1, id + ': drawable');
+  }
+  assert.ok(F.bwTone(F.BW.hard, 0.15) < F.bwTone(F.BW.soft, 0.15) && F.bwTone(F.BW.hard, 0.7) > F.bwTone(F.BW.soft, 0.7));
+  // Hard on the reference's colour original: its smooth areas' luminance (0 to 255) to the reference's, as measured
+  // (medians, December 2026); the photo has no smooth area between 120 and 190.
+  for (const [y, want] of [[40, 28], [48, 47], [64, 87], [80, 123], [96, 155], [104, 161], [200, 254]]) assert.ok(Math.abs(F.bwTone(F.BW.hard, y / 255) * 255 - want) < 10, y + ' → ' + want);
+}
+
 // Formatting
 assert.equal(F.fmtSettings({ FocalLength: 18.3, FocalLengthIn35mmFormat: 28, FNumber: 2.8, ExposureTime: 1 / 60, ISO: 160 }), '28mm   ƒ/2.8   1/60s   ISO 160');
 assert.equal(F.fmtSettings({ FNumber: 8, ExposureTime: 2, ISO: [1600] }), 'ƒ/8   2s   ISO 1600');

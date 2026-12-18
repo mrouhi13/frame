@@ -49,6 +49,10 @@
   const FITS = ['off', '1:1', '4:5', '2:3', '9:16'];
   // Shape: each slice's shape, width to height, as a carousel takes it (Instagram's square, 4:5 and 3:4).
   const SHAPES = [[1, 1], [4, 5], [3, 4]];
+  const BWS = [['off', 'Off'], ['soft', 'Soft'], ['hard', 'Hard']]; // black and white's contrast, F.BW's
+  // Grain's steps, how strong (None, then frame.js's GRAIN.amount), and its Size (GRAIN.size): Fine is crisp, Coarse soft.
+  const GRAINS = [['none', 'None'], ['light', 'Light'], ['medium', 'Medium'], ['heavy', 'Heavy']];
+  const GRAIN_SIZES = [['fine', 'Fine'], ['medium', 'Medium'], ['coarse', 'Coarse']];
   // JPEG quality for each choice in the Export sheet. The lossless path runs at High, or with PNG. High also keeps the
   // colour of every pixel (4:4:4); Medium and Low average it over 2x2 squares (4:2:0), as they are asked for a smaller file.
   const QUALITY = { high: 92, medium: 80, low: 60 };
@@ -168,10 +172,11 @@
     value && h('span', { className: 'gr-row__value' }, value),
     href && h(Ico, { name: 'external', size: 16 }));
 
-  // The tools that shape the picture, in the tab bar: Layout picks the frame or slices and holds the frame's
-  // details, and what the file carries lives with Export and Photo info.
+  // The tools that shape the picture, in the tab bar: Edit changes the photo's own look (Black and white, Grain), Layout picks
+  // the frame or slices and holds the frame's details, and what the file carries lives with Export and Photo info.
   const TOOLS = [
     { id: 'crop', label: 'Crop', icon: 'crop' },
+    { id: 'edit', label: 'Edit', icon: 'adjustments' },
     { id: 'frame', label: 'Layout', icon: 'frame' }, // id kept: saved edits name it
   ];
 
@@ -410,7 +415,7 @@
   // A crop ratio as the photo would take it: the turned photo cut to r (its pixels), its long side 40px. The choice
   // is made by looking at what each gives.
   // With `cols`, cut into that many images, as Slices cuts it.
-  function Thumb({ photo, pic, shot, r, cols = 0 }) {
+  function Thumb({ photo, pic, shot, bw, r, cols = 0 }) {
     const ref = useRef(null);
     const k = 40 / Math.max(r.w, r.h), w = Math.max(1, Math.round(r.w * k)), ht = Math.max(1, Math.round(r.h * k));
     useLayoutEffect(() => {
@@ -419,32 +424,34 @@
       const ctx = cv.getContext('2d');
       ctx.imageSmoothingQuality = 'high';
       ctx.setTransform(s, 0, 0, s, -r.x * s, -r.y * s);
-      paintPhoto(ctx, photo, pic, shot);
+      paintPhoto(ctx, photo, pic, shot, bw);
       if (cols < 2) return;
       // The cuts as the print's, white over a dark edge, solid at this size.
       ctx.setTransform(d, 0, 0, d, 0, 0); ctx.beginPath();
       for (let i = 1; i < cols; i++) { const x = Math.round(w * i / cols); ctx.moveTo(x, 0); ctx.lineTo(x, ht); }
       ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.stroke();
       ctx.lineWidth = 1; ctx.strokeStyle = '#fff'; ctx.stroke();
-    }, [photo, pic.m.join(), pic.h && pic.h.join(), r.x, r.y, r.w, r.h, cols]);
+    }, [photo, pic.m.join(), pic.h && pic.h.join(), r.x, r.y, r.w, r.h, cols, bw]);
     return h('span', { className: 'thumb-box' }, h('canvas', { ref, className: 'thumb', style: { width: w + 'px', height: ht + 'px' }, 'aria-hidden': true }));
   }
   // The box's way round: upright or lying, drawn as the shape.
   const Way = ({ tall }) => h('svg', { width: 20, height: 20, viewBox: '0 0 20 20', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, role: 'img', 'aria-label': tall ? 'Portrait' : 'Landscape' },
     h('rect', tall ? { x: 5.75, y: 2.75, width: 8.5, height: 14.5, rx: 1.5 } : { x: 2.75, y: 5.75, width: 14.5, height: 8.5, rx: 1.5 }));
 
-  // The whole turned photo, on a ctx at its pixels: the corrected copy when it is warped (shot), else the preview turned.
-  function paintPhoto(ctx, photo, pic, shot) {
+  // The whole turned photo, on a ctx at its pixels: the corrected copy when it is warped (shot), else the preview turned;
+  // in black and white with bw (F.BW's), as the print. Grain stays the print's: too fine to judge here.
+  function paintPhoto(ctx, photo, pic, shot, bw) {
     ctx.save();
     if (shot) ctx.drawImage(shot, 0, 0, pic.W, pic.H);
     else { ctx.transform(...pic.m); ctx.drawImage(photo.preview, 0, 0, photo.W, photo.H); }
     ctx.restore();
+    if (bw) F.bwOver(ctx, { x: 0, y: 0, w: pic.W, h: pic.H }, bw, () => { ctx.beginPath(); ctx.rect(0, 0, pic.W, pic.H); ctx.clip(); });
   }
   // The crop view: the whole photo with the crop box over it, the rest dimmed, thirds and corners to grab.
   // ctx is scaled to the turned photo's pixels (pic, F.turn's); u is one screen pixel in them.
   // fine: sixths in place of thirds, while a ruler is held, to judge a horizon by.
-  function drawCropView(ctx, photo, pic, shot, r, u, cuts, fine) {
-    paintPhoto(ctx, photo, pic, shot);
+  function drawCropView(ctx, photo, pic, shot, r, u, cuts, fine, bw) {
+    paintPhoto(ctx, photo, pic, shot, bw);
     ctx.fillStyle = 'rgba(0,0,0,.6)';
     ctx.beginPath(); ctx.rect(0, 0, pic.W, pic.H); ctx.rect(r.x, r.y, r.w, r.h); ctx.fill('evenodd');
     ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = u;
@@ -486,6 +493,9 @@
     const [pose, setPose] = useState(UPRIGHT); // the photo turned q quarter turns clockwise, then mirrored
     const [look, setLook] = useState('frame'); // Style: 'frame' (the print in its frame), 'slice', or 'none' (the photo alone)
     const [slice, setSlice] = useState({ cols: 3 }); // Slices' columns (2 to 5), while look is 'slice'
+    const [bw, setBw] = useState('off'); // Black and white (BWS), the photo whatever its Style
+    const [grain, setGrain] = useState('none'); // Grain (GRAINS), over the photo whatever its Style
+    const [grainSize, setGrainSize] = useState('medium'); // its Size (GRAIN_SIZES)
     const [busy, setBusy] = useState(false); // exporting
     const [ready, setReady] = useState(null); // exported files waiting for a tap to share
     const [notice, setNotice] = useState(null);
@@ -617,7 +627,7 @@
         setNotice((n) => (n && n.undo ? null : n)); // a closed photo's Undo would now replace this one
         if (was) {
           setCrop(was.crop); setPose(Object.assign({}, UPRIGHT, was.pose)); setLook(was.look); setSlice(was.slice); setTab(was.tab); setMode('crop');
-          setPlace(was.place); setLineEdit(was.lineEdit);
+          setBw(was.bw || 'off'); setGrain(was.grain || 'none'); setGrainSize(was.grainSize || 'medium'); setPlace(was.place); setLineEdit(was.lineEdit);
           looked.current = p; // its place as it was left, not named again
           return;
         }
@@ -625,7 +635,7 @@
         // A new photo starts fresh in Crop: the whole photo in the measured frame. Camera and Format stay, as preferences.
         setCrop({ ratio: 'orig', portrait: p.H > p.W, zoom: 1, cx: p.W / 2, cy: p.H / 2 });
         setPose(UPRIGHT);
-        setLook('frame'); setSlice({ cols: 3 }); setTab('crop'); setMode('crop'); setPlace(''); setLineEdit(null);
+        setLook('frame'); setSlice({ cols: 3 }); setBw('off'); setGrain('none'); setGrainSize('medium'); setTab('crop'); setMode('crop'); setPlace(''); setLineEdit(null);
         // Remove metadata too: turned off for one photo, it must not quietly keep the next one's location.
         setOpts((o) => Object.assign({}, o, { border: DEFAULTS.border, radius: DEFAULTS.radius, fit: DEFAULTS.fit, paper: DEFAULTS.paper, clean: DEFAULTS.clean }));
         looked.current = null; // even if this photo is never looked up (no GPS), the last one's answer can't land
@@ -743,9 +753,9 @@
     // The edits, kept as they change (a drag's settle, not each of its frames).
     useEffect(() => {
       if (!photo) return;
-      const t = setTimeout(() => kept.put('edits', { crop, pose, look, slice, tab, place, lineEdit }), 400);
+      const t = setTimeout(() => kept.put('edits', { crop, pose, look, slice, bw, grain, grainSize, tab, place, lineEdit }), 400);
       return () => clearTimeout(t);
-    }, [photo, crop, pose, look, slice, tab, place, lineEdit]);
+    }, [photo, crop, pose, look, slice, bw, grain, grainSize, tab, place, lineEdit]);
     // At launch, the photo left open last time, as it was left. Edits it can't use (an older copy's) open it fresh.
     useEffect(() => {
       Promise.all([kept.get('shared'), kept.get('photo'), kept.get('edits')]).then(([s, k, was]) => {
@@ -756,6 +766,7 @@
         const ok = was && was.crop && Number.isFinite(was.crop.cx) && Number.isFinite(was.crop.zoom) && ['orig', 'custom'].concat(F.ratios(was.crop.portrait).map((r) => r.id)).includes(was.crop.ratio)
           && was.pose && [0, 1, 2, 3].includes(was.pose.q) && Object.keys(LIMIT).every((k) => was.pose[k] == null || (Number.isFinite(was.pose[k]) && Math.abs(was.pose[k]) <= LIMIT[k]))
           && ['frame', 'slice', 'none'].includes(was.look) && was.slice && was.slice.cols >= 2 && was.slice.cols <= 5
+          && (was.bw == null || BWS.some(([id]) => id === was.bw)) && (was.grain == null || GRAINS.some(([id]) => id === was.grain)) && (was.grainSize == null || GRAIN_SIZES.some(([id]) => id === was.grainSize)) // none in an older copy's
           && TOOLS.some((t) => t.id === was.tab) && typeof was.place === 'string' && (was.lineEdit === null || typeof was.lineEdit === 'string');
         open(new File([k.file], k.name, { type: k.type }), ok ? was : null);
       });
@@ -848,13 +859,16 @@
     const shape = !sliced ? '' : (SHAPES.find(([w, ht]) => Math.abs((ratio || pic.W / pic.H) * ht / (slice.cols * w) - 1) < 0.002) || []).join(':');
     // Nothing around the photo (a frame with no border, details or Fit): the output is the photo alone.
     const bare = !!L && !sliced && L.W === rect.w && L.H === rect.h;
-    // The photo alone, whole, from an upright JPEG neither rotated nor flipped: the original file (minus its metadata),
-    // not a re-drawn copy.
-    const lossless = !!(bare && photo.jpeg && !pose.q && !pose.flip && !pic.h && rect.w === pic.W && rect.h === pic.H && (opts.format === 'png' || opts.quality === 'high'));
+    // Grain, in the photo's pixels (null when None): sized by the whole crop, so slices take the same grain.
+    const grained = L && F.grainFor(grain, grainSize, L.u);
+    const toned = F.BW[bw] || null; // black and white's tone, or null (Off)
+    // The photo alone, whole, from an upright JPEG neither rotated, flipped, toned nor grained: the original file (minus
+    // its metadata), not a re-drawn copy.
+    const lossless = !!(bare && !grained && !toned && photo.jpeg && !pose.q && !pose.flip && !pic.h && rect.w === pic.W && rect.h === pic.H && (opts.format === 'png' || opts.quality === 'high'));
     // The export carries the original's metadata: Remove metadata off, and the original's bytes reused or its EXIF rebuilt.
     const keeps = !!photo && !opts.clean && (lossless || photo.carries);
     const cropView = tab === 'crop' && !preview;
-    const key = L ? JSON.stringify([L.W, L.H, L.ox, L.oy, L.b, L.crop, L.lines, L.r, look, opts.paper, opts.clean, opts.format, opts.quality, slice, pose, photo.id]) : '';
+    const key = L ? JSON.stringify([L.W, L.H, L.ox, L.oy, L.b, L.crop, L.lines, L.r, look, opts.paper, opts.clean, opts.format, opts.quality, slice, pose, bw, grain, grainSize, photo.id]) : '';
 
     useEffect(() => { setReady(null); }, [key]);
     const live = useRef(''); // the key now: an export that finishes after a change isn't left waiting
@@ -904,10 +918,12 @@
         ctx.imageSmoothingQuality = quality;
         // at: the cropped photo's box on the canvas, as fractions of it, which travel() keeps still.
         let at = [g.x, g.y, g.w, g.h];
-        if (cropView) drawCropView(ctx, photo, pic, shot, g, 1 / k, sliced ? cutsOf(g, slice.cols, g.x, g.y) : [], levelling);
+        if (cropView) drawCropView(ctx, photo, pic, shot, g, 1 / k, sliced ? cutsOf(g, slice.cols, g.x, g.y) : [], levelling, toned);
         else {
           const lg = g === to ? L : Object.assign({}, L, { W, H, ox: Math.floor((W - L.pw) / 2), oy: Math.floor((H - L.ph) / 2) });
-          F.draw(ctx, shot || photo.preview, shot ? shot.width / pic.W : photo.sf, lg, opts.paper, shot ? undefined : pic.m);
+          // Grain costs a frame several times its budget (84ms at 1179 × 1000 in Chrome), so moving frames leave it out and
+          // it comes with the sharp one.
+          F.draw(ctx, shot || photo.preview, shot ? shot.width / pic.W : photo.sf, lg, opts.paper, shot ? undefined : pic.m, null, quality === 'high' ? grained : null, toned);
           if (sliced) drawCuts(ctx, cutsOf(rect, slice.cols), 1 / k);
           at = [lg.ox + L.b, lg.oy + L.b, L.crop.w, L.crop.h];
         }
@@ -920,7 +936,7 @@
       const was = onScreen.current, from = ease.current && !still() && was && was.cropView === cropView ? was.g : null;
       ease.current = false;
       // High-quality resampling costs a frame its budget (23ms against 4ms, measured in Chrome), so a drag, a pinch or an
-      // ease draws plain frames, and the photo sharpens once they stop.
+      // ease draws plain frames, without grain, and the photo sharpens, its grain in, once they stop.
       const now = performance.now(), moving = pointers.current.size > 0 || now - painted.current < 150;
       painted.current = now;
       if (!from) {
@@ -1045,7 +1061,12 @@
         old.className = c.className + ' ghost';
         old.getContext('2d', { colorSpace: photo.colorSpace }).drawImage(c, 0, 0);
       }
+      // The drawing it brings comes as a moving frame (plain, no grain): the stage's resize draws it again at once.
+      if (old) painted.current = performance.now();
+      const st = stage.current, room = st.clientWidth + 'x' + st.clientHeight;
       ReactDOM.flushSync(update);
+      // Edit's panel and Layout's differ in height and draw the same: the stage's new size is drawn now, to travel too.
+      if (old && onScreen.current === was && st.clientWidth + 'x' + st.clientHeight !== room) ReactDOM.flushSync(() => setSize((n) => n + 1));
       // A travel or spin still running is let go, so the new box is measured without its transform (`a`, taken before,
       // keeps where the print is now); stage-in, a CSS animation, stays.
       if (old) c.getAnimations().forEach((x) => x instanceof CSSAnimation || x.cancel());
@@ -1218,7 +1239,7 @@
           files = [];
           for (let i = 0; i < jobs.length; i++) {
             const blob = await F.exportImage(photo.img, jobs[i], opts.paper, photo.colorSpace, photo.icc, {
-              format: opts.format, quality: QUALITY[opts.quality], full: opts.quality === 'high', exif: out.exif, pic, onProgress: (p) => setProgress((i + p) / jobs.length),
+              format: opts.format, quality: QUALITY[opts.quality], full: opts.quality === 'high', exif: out.exif, pic, grain: grained, bw: toned, onProgress: (p) => setProgress((i + p) / jobs.length),
             });
             files.push(new File([blob], out.names[i] + '.' + ext, { type }));
           }
@@ -1299,7 +1320,7 @@
       if (crop.ratio === 'custom') { setCropTo(centre()); set('custom', [opts.custom[1], opts.custom[0]]); } else setCropTo(Object.assign({ portrait: v === 'tall' }, centre()));
     };
     // What the photo would give at a ratio: the box itself for the chosen one, else the whole width or height, centred.
-    const thumb = (id, value) => h(Thumb, { photo, pic, shot, r: id === crop.ratio ? rect : F.cropRect(pic.W, pic.H, value, 1, pic.W / 2, pic.H / 2, pic.h) });
+    const thumb = (id, value) => h(Thumb, { photo, pic, shot, bw: toned, r: id === crop.ratio ? rect : F.cropRect(pic.W, pic.H, value, 1, pic.W / 2, pic.H / 2, pic.h) });
     // Slices of a shape: the crop becomes Custom, `cols` of that shape side by side, at `at` (centred for a Shape tap,
     // where it was for a new count); the print eases into it.
     const toShape = (id, cols, at) => {
@@ -1447,6 +1468,22 @@
             }),
           customBad && !typing && h('p', { id: 'ratio-error', className: 'gr-fineprint error', role: 'alert' }, 'Use two numbers above 0, like 4 and 3.')),
 
+        // The photo's own look, whatever its Style: each filter under its section label, in the order they are drawn.
+        // Black and white, Soft or Hard (the owner's references); Grain, film's, over the photo alone, how dense and how
+        // big (crisp to soft), no size while there is none.
+        tool('edit',
+          h(G.SectionLabel, null, 'Black and white'),
+          h('div', { className: 'line' }, title('Contrast'), h(Seg, {
+            label: 'Black and white contrast', value: bw, onChange: setBw, options: BWS.map(([id, label]) => ({ id, label })),
+          })),
+          h(G.SectionLabel, null, 'Grain'),
+          h('div', { className: 'line' }, title('Density'), h(Seg, {
+            label: 'Grain density', value: grain, onChange: setGrain, options: GRAINS.map(([id, label]) => ({ id, label })),
+          })),
+          h('div', { className: 'line' }, title('Size'), h(Seg, {
+            label: 'Grain size', off: !grained, value: grainSize, onChange: setGrainSize, options: GRAIN_SIZES.map(([id, label]) => ({ id, label })),
+          }))),
+
         // Style: the frame (with its caption), slices, or none; then, for a frame, its settings in one list:
         // the paper (Fit, Border, Colour, Corners), then what it prints (Camera, Place, Byline).
         tool('frame',
@@ -1501,7 +1538,7 @@
                 label: 'Shape of each image', value: shape, onChange: (id) => toShape(id, slice.cols, centre()),
                 items: SHAPES.map(([w, ht]) => {
                   const id = w + ':' + ht;
-                  return { id, label: id, glyph: h(Thumb, { photo, pic, shot, cols: slice.cols, r: id === shape ? rect : F.cropRect(pic.W, pic.H, slice.cols * w / ht, 1, pic.W / 2, pic.H / 2, pic.h) }) };
+                  return { id, label: id, glyph: h(Thumb, { photo, pic, shot, bw: toned, cols: slice.cols, r: id === shape ? rect : F.cropRect(pic.W, pic.H, slice.cols * w / ht, 1, pic.W / 2, pic.H / 2, pic.h) }) };
                 }),
               })),
               h('p', { className: 'gr-fineprint line__note' }, slice.cols + ' images of the photo alone, ' + (shape ? 'each ' + shape + ', ' : '') + 'left to right.')),

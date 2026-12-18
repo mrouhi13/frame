@@ -542,19 +542,19 @@
 
   // src may be a downscaled copy of the photo; sf = src width / photo width. Export uses sf = 1, a 1:1 pixel copy.
   // m: the photo turned or mirrored (turn() above); L.crop is a rect of the turned photo. paint, when given, draws the
-  // photo instead (a warped export's tiles), ctx then at the turned photo's pixels.
-  function draw(ctx, src, sf, L, paper, m = UPRIGHT, paint = null) {
+  // photo instead (a warped export's tiles), ctx then at the turned photo's pixels. bw: a BW tone, the photo in black and
+  // white; grain: grainFor()'s, over it.
+  function draw(ctx, src, sf, L, paper, m = UPRIGHT, paint = null, grain = null, bw = null) {
     const c = PAPERS[paper] || PAPERS.white;
     const { crop, b, u } = L;
     ctx.fillStyle = c.bg;
     ctx.fillRect(0, 0, L.W, L.H);
     ctx.save();
     ctx.translate(L.ox, L.oy); // the print on its sheet
+    // The photo's clip, and ctx at its pixels (the turned photo's).
+    const onPhoto = () => { ctx.beginPath(); smoothRect(ctx, b, b, crop.w, crop.h, L.r, K.smooth); ctx.clip(); ctx.translate(b - crop.x, b - crop.y); };
     ctx.save();
-    ctx.beginPath();
-    smoothRect(ctx, b, b, crop.w, crop.h, L.r, K.smooth);
-    ctx.clip();
-    ctx.translate(b - crop.x, b - crop.y);
+    onPhoto();
     if (paint) paint(ctx, crop);
     else {
       const s = unturn(crop, m);
@@ -562,6 +562,8 @@
       ctx.drawImage(src, s.x * sf, s.y * sf, s.w * sf, s.h * sf, s.x, s.y, s.w, s.h);
     }
     ctx.restore();
+    if (bw) bwOver(ctx, crop, bw, onPhoto, c.bg);
+    if (grain) grainOver(ctx, crop, grain, onPhoto);
     ctx.textBaseline = 'alphabetic';
     L.lines.forEach((ln) => {
       const name = ln.kind === 'name';
@@ -573,6 +575,191 @@
       ctx.fillText(t, ln.x, ln.y);
     });
     ctx.restore();
+  }
+
+  // Working layers, kept for each canvas drawn on (the preview, each tile, an export's strip), so each keeps its size
+  // from frame to frame: grain's two (0, the weight; 1, the noise) and black and white's (2), each made at first use,
+  // read back (in memory) as its canvas is.
+  const layers = new WeakMap();
+  const layer = (ctx, i) => {
+    const all = layers.get(ctx.canvas) || layers.set(ctx.canvas, []).get(ctx.canvas);
+    return all[i] = all[i] || document.createElement('canvas').getContext('2d', { willReadFrequently: !!(ctx.getContextAttributes && ctx.getContextAttributes().willReadFrequently) });
+  };
+  const sized = (c, w, h) => {
+    if (c.canvas.width !== w || c.canvas.height !== h) { c.canvas.width = w; c.canvas.height = h; } // else as left: every step covers it
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalAlpha = 1;
+    return c;
+  };
+  const op = (c, mode, paint) => { c.globalCompositeOperation = mode; paint(); };
+  const fill = (c, mode, style) => op(c, mode, () => { c.fillStyle = style; c.fillRect(0, 0, c.canvas.width, c.canvas.height); });
+
+  // ---- Black and white --------------------------------------------------------
+
+  // The photo in black and white, as the owner's references have it (three photos of Prague, December 2026): neutral
+  // grey, the sky white, the shadows black, the midtones lifted, so the facades read grey with all their grit. Its
+  // luminance (canvas's own, 0.3 R + 0.59 G + 0.11 B), stretched from black to white (each a share of 1), then lifted:
+  // x + lift·x(1 − x), screen of the tone on itself, as strong as lift. Hard was fitted to one reference against its
+  // colour original, on its smooth areas (the two were never drawn from the same pixels, so texture can't be matched;
+  // its strength, at every scale, is the curve's own, within 5%): black 0.112, white 0.774, lift 0.74, 15 levels RMS,
+  // and the reference's percentiles (5th to 90th: 1, 9, 52, 138, 254, 254) come out 0, 11, 50, 128, 255, 255. Soft
+  // is half of it.
+  const BW = { soft: { black: 0.056, white: 0.887, lift: 0.37 }, hard: { black: 0.112, white: 0.774, lift: 0.74 } };
+  // The tone for a luminance y (0 to 1), as bwOver() draws it (it in 8 bits, within a level or two).
+  const bwTone = (bw, y) => {
+    const x = Math.min(1, Math.max(0, (y - bw.black) / (bw.white - bw.black)));
+    return x + bw.lift * x * (1 - x);
+  };
+  // The photo on ctx in black and white, by canvas's own blending, so a preview redraws as fast while a finger moves
+  // it. onPhoto sets ctx's clip and moves it to the photo's pixels, where rect is the photo (ctx is scaled and moved
+  // there, never turned). Every pixel the photo touches is copied onto a layer: grey, then its luminosity; less black
+  // (inverted, black added, inverted back: canvas has no subtract), times 1 / (white − black) (added to itself), then
+  // lifted (screen on itself). The paper (under) is laid again where the layer goes, so the photo's antialiased edge,
+  // half paper and half colour, keeps none of its colour, and the layer is drawn back through the clip, so the paper
+  // keeps its own. With nothing under it (the crop view's photo and the tiles', alone on their canvas), the layer goes
+  // atop the photo: each pixel takes its grey and keeps its alpha, so a warped photo's empty corners stay empty.
+  function bwOver(ctx, rect, bw, onPhoto, under = null) {
+    ctx.save();
+    onPhoto();
+    const t = ctx.getTransform();
+    ctx.restore();
+    const cv = ctx.canvas, x0 = Math.max(0, Math.floor(t.a * rect.x + t.e)), x1 = Math.min(cv.width, Math.ceil(t.a * (rect.x + rect.w) + t.e));
+    const y0 = Math.max(0, Math.floor(t.d * rect.y + t.f)), y1 = Math.min(cv.height, Math.ceil(t.d * (rect.y + rect.h) + t.f));
+    const w = x1 - x0, h = y1 - y0;
+    if (w <= 0 || h <= 0) return;
+    const c = sized(layer(ctx, 2), w, h), grey = (v) => { const g = Math.round(v * 255); return 'rgb(' + g + ',' + g + ',' + g + ')'; };
+    fill(c, 'copy', '#808080');
+    op(c, 'luminosity', () => c.drawImage(cv, x0, y0, w, h, 0, 0, w, h));
+    fill(c, 'difference', '#fff');
+    fill(c, 'lighter', grey(bw.black));
+    fill(c, 'difference', '#fff');
+    c.globalAlpha = 1 / (bw.white - bw.black) - 1; // under 1: added once
+    op(c, 'lighter', () => c.drawImage(c.canvas, 0, 0));
+    c.globalAlpha = bw.lift;
+    op(c, 'screen', () => c.drawImage(c.canvas, 0, 0));
+    c.globalAlpha = 1;
+    ctx.save();
+    if (under) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = under;
+      ctx.fillRect(x0, y0, w, h);
+      ctx.restore();
+      ctx.save();
+      onPhoto();
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = under ? 'source-over' : 'source-atop';
+    ctx.drawImage(c.canvas, x0, y0);
+    ctx.restore();
+  }
+
+  // ---- Grain ------------------------------------------------------------------
+
+  // Film's grain, over the photo alone (the paper and its caption stay clean), as the owner's reference has it (a GR III
+  // photo, December 2026): grey (the same in red, green and blue), added, strongest in the midtones (grainOver()), crisp
+  // at its size. amount: how strong, the noise's standard deviation in 255ths of 64 (Medium: the reference's, about 17
+  // levels in the midtones of a 6000px photo seen 2000px wide); size: a texel of the tile as a % of the photo's width (u,
+  // as the frame's sizes), so the grain looks the same at any resolution, Fine crisp and Coarse soft (Medium: the
+  // reference's, its specks a pixel across at 2000px).
+  const GRAIN = { amount: { light: 0.28, medium: 0.46, heavy: 0.72 }, size: { fine: 0.01, medium: 0.02, coarse: 0.04 } };
+  // draw()'s grain for the steps chosen, in the photo's pixels, or null (None).
+  const grainFor = (amount, size, u) => (GRAIN.amount[amount] && GRAIN.size[size] ? { size: GRAIN.size[size] * u, amount: GRAIN.amount[amount] } : null);
+  const NOISE = 512; // the tile's side, in texels
+  // The tile's noise: n × n values, mean 0 and standard deviation 1, the same every time (a seeded generator) and seamless.
+  // Laplacian, its tails a little heavier than a bell's (the reference's stray specks), blurred by [1 2 1] each way across
+  // the wrapped edges: crisp, but round, so it shows no grid when a texel spans pixels.
+  function grainNoise(n = NOISE, seed = 1) {
+    let s = seed >>> 0;
+    const rnd = () => { // mulberry32
+      s = (s + 0x6d2b79f5) >>> 0;
+      let t = Math.imul(s ^ (s >>> 15), s | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    let a = Float64Array.from({ length: n * n }, () => Math.log(1 - rnd()) * (rnd() < 0.5 ? -1 : 1));
+    const at = (x, y) => ((y + n) % n) * n + (x + n) % n;
+    for (const across of [true, false]) {
+      const b = new Float64Array(n * n);
+      for (let y = 0; y < n; y++) {
+        for (let x = 0; x < n; x++) b[y * n + x] = a[y * n + x] / 2 + (across ? a[at(x - 1, y)] + a[at(x + 1, y)] : a[at(x, y - 1)] + a[at(x, y + 1)]) / 4;
+      }
+      a = b;
+    }
+    const mean = a.reduce((m, v) => m + v, 0) / a.length, sd = Math.sqrt(a.reduce((m, v) => m + (v - mean) ** 2, 0) / a.length);
+    return Float32Array.from(a, (v) => (v - mean) / sd);
+  }
+  // The grain added to the photo on ctx (draw()'s, onPhoto its clip), all by canvas's own blending, so a preview redraws
+  // as fast while a finger moves it. Its strength follows the photo's luminance Y as the reference's does, 4Y(1 − Y): full
+  // in the midtones, a third in deep shadows, three quarters in a light sky, none at black and white. That weight is a
+  // grey layer the photo's size (`w`): the photo's luminosity on grey, then 1 − (2Y − 1)², which needs only difference,
+  // add and multiply. The noise, times the amount, is multiplied by it on a second layer (`g`), the noise's positive
+  // part added to the photo ('lighter'), then its negative part added to the photo inverted ('difference' with white,
+  // exact) and the photo inverted back: canvas has no subtract. Only whole pixels inside the photo take part: an edge
+  // pixel half paper, inverted twice through an antialiased clip, would come back grey. Grain finer than the canvas's
+  // pixels (a preview) is drawn at one, weaker, as an export looks at that size: a pixel averages its texels. The tile is
+  // laid twice, the second turned a radian, each at 1/√2 of the amount: alone, its brightest specks showed repeating.
+  let noiseTiles = null; // the noise's positive part and its negative part, as grey tiles (64 levels a standard deviation)
+  function grainOver(ctx, crop, g, onPhoto) {
+    if (!noiseTiles) {
+      const z = grainNoise();
+      noiseTiles = [1, -1].map((sign) => {
+        const c = document.createElement('canvas'), d = new ImageData(NOISE, NOISE);
+        c.width = c.height = NOISE;
+        z.forEach((v, i) => { d.data[4 * i] = d.data[4 * i + 1] = d.data[4 * i + 2] = Math.max(0, sign * v) * 64; d.data[4 * i + 3] = 255; });
+        c.getContext('2d').putImageData(d, 0, 0);
+        return c;
+      });
+    }
+    ctx.save();
+    onPhoto();
+    const t = ctx.getTransform(), s = Math.hypot(t.a, t.b), px = Math.max(g.size, 1 / s); // s: canvas px per photo px
+    ctx.restore();
+    // The whole pixels inside the photo (ctx is scaled and moved here, never turned).
+    const cv = ctx.canvas, x0 = Math.max(0, Math.ceil(t.a * crop.x + t.e)), x1 = Math.min(cv.width, Math.floor(t.a * (crop.x + crop.w) + t.e));
+    const y0 = Math.max(0, Math.ceil(t.d * crop.y + t.f)), y1 = Math.min(cv.height, Math.floor(t.d * (crop.y + crop.h) + t.f));
+    const w = x1 - x0, h = y1 - y0;
+    if (w <= 0 || h <= 0) return;
+    const [wc, gc] = [0, 1].map((i) => sized(layer(ctx, i), w, h));
+    // The weight, 4Y(1 − Y) = 1 − (2Y − 1)².
+    fill(wc, 'copy', '#808080');
+    op(wc, 'luminosity', () => wc.drawImage(cv, x0, y0, w, h, 0, 0, w, h));
+    fill(wc, 'difference', '#808080');
+    op(wc, 'lighter', () => wc.drawImage(wc.canvas, 0, 0));
+    op(wc, 'multiply', () => wc.drawImage(wc.canvas, 0, 0));
+    fill(wc, 'difference', '#fff');
+    const invert = () => {
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = 'difference';
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(x0, y0, w, h);
+      ctx.restore();
+    };
+    const add = (tile) => {
+      fill(gc, 'copy', '#000');
+      gc.setTransform(t.a, t.b, t.c, t.d, t.e - x0, t.f - y0); // the photo's pixels, as on ctx
+      gc.globalAlpha = g.amount * Math.min(1, g.size * s) / Math.SQRT2;
+      gc.imageSmoothingQuality = 'low'; // bilinear, as on the export's canvas, so the preview's grain is the export's
+      for (const [cos, sin] of [[1, 0], [Math.cos(1), Math.sin(1)]]) {
+        const p = gc.createPattern(tile, 'repeat');
+        p.setTransform(new DOMMatrix([px * cos, px * sin, -px * sin, px * cos, 0, 0]));
+        op(gc, 'lighter', () => { gc.fillStyle = p; gc.fillRect(crop.x, crop.y, crop.w, crop.h); });
+      }
+      gc.setTransform(1, 0, 0, 1, 0, 0);
+      gc.globalAlpha = 1;
+      op(gc, 'multiply', () => gc.drawImage(wc.canvas, 0, 0));
+      ctx.save();
+      onPhoto(); // its clip: a rounded corner takes its share
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.drawImage(gc.canvas, x0, y0);
+      ctx.restore();
+    };
+    add(noiseTiles[0]);
+    invert();
+    add(noiseTiles[1]);
+    invert();
   }
 
   // ---- Warped drawing (WebGL) -------------------------------------------------
@@ -881,7 +1068,7 @@
   }
 
   // Full-resolution export of L, drawn in strips (iOS caps a canvas near 16.7 MP; exports reach 35) and encoded as they come.
-  // o: { format: 'png' | 'jpeg', quality, full (JPEG 4:4:4), exif, m (the photo turned, as draw's), onProgress(done 0..1) }
+  // o: { format: 'png' | 'jpeg', quality, full (JPEG 4:4:4), exif, pic, grain and bw (as draw's), onProgress(done 0..1) }
   async function exportImage(img, L, paper, colorSpace, icc, o = {}) {
     const STRIP = 512; // a multiple of 16, a JPEG's band
     const cv = document.createElement('canvas');
@@ -896,7 +1083,7 @@
     async function* strips() {
       for (let y = 0; y < L.H; y += STRIP) {
         ctx.setTransform(1, 0, 0, 1, 0, -y);
-        draw(ctx, img, 1, L, paper, pic.m, paint);
+        draw(ctx, img, 1, L, paper, pic.m, paint, o.grain, o.bw);
         const rgba = ctx.getImageData(0, 0, L.W, Math.min(STRIP, L.H - y), { colorSpace }).data;
         // To the encoder 64 rows at a time: a whole strip held the page still for over 100ms (the progress ring stalled).
         for (let s = 0, n = 64 * 4 * L.W; s < rgba.length; s += n) {
@@ -910,7 +1097,9 @@
       return o.format === 'jpeg' // its progress: rows encoded, as its workers finish them
         ? await root.JPEG.encode(L.W, L.H, strips(), { quality: o.quality || 92, full: !!o.full, icc, exif: o.exif || null, onProgress: o.onProgress })
         : await encodePNG(L.W, L.H, strips(), icc, o.exif || null);
-    } finally { cv.width = cv.height = 0; } // free the strip's memory on iOS
+    } finally { // free the strip's memory, and its layers', on iOS
+      for (const c of [cv].concat((layers.get(cv) || []).filter(Boolean).map((l) => l.canvas))) c.width = c.height = 0;
+    }
   }
 
   // What an export carries and what it is called: the one place Remove metadata (clean) applies. src: the original file;
@@ -939,5 +1128,5 @@
     return out;
   }
 
-  root.Frame = { MONO, smoothRect, str, fmtCamera, fmtArtist, fmtSettings, fmtDate, fmtTime, fmtWhen, taken, ratios, cropRect, clamp, turn, unturn, warp, rotation, angles, repose, project, invert, lines, level, layout, limits, wordsTo, draw, gl, correct, jpegICC, pngICC, iccName, cleanJPEG, withExif, rawPreview, withOrientation, crc32, encodePNG, exportImage, output, MARK, sliceRects, fit, K, PAPERS };
+  root.Frame = { MONO, smoothRect, str, fmtCamera, fmtArtist, fmtSettings, fmtDate, fmtTime, fmtWhen, taken, ratios, cropRect, clamp, turn, unturn, warp, rotation, angles, repose, project, invert, lines, level, layout, limits, wordsTo, draw, BW, bwTone, bwOver, GRAIN, grainFor, grainNoise, gl, correct, jpegICC, pngICC, iccName, cleanJPEG, withExif, rawPreview, withOrientation, crc32, encodePNG, exportImage, output, MARK, sliceRects, fit, K, PAPERS };
 })(typeof window !== 'undefined' ? window : globalThis);

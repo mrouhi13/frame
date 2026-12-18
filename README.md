@@ -17,15 +17,16 @@ It is made for an iPhone or iPad. In Safari, use Share → Add to Home Screen to
 - **Caption:** Rows, two mono rows on the frame's edges: the camera and the place, then the exposure and the byline.
 - **Slices:** the photo alone, cut into 2 to 5 equal columns for a carousel, each 1:1, 4:5 or 3:4 if you choose.
 - **None:** no frame and no slices: the photo as it is, only its metadata removed.
+- **Edit:** the photo in black and white (Soft or Hard contrast), and film grain (three strengths, three sizes), over the photo alone.
 - **Metadata:** see what the original carries, and remove it when you export.
 
 It opens JPEG, PNG and DNG. For a DNG it uses the full-size JPEG the camera stored inside it.
 
 ## Your photo stays as it is
 
-- The photo's pixels and colours are never changed. The export is full resolution and keeps the photo's colour profile.
+- The photo's pixels and colours are never changed, unless you choose Black and white or Grain. The export is full resolution and keeps the photo's colour profile.
 - Exports carry no metadata (EXIF, GPS, XMP) unless you turn Remove metadata off.
-- If you don't crop, rotate, flip, straighten, correct, add a frame or slice, and quality is High (or PNG is chosen), the export keeps the original JPEG data byte for byte.
+- If you don't crop, rotate, flip, straighten, correct, add a frame or slice, or choose Black and white or Grain, and quality is High (or PNG is chosen), the export keeps the original JPEG data byte for byte.
 - Export is JPEG at High, Medium or Low quality, or PNG.
 
 ## Privacy

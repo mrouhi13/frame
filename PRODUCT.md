@@ -16,14 +16,14 @@ Frame puts a photo in a frame with its camera details below it. Frame can also c
 
 Success means three things:
 - the frame looks finished and exact, as if it came with the photo
-- it is full resolution, with colours exactly as shot
+- it is full resolution, with colours exactly as shot, unless a look was chosen in Edit
 - it carries no metadata unless the person chose to keep it
 
 ## Positioning
 
 Three things together set Frame apart:
 - **A measured frame.** The frame's proportions were measured from the owner's reference frames; they are not a loose template.
-- **An untouched photo.** The photo's pixels and colours pass through unchanged, and only the frame is added. Only Straighten and Perspective, when used, resample it.
+- **An untouched photo.** The photo's pixels and colours pass through unchanged, and only the frame is added. Only Straighten and Perspective, when used, resample it, and Black and white and Grain, when chosen, change it.
 - **Private by default.** Removing metadata is on by default, and the work happens in the browser, with no account and no upload.
 
 ## Operating Context
@@ -41,7 +41,8 @@ Three things together set Frame apart:
 - **Fit:** the frame's paper grows to exactly 1:1, 4:5, 2:3 or 9:16, with the print centred on it. It adds paper only and never crops the photo.
 - **Details:** camera (alone, or with its settings), place, and a byline, each of which can be left off. The place, the photo's street and town, is looked up from its GPS as it opens, and can be edited. The byline starts as "{date} · {credit}": the photo's day ("December 2, 2026") and its own Artist or Copyright, else the name set once in Settings; its field takes any words, with a button that puts the photo's back. Every printed line stays one line: each field stops at what its line holds.
 - **Slices:** the photo alone cut into up to 5 columns, each a carousel's shape if chosen (1:1, 4:5, 3:4), a Style beside the caption's two.
-- **None:** a Style too, the photo alone: whole and upright, it goes out as it came in, only its metadata removed.
+- **None:** a Style too, the photo alone: whole and upright, it goes out as it came in, only its metadata removed (and toned or grained, when Edit says so).
+- **Edit:** the photo's own look, whatever its Style: Black and white (Contrast: Off, Soft, Hard, matched to the owner's references) and film grain (Density and Size), over the photo alone.
 - **Metadata:** remove it (on by default), in the Export sheet beside Format and Quality, since it is about the file that leaves. What the original carries has its own sheet, from the top band.
 
 **Export:** JPEG by default, at High, Medium or Low quality (High unless changed), with PNG as an option. When nothing drawn changes and quality is High (or PNG is chosen), the original JPEG data is kept byte for byte.
@@ -49,7 +50,7 @@ Three things together set Frame apart:
 **Hard constraints from the owner:**
 - No page pinch zoom.
 - Exports have zero metadata by default.
-- Colours are never changed.
+- Colours are never changed, except by Black and white and Grain, when chosen (the owner's choice, December 2026).
 - The frame's border and corners must match the owner's reference frames. The caption is the owner's own design, Rows (December 2026).
 
 **Technical limits:**
@@ -74,7 +75,7 @@ Three things together set Frame apart:
 
 ## Product Principles
 
-1. **The photo is untouchable.** Frame adds a frame around the photo and never alters the photo itself.
+1. **The photo is untouchable.** Frame adds a frame around the photo and never alters the photo itself, save for the looks the person chooses in Edit.
 2. **Private by default.** Anything that leaves the device or stays in the file is visible to the person and under their control.
 3. **Faithful over flexible.** Matching the owner's reference frames precisely matters more than adding styling options.
 4. **Phone in hand first.** Every flow works one-handed on an iPhone, and adapts to landscape and iPad. Desktop is a bonus.
