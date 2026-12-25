@@ -62,19 +62,28 @@ const F = globalThis.Frame;
 const subjectTest = (async () => {
   const Q = globalThis.Subject, w = 640, h = 64, n = Q.N;
   const photo = (W, H) => Uint8ClampedArray.from({ length: 4 * W * H }, (_, i) => (i % 4 === 3 ? 255 : (i >> 2) % W < W / 2 ? 40 : 200));
-  // The model's answer: the right half, its edge a slope 8px wide and one off.
-  const soft = (d) => { assert.equal(d.length, 3 * n * n); return Float32Array.from({ length: n * n }, (_, i) => Math.min(1, Math.max(0, (i % n - 155) / 8))); };
-  const out = await Q.mask(photo(n, n), photo(w, h), w, h, soft), at = (x) => out[4 * (32 * w + x)];
+  // The model's answer: the right half, its edge a slope 8px wide and one off; then, closer up, the same (the subject's
+  // part starts 23px before it: 12% of its 160px and 4 more) or, in the second run, nothing, and the first stands.
+  let looks = 0;
+  const slope = (at, wide) => Float32Array.from({ length: n * n }, (_, i) => Math.min(1, Math.max(0, (i % n - at) / wide)));
+  const soft = (d) => { assert.equal(d.length, 3 * n * n); return looks++ % 2 ? slope(33, 14) : slope(155, 8); };
+  const out = await Q.mask(photo(w, h), w, h, soft), at = (x) => out[4 * (32 * w + x)];
   assert.equal(out.length, 4 * w * h);
+  assert.equal(looks, 2);
+  const first = await Q.mask(photo(w, h), w, h, () => (looks++ % 2 ? new Float32Array(n * n) : slope(155, 8)));
+  assert.ok(first[4 * (32 * w + 50)] === 0 && first[4 * (32 * w + 600)] === 255);
   assert.ok(at(50) === 0 && at(600) === 255 && at(320) - at(319) > 100, [at(50), at(319), at(320), at(600)].join());
   // The main subject alone: a church keeps its spire, not the car joined to it (less sure, a sixth of the whole) nor the
   // sign apart; of two people as large as each other, both stay.
   const S = 100, mask = (...rects) => { const m = new Float32Array(S * S); for (const [x, y, rw, rh, v] of rects) for (let j = y; j < y + rh; j++) m.fill(v, j * S + x, j * S + x + rw); return m; };
-  const church = Q.main(mask([10, 30, 50, 40, 1], [30, 12, 6, 18, 0.7], [60, 60, 25, 20, 0.85], [80, 5, 8, 8, 1]), S), is = (m, x, y) => m[y * S + x] > 0.5;
+  const church = Q.main(mask([10, 30, 50, 40, 1], [30, 12, 6, 18, 0.7], [60, 60, 25, 20, 0.85], [80, 5, 8, 8, 1]), S), is = (m, x, y) => m.kept[y * S + x] === 1;
   assert.deepEqual([is(church, 35, 50), is(church, 32, 14), is(church, 80, 75), is(church, 84, 9)], [true, true, false, false]);
+  // A neighbour the model is nearly as sure of goes, the subject's own thin foot, less sure, stays.
+  const near = Q.main(mask([10, 20, 40, 50, 0.99], [10, 70, 40, 10, 0.7], [50, 40, 24, 30, 0.96]), S);
+  assert.deepEqual([is(near, 30, 40), is(near, 30, 77), is(near, 66, 55)], [true, true, false]);
   const two = Q.main(mask([10, 20, 20, 60, 1], [60, 30, 18, 50, 1]), S);
   assert.deepEqual([is(two, 15, 50), is(two, 70, 50)], [true, true]);
-  assert.equal(await Q.mask(photo(n, n), photo(w, h), w, h, () => new Float32Array(n * n).fill(0.1)), null);
+  assert.equal(await Q.mask(photo(w, h), w, h, () => new Float32Array(n * n).fill(0.1)), null);
 })();
 
 // Black and white: its tone runs from black to white without a step back, black under its black point and white over
