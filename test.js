@@ -67,6 +67,13 @@ const subjectTest = (async () => {
   const out = await Q.mask(photo(n, n), photo(w, h), w, h, soft), at = (x) => out[4 * (32 * w + x)];
   assert.equal(out.length, 4 * w * h);
   assert.ok(at(50) === 0 && at(600) === 255 && at(320) - at(319) > 100, [at(50), at(319), at(320), at(600)].join());
+  // The main subject alone: a church keeps its spire, not the car joined to it (less sure, a sixth of the whole) nor the
+  // sign apart; of two people as large as each other, both stay.
+  const S = 100, mask = (...rects) => { const m = new Float32Array(S * S); for (const [x, y, rw, rh, v] of rects) for (let j = y; j < y + rh; j++) m.fill(v, j * S + x, j * S + x + rw); return m; };
+  const church = Q.main(mask([10, 30, 50, 40, 1], [30, 12, 6, 18, 0.7], [60, 60, 25, 20, 0.85], [80, 5, 8, 8, 1]), S), is = (m, x, y) => m[y * S + x] > 0.5;
+  assert.deepEqual([is(church, 35, 50), is(church, 32, 14), is(church, 80, 75), is(church, 84, 9)], [true, true, false, false]);
+  const two = Q.main(mask([10, 20, 20, 60, 1], [60, 30, 18, 50, 1]), S);
+  assert.deepEqual([is(two, 15, 50), is(two, 70, 50)], [true, true]);
   assert.equal(await Q.mask(photo(n, n), photo(w, h), w, h, () => new Float32Array(n * n).fill(0.1)), null);
 })();
 

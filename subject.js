@@ -32,7 +32,7 @@
     return ma.map((v, i) => Math.min(1, Math.max(0, v * grey[i] + mb[i])));
   }
   // An n × n mask read at w × h, bilinear.
-  function grow(m, n, w, h) {
+  function stretch(m, n, w, h) {
     const out = new Float32Array(w * h);
     for (let y = 0; y < h; y++) {
       const v = Math.min(n - 1, Math.max(0, (y + 0.5) * n / h - 0.5)), y0 = v | 0, y1 = Math.min(n - 1, y0 + 1), fy = v - y0;
@@ -42,6 +42,53 @@
       }
     }
     return out;
+  }
+  // The main subject alone, from the model's n × n mask, which marks what stands beside it too: on the owner's reference
+  // (Berlin Cathedral, December 2026) the cars before it and the building behind, surer of the cathedral than of them.
+  // Its core is where the model is surest that still holds 40% of all it marked, thin links between things cut, the
+  // largest piece and any a quarter as large (two people walking). The rest of the mask joins the core up to 6 px from
+  // it, and past that where it is a small part of the whole (a hat, a railing); a larger one is a thing of its own, and
+  // goes, as does what never touched the core.
+  function main(m, n) {
+    const near = (j) => [j % n ? j - 1 : -1, j % n < n - 1 ? j + 1 : -1, j - n, j + n].filter((k) => k >= 0 && k < n * n);
+    const pieces = (on) => { // the connected pieces of the pixels that are on, each a list
+      const seen = new Uint8Array(n * n), out = [];
+      for (let i = 0; i < n * n; i++) {
+        if (seen[i] || !on(i)) continue;
+        const p = [i];
+        seen[i] = 1;
+        for (let q = 0; q < p.length; q++) for (const k of near(p[q])) if (!seen[k] && on(k)) { seen[k] = 1; p.push(k); }
+        out.push(p);
+      }
+      return out;
+    };
+    const grow = (from, steps, ok = () => true) => { // from, and what is within steps of it
+      const out = Uint8Array.from(from);
+      let edge = [];
+      out.forEach((v, i) => { if (v) edge.push(i); });
+      while (steps--) {
+        const next = [];
+        for (const j of edge) for (const k of near(j)) if (!out[k] && ok(k)) { out[k] = 1; next.push(k); }
+        edge = next;
+      }
+      return out;
+    };
+    const marked = m.reduce((c, v) => c + (v > 0.5), 0);
+    let core = [];
+    for (const sure of [0.95, 0.8, 0.5]) {
+      const out = grow(Array.from(m, (v) => v <= sure), 2), all = pieces((i) => !out[i]), most = all.reduce((c, p) => Math.max(c, p.length), 0);
+      core = all.filter((p) => p.length >= most / 4).flat();
+      if (core.length >= marked * 0.4) break;
+    }
+    const seed = new Uint8Array(n * n);
+    core.forEach((i) => { seed[i] = 1; });
+    const kept = grow(seed, 6, (i) => m[i] > 0.5), beside = new Uint8Array(n * n);
+    for (const p of pieces((i) => m[i] > 0.5 && !kept[i])) {
+      const part = p.length < marked / 8 && p.some((j) => near(j).some((k) => kept[k] === 1));
+      p.forEach((i) => { if (part) kept[i] = 1; else beside[i] = 1; });
+    }
+    const soft = grow(kept, 5, (i) => !beside[i]); // its edge, where the mask fades
+    return m.map((v, i) => (soft[i] ? v : 0));
   }
   // small: the photo's RGBA squeezed to N × N; px: its RGBA at w × h, where the mask is wanted. run(input) runs the model.
   // RGBA back, grey, white where the subject is; null when there is none to speak of (a landscape, a crowd).
@@ -54,7 +101,7 @@
     if (sure < 0.005) return null;
     const grey = new Float32Array(w * h);
     for (let i = 0; i < grey.length; i++) grey[i] = (0.3 * px[4 * i] + 0.59 * px[4 * i + 1] + 0.11 * px[4 * i + 2]) / 255;
-    const fine = refine(grow(m, N, w, h), grey, w, h, Math.max(2, Math.round(Math.max(w, h) / 128)));
+    const fine = refine(stretch(main(m, N), N, w, h), grey, w, h, Math.max(2, Math.round(Math.max(w, h) / 128)));
     const out = new Uint8ClampedArray(4 * w * h);
     // Its unsure middle stretched: a mostly sharp subject over streaks reads as a ghost.
     fine.forEach((v, i) => { out[4 * i] = out[4 * i + 1] = out[4 * i + 2] = (v - 0.2) / 0.6 * 255; out[4 * i + 3] = 255; });
@@ -81,7 +128,7 @@
     done.then(stop, stop);
     return { done, stop };
   }
-  root.Subject = { N, mask, refine, grow, find };
+  root.Subject = { N, mask, main, find };
   if (typeof importScripts !== 'function') return;
 
   root.onmessage = async ({ data: { small, px, w, h } }) => {
