@@ -74,6 +74,23 @@ const F = globalThis.Frame;
   assert.ok(F.HDF.light < F.HDF.medium && F.HDF.medium < F.HDF.heavy);
 }
 
+// Halation: a white lamp wears a ring, orange against it and redder farther out, and keeps its own white; a blue one
+// (no red) wears none; an even white, or a midtone, takes none.
+{
+  const W = 1024, H = 640, at = (p, x, c = 0) => p[4 * (320 * W + x) + c];
+  const lamp = (on) => F.halationOf(Uint8ClampedArray.from({ length: 4 * W * H }, (_, i) => {
+    const p = i >> 2;
+    return Math.hypot(p % W - 512, Math.floor(p / W) - 320) < 8 ? on[i % 4] : i % 4 === 3 ? 255 : 10;
+  }), W, H, F.HALATION.medium);
+  const white = lamp([255, 255, 255, 255]);
+  assert.equal(at(white, 512), 0);
+  assert.ok(at(white, 522) > 60 && at(white, 522) > at(white, 527) && at(white, 570) === 0, 'a close ring');
+  assert.ok(at(white, 522, 1) / at(white, 522) > at(white, 527, 1) / at(white, 527) && at(white, 522, 2) < at(white, 522, 1), 'orange, then red');
+  assert.ok(at(lamp([0, 40, 255, 255]), 522) < 5, 'no red, no ring');
+  for (const g of [128, 255]) assert.ok(F.halationOf(new Uint8ClampedArray(4 * 64 * 64).fill(g).map((v, i) => (i % 4 === 3 ? 255 : v)), 64, 64, 2).every((v, i) => i % 4 === 3 || v < 2), 'even ' + g);
+  assert.ok(F.HALATION.light < F.HALATION.medium && F.HALATION.medium < F.HALATION.heavy);
+}
+
 // The subject's mask: a soft, small one is fitted to the photo's own edge; a photo with none to speak of gives null.
 const subjectTest = (async () => {
   const Q = globalThis.Subject, w = 640, h = 64, n = Q.N;

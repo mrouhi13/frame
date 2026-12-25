@@ -550,7 +550,7 @@
   // src may be a downscaled copy of the photo; sf = src width / photo width. Export uses sf = 1, a 1:1 pixel copy.
   // m: the photo turned or mirrored (turn() above); L.crop is a rect of the turned photo. paint, when given, draws the
   // photo instead (a warped export's tiles, a blurred one's rows), ctx then at the turned photo's pixels. bw: a BW tone, the photo in black and
-  // white; grain: grainFor()'s, over it. glow: { src (diffusion()'s map), W, H (the turned photo's size) }, under both.
+  // white; grain: grainFor()'s, over it. glow: { maps (diffusion()'s, halation()'s), W, H (the turned photo's size) }, under both.
   function draw(ctx, src, sf, L, paper, m = UPRIGHT, paint = null, grain = null, bw = null, glow = null) {
     const c = PAPERS[paper] || PAPERS.white;
     const { crop, b, u } = L;
@@ -566,9 +566,9 @@
     if (paint) paint(ctx, crop);
     else plain(ctx, src, sf, crop, m); // turns ctx
     ctx.restore();
-    if (glow) { // the whole map, clipped: cut to each strip it would be stretched anew, and show the joins
+    if (glow) { // each whole map, clipped: cut to each strip it would be stretched anew, and show the joins
       ctx.globalCompositeOperation = 'screen';
-      ctx.drawImage(glow.src, 0, 0, glow.W, glow.H);
+      for (const map of glow.maps) ctx.drawImage(map, 0, 0, glow.W, glow.H);
     }
     ctx.restore();
     if (bw) bwOver(ctx, crop, bw, onPhoto, c.bg);
@@ -680,50 +680,53 @@
   // filter; Medium is two of them, one over the other, and Heavy four, as one is subtle.
   const HDF = { light: 1, medium: 2, heavy: 4 };
   const GLOW = { near: { sigma: 0.0087, amount: 0.153 }, far: { sigma: 0.139, amount: 0.053 } };
-  // The light that many filters spread, from w × h RGBA pixels of the whole photo: the same size, opaque, to screen over it.
-  // Smooth, so a small copy does for any size of print. Past the photo's edge there is nothing, so near it the mean is
-  // of what is there, each pixel weighing by its alpha.
-  function glowOf(px, w, h, filters) {
-    const n = w * h, out = new Uint8ClampedArray(4 * n), sum = new Float32Array(3 * n);
-    const pow = Float32Array.from({ length: 256 }, (_, i) => (i / 255) ** 5), gain = new Float32Array(n);
-    const levels = new Uint32Array(256);
+  // How burnt out each of the n RGBA pixels is, 0 to 1 at the photo's own white (which its brightest 0.2% reach: an edit
+  // often sets it short of 255), and how much brighter than a sunlit floor's such light counts (night, above).
+  function highlights(px, n) {
+    const near = new Float32Array(n), levels = new Uint32Array(256);
     let light = 0, all = 0; // the photo's mean luminance, by alpha
     for (let i = 0; i < 4 * n; i += 4) {
       const a = px[i + 3] / 255, y = (0.3 * px[i] + 0.59 * px[i + 1] + 0.11 * px[i + 2]) / 255;
       light += a * y; all += a;
-      gain[i / 4] = (y + Math.max(px[i], px[i + 1], px[i + 2]) / 255) / 2;
-      if (a) levels[Math.round(gain[i / 4] * 255)]++;
+      near[i / 4] = (y + Math.max(px[i], px[i + 1], px[i + 2]) / 255) / 2;
+      if (a) levels[Math.round(near[i / 4] * 255)]++;
     }
-    let top = 255; // the photo's own white, which its brightest 0.2% reach: an edit often sets it short of 255
+    let top = 255;
     for (let over = levels[255]; over < 0.002 * n && top > 204; over += levels[top]) top--;
-    const burnt = 5 * Math.min(3, Math.max(1, 0.5 * all / (light || 1)));
-    for (let i = 0; i < n; i++) gain[i] = (1 + burnt * Math.min(1, Math.max(0, (gain[i] - top / 255) / 0.085 + 1))) * px[4 * i + 3] / 255;
-    // Three boxes each way are a bell, near enough; r: their reach, for a spread of sigma.
-    const box = (a, b, len, step, lines, next, r) => {
+    for (let i = 0; i < n; i++) near[i] = Math.min(1, Math.max(0, (near[i] - top / 255) / 0.085 + 1));
+    return { near, night: Math.min(3, Math.max(1, 0.5 * all / (light || 1))) };
+  }
+  // value (of each pixel, by its place in px) spread over w × h pixels, sigma a share of the longer side: three boxes each
+  // way, a bell, near enough. Past the photo's edge there is nothing, so near it the caller divides by the spread alpha.
+  function spread(value, w, h, sigma) {
+    const n = w * h, a = new Float32Array(n), b = new Float32Array(n);
+    const r = Math.max(1, Math.round((Math.sqrt(4 * (sigma * Math.max(w, h)) ** 2 + 1) - 1) / 2)); // a box's reach
+    const box = (from, to, len, step, lines, next) => {
       for (let l = 0; l < lines; l++) {
         const o = l * next;
         let s = 0;
         for (let i = -r; i < len; i++) {
-          if (i + r < len) s += a[o + (i + r) * step];
-          if (i - r - 1 >= 0) s -= a[o + (i - r - 1) * step];
-          if (i >= 0) b[o + i * step] = s / (2 * r + 1);
+          if (i + r < len) s += from[o + (i + r) * step];
+          if (i - r - 1 >= 0) s -= from[o + (i - r - 1) * step];
+          if (i >= 0) to[o + i * step] = s / (2 * r + 1);
         }
       }
     };
+    for (let i = 0; i < n; i++) a[i] = value(4 * i);
+    for (let k = 0; k < 3; k++) {
+      box(a, b, w, 1, h, w);
+      box(b, a, h, w, w, 1);
+    }
+    return a;
+  }
+  // The light that many filters spread, from w × h RGBA pixels of the whole photo: the same size, opaque, to screen over it.
+  function glowOf(px, w, h, filters) {
+    const n = w * h, out = new Uint8ClampedArray(4 * n), sum = new Float32Array(3 * n), { near, night } = highlights(px, n);
+    const pow = Float32Array.from({ length: 256 }, (_, i) => (i / 255) ** 5);
     for (const { sigma, amount } of [GLOW.near, GLOW.far]) {
-      const r = Math.max(1, Math.round((Math.sqrt(4 * (sigma * Math.max(w, h)) ** 2 + 1) - 1) / 2));
-      const spread = (value) => {
-        const a = new Float32Array(n), b = new Float32Array(n);
-        for (let i = 0; i < n; i++) a[i] = value(4 * i);
-        for (let k = 0; k < 3; k++) {
-          box(a, b, w, 1, h, w, r);
-          box(b, a, h, w, w, 1, r);
-        }
-        return a;
-      };
-      const there = spread((i) => px[i + 3] / 255);
+      const there = spread((i) => px[i + 3] / 255, w, h, sigma);
       for (let c = 0; c < 3; c++) {
-        const a = spread((i) => pow[px[i + c]] * gain[i / 4]);
+        const a = spread((i) => pow[px[i + c]] * (1 + 5 * night * near[i / 4]) * px[i + 3] / 255, w, h, sigma);
         for (let i = 0; i < n; i++) if (there[i] > 1e-4) sum[3 * i + c] += amount * a[i] / there[i];
       }
     }
@@ -733,17 +736,42 @@
     }
     return out;
   }
-  // The glow of src (the turned photo, W × H or a copy of it), on cv.
-  function diffusion(cv, src, W, H, colorSpace, filters) {
-    const k = 480 / Math.max(W, H);
+  // A map of src (the turned photo, W × H or a copy of it), made on cv by of(px, w, h, step) from a copy `side` px long.
+  // Smooth, so a small copy does for any size of print.
+  function mapped(cv, src, W, H, colorSpace, side, of, step) {
+    const k = side / Math.max(W, H);
     cv.width = Math.max(1, Math.round(W * k)); cv.height = Math.max(1, Math.round(H * k));
     const c = cv.getContext('2d', { colorSpace });
     c.imageSmoothingQuality = 'medium'; // else a small lamp falls between the pixels
     c.drawImage(src, 0, 0, cv.width, cv.height);
     const d = c.getImageData(0, 0, cv.width, cv.height, { colorSpace });
-    d.data.set(glowOf(d.data, cv.width, cv.height, filters));
+    d.data.set(of(d.data, cv.width, cv.height, step));
     c.putImageData(d, 0, 0);
   }
+  const diffusion = (cv, src, W, H, colorSpace, filters) => mapped(cv, src, W, H, colorSpace, 480, glowOf, filters);
+
+  // ---- Halation ---------------------------------------------------------------
+
+  // Film's halation, as on a stock without its anti-halation layer: light bright enough to pass through the film comes back
+  // off its base into the red layer, the deepest, and where it is strongest into the green one too. So a burnt-out light
+  // wears a close ring, orange against it and red farther out, whatever its own colour; light with no red in it gives
+  // none, nor does anything short of burnt out, and a burnt-out pixel itself keeps its colour (a white sky stays white).
+  // By eye, no reference yet (December 2026): the ring's spread, a share of the photo's longer side, and how much of the light
+  // each layer takes. Each step is twice the last.
+  const HALATION = { light: 1.2, medium: 2.4, heavy: 4.8 };
+  const RING = { sigma: 0.006, layers: [1, 0.15, 0.02] };
+  function halationOf(px, w, h, amount) {
+    const n = w * h, out = new Uint8ClampedArray(4 * n), { near, night } = highlights(px, n);
+    const there = spread((i) => px[i + 3] / 255, w, h, RING.sigma);
+    const back = spread((i) => px[i] * near[i / 4] * px[i + 3] / 65025, w, h, RING.sigma);
+    for (let i = 0; i < n; i++) {
+      const e = there[i] > 1e-4 ? amount * night * back[i] / there[i] : 0;
+      for (let c = 0; c < 3; c++) out[4 * i + c] = 255 * (1 - near[i]) * (1 - Math.exp(-e * RING.layers[c])); // film's own shoulder
+      out[4 * i + 3] = 255;
+    }
+    return out;
+  }
+  const halation = (cv, src, W, H, colorSpace, amount) => mapped(cv, src, W, H, colorSpace, 1024, halationOf, amount); // finer: the ring is close
 
   // ---- Black and white --------------------------------------------------------
 
@@ -1291,5 +1319,5 @@
     return out;
   }
 
-  root.Frame = { MONO, smoothRect, str, fmtCamera, fmtArtist, fmtSettings, fmtDate, fmtTime, fmtWhen, taken, ratios, cropRect, clamp, turn, unturn, warp, rotation, angles, repose, project, invert, lines, level, layout, limits, wordsTo, draw, BLUR, blurFor, streak, streakAll, HDF, glowOf, diffusion, BW, bwTone, bwOver, GRAIN, grainFor, grainNoise, gl, correct, jpegICC, pngICC, iccName, cleanJPEG, withExif, rawPreview, withOrientation, crc32, encodePNG, exportImage, output, MARK, sliceRects, fit, K, PAPERS };
+  root.Frame = { MONO, smoothRect, str, fmtCamera, fmtArtist, fmtSettings, fmtDate, fmtTime, fmtWhen, taken, ratios, cropRect, clamp, turn, unturn, warp, rotation, angles, repose, project, invert, lines, level, layout, limits, wordsTo, draw, BLUR, blurFor, streak, streakAll, HDF, glowOf, diffusion, HALATION, halationOf, halation, BW, bwTone, bwOver, GRAIN, grainFor, grainNoise, gl, correct, jpegICC, pngICC, iccName, cleanJPEG, withExif, rawPreview, withOrientation, crc32, encodePNG, exportImage, output, MARK, sliceRects, fit, K, PAPERS };
 })(typeof window !== 'undefined' ? window : globalThis);
