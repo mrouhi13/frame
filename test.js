@@ -32,6 +32,23 @@ const F = globalThis.Frame;
   for (const k of ['amount', 'size']) assert.ok(light[k] < medium[k] && medium[k] < heavy[k], k);
 }
 
+// Motion blur: an even row stays as it was, to the level; a lamp's light is spread evenly, in light (a white pixel over 5 is
+// 124, not gamma's 51); a photo's edge and its empty corners darken nothing, and an empty pixel stays empty; each step is
+// longer, the same whichever way the photo is turned.
+{
+  const row = (v, a = () => 255) => Uint8ClampedArray.from(v.flatMap((g, i) => [g, g, g, a(i)]));
+  const run = (px, w, reach) => { F.streak(px, w, px.length / 4 / w, reach); return Array.from(px).filter((_, i) => i % 4 === 0); };
+  for (const g of [0, 1, 2, 17, 128, 254, 255]) assert.deepEqual(run(row(Array(9).fill(g)), 9, 3), Array(9).fill(g));
+  assert.deepEqual(run(row([0, 0, 0, 0, 255, 0, 0, 0, 0]), 9, 2), [0, 0, 124, 124, 124, 124, 124, 0, 0]);
+  assert.deepEqual(run(row([200, 200, 200, 200]), 4, 50), [200, 200, 200, 200]); // reaching past both edges
+  assert.deepEqual(run(row([0, 0, 90, 90, 90]).map((v, i) => (i === 3 || i === 7 ? 0 : v)), 5, 2), [0, 0, 90, 90, 90]);
+  assert.deepEqual(run(row([0, 0, 0, 255, 255, 255]), 3, 1), [0, 0, 0, 255, 255, 255]); // rows never mix
+  assert.equal(F.blurFor('none', { W: 6000, H: 4000 }), 0);
+  assert.equal(F.blurFor('medium', { W: 6000, H: 4000 }), 114);
+  assert.equal(F.blurFor('medium', { W: 4000, H: 6000 }), 114);
+  assert.ok(F.BLUR.light < F.BLUR.medium && F.BLUR.medium < F.BLUR.heavy);
+}
+
 // Black and white: its tone runs from black to white without a step back, black under its black point and white over
 // its white one (the references' crushed shadows and white sky), the middle lifted; Hard is the darker in the deep
 // shadows, the lighter above.

@@ -540,9 +540,16 @@
     return chars.length ? chars.join('').trimEnd() + '…' : '';
   }
 
+  // The photo's part under rect, a rect of the turned photo, ctx at its pixels.
+  function plain(ctx, src, sf, rect, m) {
+    const s = unturn(rect, m);
+    ctx.transform(...m);
+    ctx.drawImage(src, s.x * sf, s.y * sf, s.w * sf, s.h * sf, s.x, s.y, s.w, s.h);
+  }
+
   // src may be a downscaled copy of the photo; sf = src width / photo width. Export uses sf = 1, a 1:1 pixel copy.
   // m: the photo turned or mirrored (turn() above); L.crop is a rect of the turned photo. paint, when given, draws the
-  // photo instead (a warped export's tiles), ctx then at the turned photo's pixels. bw: a BW tone, the photo in black and
+  // photo instead (a warped export's tiles, a blurred one's rows), ctx then at the turned photo's pixels. bw: a BW tone, the photo in black and
   // white; grain: grainFor()'s, over it.
   function draw(ctx, src, sf, L, paper, m = UPRIGHT, paint = null, grain = null, bw = null) {
     const c = PAPERS[paper] || PAPERS.white;
@@ -556,11 +563,7 @@
     ctx.save();
     onPhoto();
     if (paint) paint(ctx, crop);
-    else {
-      const s = unturn(crop, m);
-      ctx.transform(...m);
-      ctx.drawImage(src, s.x * sf, s.y * sf, s.w * sf, s.h * sf, s.x, s.y, s.w, s.h);
-    }
+    else plain(ctx, src, sf, crop, m);
     ctx.restore();
     if (bw) bwOver(ctx, crop, bw, onPhoto, c.bg);
     if (grain) grainOver(ctx, crop, grain, onPhoto);
@@ -593,6 +596,59 @@
   };
   const op = (c, mode, paint) => { c.globalCompositeOperation = mode; paint(); };
   const fill = (c, mode, style) => op(c, mode, () => { c.fillStyle = style; c.fillRect(0, 0, c.canvas.width, c.canvas.height); });
+
+  // ---- Motion blur ------------------------------------------------------------
+
+  // The photo as a camera swept level through the exposure takes it: each pixel the mean of its row's over a length, in
+  // light, not in the file's gamma (bright lamps streak bright). Fitted to the owner's reference against its own original
+  // (Berlin Cathedral, December 2026): a plain box 44px long at 1170px wide in light is within a level of it, 9 off in
+  // gamma. Medium is that one, a share of the photo's longer side, so a turn or a crop keeps it; Light is about half,
+  // Heavy twice. Theirs trails to one side; ours is centred, so a step up doesn't slide the photo in its frame.
+  const BLUR = { light: 0.019, medium: 0.038, heavy: 0.076 };
+  // How far the blur reaches to each side for the step chosen, in the photo's pixels (pic: its turned size); 0 for None.
+  const blurFor = (step, pic) => (BLUR[step] ? Math.round(BLUR[step] * Math.max(pic.W, pic.H) / 2) : 0);
+  let light = null; // sRGB's curve (P3's too), each way in 16 bits: [a level's light, a light's level]
+  // RGBA rows blurred in place, reach pixels to each side. Past the photo's edge there is nothing, so the mean there takes
+  // what is left, as at a straightened photo's empty corners: each pixel weighs by its alpha, and keeps its own.
+  // shortcut: so a see-through PNG's shape stays sharp; blur the alpha too if one ever shows it.
+  function streak(px, w, h, reach) {
+    if (!light) {
+      const lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), gam = (v) => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
+      light = [Float64Array.from({ length: 256 }, (_, i) => Math.round(lin(i / 255) * 65535)), Uint8Array.from({ length: 65536 }, (_, i) => Math.round(gam(i / 65535) * 255))];
+    }
+    const [up, down] = light, row = new Float64Array(4 * w); // a row's light, times its alpha
+    for (let y = 0; y < h; y++) {
+      const o = 4 * w * y;
+      for (let i = 0; i < 4 * w; i += 4) {
+        const a = row[i + 3] = px[o + i + 3];
+        row[i] = up[px[o + i]] * a; row[i + 1] = up[px[o + i + 1]] * a; row[i + 2] = up[px[o + i + 2]] * a;
+      }
+      let r = 0, g = 0, b = 0, a = 0; // the window's sums: whole numbers, so nothing drifts along a row
+      for (let x = -reach; x < w; x++) {
+        const next = 4 * (x + reach), last = 4 * (x - reach - 1), i = o + 4 * x;
+        if (next < 4 * w) { r += row[next]; g += row[next + 1]; b += row[next + 2]; a += row[next + 3]; }
+        if (last >= 0) { r -= row[last]; g -= row[last + 1]; b -= row[last + 2]; a -= row[last + 3]; }
+        if (x >= 0 && px[i + 3]) { px[i] = down[(r / a + 0.5) | 0]; px[i + 1] = down[(g / a + 0.5) | 0]; px[i + 2] = down[(b / a + 0.5) | 0]; }
+      }
+    }
+  }
+  // Everything on ctx's canvas blurred, its pixels read and put back in its own colour space.
+  function streakAll(ctx, colorSpace, reach) {
+    const { width, height } = ctx.canvas, d = ctx.getImageData(0, 0, width, height, { colorSpace });
+    streak(d.data, width, height, reach);
+    ctx.putImageData(d, 0, 0);
+  }
+  // draw()'s painter for a blurred export: the part of the crop on ctx's canvas (a strip's rows), painted by `paint` on
+  // sc's canvas with what the blur reaches beside it, slices and crops included, then blurred and laid down.
+  const blurred = (paint, pic, reach, sc, colorSpace) => (ctx, crop) => {
+    const { x0, x1, y0, y1 } = onCanvas(ctx, crop), a0 = Math.max(0, x0 - reach), a1 = Math.min(pic.W, x1 + reach);
+    if (x1 <= x0 || y1 <= y0) return; // a strip of paper alone
+    sc.canvas.width = a1 - a0; sc.canvas.height = y1 - y0; // cleared too
+    sc.translate(-a0, -y0);
+    paint(sc, { x: a0, y: y0, w: a1 - a0, h: y1 - y0 });
+    streakAll(sc, colorSpace, reach);
+    ctx.drawImage(sc.canvas, x0 - a0, 0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
+  };
 
   // ---- Black and white --------------------------------------------------------
 
@@ -861,15 +917,21 @@
     const M = mul(mul(mul([1 / W, 0, 0, 0, 1 / H, 0, 0, 0, 1], unturnM(pic.m)), invert(pic.h)), [pic.W / ow, 0, 0, 0, pic.H / oh, 0, 0, 0, 1]);
     return r.render(src, M, ow, oh, true, out, scale < 1); // shrunk only while a ruler is held: bilinear, as FRAG says
   }
+  // The part of rect on ctx's canvas, ctx moved there by whole pixels.
+  function onCanvas(ctx, rect) {
+    const { e, f } = ctx.getTransform(), cv = ctx.canvas;
+    return {
+      x0: Math.max(rect.x, Math.floor(-e)), x1: Math.min(rect.x + rect.w, Math.ceil(cv.width - e)),
+      y0: Math.max(rect.y, Math.floor(-f)), y1: Math.min(rect.y + rect.h, Math.ceil(cv.height - f)),
+    };
+  }
   // draw()'s painter for a warped export: the part of the crop on ctx's canvas (a strip's rows), in 512px tiles, each
   // from only the photo pixels under it (drawn turned, 1:1, into a small 2D canvas), so nothing holds the whole photo.
   function tiles(img, pic, colorSpace) {
     const r = gl(colorSpace), back = invert(pic.h), tile = document.createElement('canvas'), tc = tile.getContext('2d', { colorSpace });
     if (!r) throw new Error('No WebGL');
     return (ctx, crop) => {
-      const { e, f } = ctx.getTransform(), cv = ctx.canvas; // a whole-pixel translation here
-      const x0 = Math.max(crop.x, Math.floor(-e)), x1 = Math.min(crop.x + crop.w, Math.ceil(cv.width - e));
-      const y0 = Math.max(crop.y, Math.floor(-f)), y1 = Math.min(crop.y + crop.h, Math.ceil(cv.height - f));
+      const { x0, x1, y0, y1 } = onCanvas(ctx, crop);
       for (let y = y0; y < y1; y += 512) {
         for (let x = x0; x < x1; x += 512) {
           const w = Math.min(512, x1 - x), h = Math.min(512, y1 - y);
@@ -1068,7 +1130,7 @@
   }
 
   // Full-resolution export of L, drawn in strips (iOS caps a canvas near 16.7 MP; exports reach 35) and encoded as they come.
-  // o: { format: 'png' | 'jpeg', quality, full (JPEG 4:4:4), exif, pic, grain and bw (as draw's), onProgress(done 0..1) }
+  // o: { format: 'png' | 'jpeg', quality, full (JPEG 4:4:4), exif, pic, blur (blurFor()'s), grain and bw (as draw's), onProgress(done 0..1) }
   async function exportImage(img, L, paper, colorSpace, icc, o = {}) {
     const STRIP = 512; // a multiple of 16, a JPEG's band
     const cv = document.createElement('canvas');
@@ -1079,7 +1141,10 @@
     // focused, which made an export of a second take seven.
     const pause = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
     // o.pic: the photo as turned, flipped and warped (turn()'s, with h, warp()'s or null).
-    const pic = o.pic || { m: UPRIGHT, h: null }, paint = pic.h ? tiles(img, pic, colorSpace) : null;
+    const pic = o.pic || { m: UPRIGHT, h: null };
+    let paint = pic.h ? tiles(img, pic, colorSpace) : null;
+    const side = document.createElement('canvas'); // the blur's
+    if (o.blur) paint = blurred(paint || ((c, r) => plain(c, img, 1, r, pic.m)), pic, o.blur, side.getContext('2d', { colorSpace, willReadFrequently: true }), colorSpace);
     async function* strips() {
       for (let y = 0; y < L.H; y += STRIP) {
         ctx.setTransform(1, 0, 0, 1, 0, -y);
@@ -1098,7 +1163,7 @@
         ? await root.JPEG.encode(L.W, L.H, strips(), { quality: o.quality || 92, full: !!o.full, icc, exif: o.exif || null, onProgress: o.onProgress })
         : await encodePNG(L.W, L.H, strips(), icc, o.exif || null);
     } finally { // free the strip's memory, and its layers', on iOS
-      for (const c of [cv].concat((layers.get(cv) || []).filter(Boolean).map((l) => l.canvas))) c.width = c.height = 0;
+      for (const c of [cv, side].concat((layers.get(cv) || []).filter(Boolean).map((l) => l.canvas))) c.width = c.height = 0;
     }
   }
 
@@ -1128,5 +1193,5 @@
     return out;
   }
 
-  root.Frame = { MONO, smoothRect, str, fmtCamera, fmtArtist, fmtSettings, fmtDate, fmtTime, fmtWhen, taken, ratios, cropRect, clamp, turn, unturn, warp, rotation, angles, repose, project, invert, lines, level, layout, limits, wordsTo, draw, BW, bwTone, bwOver, GRAIN, grainFor, grainNoise, gl, correct, jpegICC, pngICC, iccName, cleanJPEG, withExif, rawPreview, withOrientation, crc32, encodePNG, exportImage, output, MARK, sliceRects, fit, K, PAPERS };
+  root.Frame = { MONO, smoothRect, str, fmtCamera, fmtArtist, fmtSettings, fmtDate, fmtTime, fmtWhen, taken, ratios, cropRect, clamp, turn, unturn, warp, rotation, angles, repose, project, invert, lines, level, layout, limits, wordsTo, draw, BLUR, blurFor, streak, streakAll, BW, bwTone, bwOver, GRAIN, grainFor, grainNoise, gl, correct, jpegICC, pngICC, iccName, cleanJPEG, withExif, rawPreview, withOrientation, crc32, encodePNG, exportImage, output, MARK, sliceRects, fit, K, PAPERS };
 })(typeof window !== 'undefined' ? window : globalThis);
