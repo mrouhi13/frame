@@ -873,9 +873,10 @@
     const seek = reach && area === 'back' ? photo.id : null, sharp = seek !== null && found && found.id === seek ? found.cv : null, finding = seek !== null && !sharp;
     useEffect(() => {
       if (!finding) return;
-      const w = Math.round(photo.W * photo.sf), ht = Math.round(photo.H * photo.sf), job = Subject.find(photo.preview, w, ht);
-      let off = false;
-      job.done.then((px) => {
+      const w = Math.round(photo.W * photo.sf), ht = Math.round(photo.H * photo.sf);
+      let off = false, job = null;
+      // Started inside the promise, so a failure to start (its file didn't load, no memory) is a notice too, not Guard's screen.
+      Promise.resolve().then(() => off ? null : (job = Subject.find(photo.preview, w, ht)).done).then((px) => {
         if (off) return;
         if (!px) { setArea('all'); return say({ icon: 'alert', title: 'No subject found.', note: 'The whole photo is blurred.' }); }
         const cv = document.createElement('canvas');
@@ -888,7 +889,7 @@
         setArea('all');
         fail('Couldn’t find the subject.', 'The whole photo is blurred. Check your connection and try again.');
       });
-      return () => { off = true; job.stop(); };
+      return () => { off = true; if (job) job.stop(); };
     }, [finding, seek]);
     const toned = F.BW[bw] || null; // black and white's tone, or null (Off)
     // The photo alone, whole, from an upright JPEG neither rotated, flipped, blurred, toned nor grained: the original file (minus
