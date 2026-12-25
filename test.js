@@ -87,6 +87,9 @@ const F = globalThis.Frame;
   assert.ok(at(white, 522) > 60 && at(white, 522) > at(white, 527) && at(white, 570) === 0, 'a close ring');
   assert.ok(at(white, 522, 1) / at(white, 522) > at(white, 527, 1) / at(white, 527) && at(white, 522, 2) < at(white, 522, 1), 'orange, then red');
   assert.ok(at(lamp([0, 40, 255, 255]), 522) < 5, 'no red, no ring');
+  const beside = (g) => at(F.halationOf(Uint8ClampedArray.from({ length: 4 * W * H }, (_, i) => // the ring on a grey g
+    i % 4 === 3 || Math.hypot((i >> 2) % W - 512, Math.floor((i >> 2) / W) - 320) < 8 ? 255 : g), W, H, F.HALATION.heavy), 522);
+  assert.ok(beside(180) < 60 && beside(100) > 100, 'a bright sky takes little of it, a lit wall still wears it');
   for (const g of [128, 255]) assert.ok(F.halationOf(new Uint8ClampedArray(4 * 64 * 64).fill(g).map((v, i) => (i % 4 === 3 ? 255 : v)), 64, 64, 2).every((v, i) => i % 4 === 3 || v < 2), 'even ' + g);
   assert.ok(F.HALATION.light < F.HALATION.medium && F.HALATION.medium < F.HALATION.heavy);
 }

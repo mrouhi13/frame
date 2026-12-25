@@ -551,6 +551,7 @@
   // m: the photo turned or mirrored (turn() above); L.crop is a rect of the turned photo. paint, when given, draws the
   // photo instead (a warped export's tiles, a blurred one's rows), ctx then at the turned photo's pixels. bw: a BW tone, the photo in black and
   // white; grain: grainFor()'s, over it. glow: { maps (diffusion()'s, halation()'s), W, H (the turned photo's size) }, under both.
+  // shortcut: a see-through PNG's paper is toned with the photo (Hard turns Sky white); draw the photo on its own layer first if one ever shows it.
   function draw(ctx, src, sf, L, paper, m = UPRIGHT, paint = null, grain = null, bw = null, glow = null) {
     const c = PAPERS[paper] || PAPERS.white;
     const { crop, b, u } = L;
@@ -608,9 +609,10 @@
   // The photo as a camera swept level through the exposure takes it: each pixel the mean of its row's over a length, in
   // light, not in the file's gamma (bright lamps streak bright). Fitted to the owner's reference against its own original
   // (Berlin Cathedral, December 2026): a plain box 44px long at 1170px wide in light is within a level of it, 9 off in
-  // gamma. Medium is that one, a share of the photo's longer side, so a turn or a crop keeps it; Light is about half,
-  // Heavy twice. Theirs trails to one side; ours is centred, so a step up doesn't slide the photo in its frame.
-  const BLUR = { light: 0.019, medium: 0.038, heavy: 0.076 };
+  // gamma. Medium is that one, a share of the photo's longer side, so a turn or a crop keeps it; Light is about a
+  // quarter (at half, None to Light was the largest change of the three, by mean difference), Heavy twice. Theirs trails
+  // to one side; ours is centred, so a step up doesn't slide the photo in its frame.
+  const BLUR = { light: 0.01, medium: 0.038, heavy: 0.076 };
   // How far the blur reaches to each side for the step chosen, in the photo's pixels (pic: its turned size); 0 for None.
   const blurFor = (step, pic) => (BLUR[step] ? Math.round(BLUR[step] * Math.max(pic.W, pic.H) / 2) : 0);
   let light = null; // sRGB's curve (P3's too), each way in 16 bits: [a level's light, a light's level]
@@ -756,6 +758,8 @@
   // off its base into the red layer, the deepest, and where it is strongest into the green one too. So a burnt-out light
   // wears a close ring, orange against it and red farther out, whatever its own colour; light with no red in it gives
   // none, nor does anything short of burnt out, and a burnt-out pixel itself keeps its colour (a white sky stays white).
+  // It shows on the dark side of an edge: what lands on a pixel fades with that pixel's own brightness, by (1 − Y²)², as
+  // film near its limit takes little more (unfaded, it turned a bright sky pink), and still rings a lamp on a lit wall.
   // By eye, no reference yet (December 2026): the ring's spread, a share of the photo's longer side, and how much of the light
   // each layer takes. Each step is twice the last.
   const HALATION = { light: 1.2, medium: 2.4, heavy: 4.8 };
@@ -766,7 +770,8 @@
     const back = spread((i) => px[i] * near[i / 4] * px[i + 3] / 65025, w, h, RING.sigma);
     for (let i = 0; i < n; i++) {
       const e = there[i] > 1e-4 ? amount * night * back[i] / there[i] : 0;
-      for (let c = 0; c < 3; c++) out[4 * i + c] = 255 * (1 - near[i]) * (1 - Math.exp(-e * RING.layers[c])); // film's own shoulder
+      const y = (0.3 * px[4 * i] + 0.59 * px[4 * i + 1] + 0.11 * px[4 * i + 2]) / 255, room = (1 - near[i]) * (1 - y * y) ** 2;
+      for (let c = 0; c < 3; c++) out[4 * i + c] = 255 * room * (1 - Math.exp(-e * RING.layers[c])); // film's own shoulder
       out[4 * i + 3] = 255;
     }
     return out;
@@ -868,16 +873,17 @@
     const mean = a.reduce((m, v) => m + v, 0) / a.length, sd = Math.sqrt(a.reduce((m, v) => m + (v - mean) ** 2, 0) / a.length);
     return Float32Array.from(a, (v) => (v - mean) / sd);
   }
-  // The grain added to the photo on ctx (draw()'s, onPhoto its clip), all by canvas's own blending, so a preview redraws
-  // as fast while a finger moves it. Its strength follows the photo's luminance Y as the reference's does, 4Y(1 − Y): full
-  // in the midtones, a third in deep shadows, three quarters in a light sky, none at black and white. That weight is a
-  // grey layer the photo's size (`w`): the photo's luminosity on grey, then 1 − (2Y − 1)², which needs only difference,
-  // add and multiply. The noise, times the amount, is multiplied by it on a second layer (`g`), the noise's positive
-  // part added to the photo ('lighter'), then its negative part added to the photo inverted ('difference' with white,
-  // exact) and the photo inverted back: canvas has no subtract. Only whole pixels inside the photo take part: an edge
-  // pixel half paper, inverted twice through an antialiased clip, would come back grey. Grain finer than the canvas's
-  // pixels (a preview) is drawn at one, weaker, as an export looks at that size: a pixel averages its texels. The tile is
-  // laid twice, the second turned a radian, each at 1/√2 of the amount: alone, its brightest specks showed repeating.
+  // The grain added to the photo on ctx (draw()'s, onPhoto its clip), all by canvas's own blending, with no pixels read
+  // back. Its strength follows the photo's luminance Y as the reference's does, 4Y(1 − Y): full in the midtones, a
+  // third in deep shadows, three quarters in a light sky, none at black and white. That weight is a grey layer the
+  // photo's size (`w`): the photo's luminosity on grey, then 1 − (2Y − 1)², which needs only difference, add and
+  // multiply. The noise, times the amount, is multiplied by it on a second layer (`g`), the noise's positive part added
+  // to the photo ('lighter'), then its negative part added to the photo inverted ('difference' with white, exact) and
+  // the photo inverted back: canvas has no subtract. Only whole pixels inside the photo take part: an edge pixel half
+  // paper, inverted twice through an antialiased clip, would come back grey. Grain finer than half a canvas pixel (a
+  // preview) is drawn at half of one, weaker by as much as it was enlarged, as an export looks at that size: at a whole
+  // pixel the tile's own blur made it coarser than the export. The tile is laid twice, the second turned a radian, each
+  // at 1/√2 of the amount: alone, its brightest specks showed repeating.
   let noiseTiles = null; // the noise's positive part and its negative part, as grey tiles (64 levels a standard deviation)
   function grainOver(ctx, crop, g, onPhoto) {
     if (!noiseTiles) {
@@ -892,7 +898,7 @@
     }
     ctx.save();
     onPhoto();
-    const t = ctx.getTransform(), s = Math.hypot(t.a, t.b), px = Math.max(g.size, 1 / s); // s: canvas px per photo px
+    const t = ctx.getTransform(), s = Math.hypot(t.a, t.b), px = Math.max(g.size, 0.5 / s); // s: canvas px per photo px
     ctx.restore();
     // The whole pixels inside the photo (ctx is scaled and moved here, never turned).
     const cv = ctx.canvas, x0 = Math.max(0, Math.ceil(t.a * crop.x + t.e)), x1 = Math.min(cv.width, Math.floor(t.a * (crop.x + crop.w) + t.e));
@@ -911,14 +917,14 @@
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalCompositeOperation = 'difference';
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(x0, y0, w, h);
+      fill(gc, 'copy', '#fff'); // drawn, not filled: with a multisampled canvas a fill left the photo's outer pixels half inverted
+      ctx.drawImage(gc.canvas, x0, y0);
       ctx.restore();
     };
     const add = (tile) => {
       fill(gc, 'copy', '#000');
       gc.setTransform(t.a, t.b, t.c, t.d, t.e - x0, t.f - y0); // the photo's pixels, as on ctx
-      gc.globalAlpha = g.amount * Math.min(1, g.size * s) / Math.SQRT2;
+      gc.globalAlpha = g.amount * g.size / px / Math.SQRT2;
       gc.imageSmoothingQuality = 'low'; // bilinear, as on the export's canvas, so the preview's grain is the export's
       for (const [cos, sin] of [[1, 0], [Math.cos(1), Math.sin(1)]]) {
         const p = gc.createPattern(tile, 'repeat');

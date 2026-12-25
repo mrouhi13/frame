@@ -6,7 +6,7 @@ Frame puts a photo in a clean frame with its camera details below it. It can als
 
 **Open it:** https://aefmr.app/
 
-It is made for an iPhone or iPad. In Safari, use Share → Add to Home Screen to install it like an app. After the first visit it works offline. It also runs in a desktop browser, where you can drop a photo on the window.
+It is made for an iPhone or iPad. In Safari, use Share → Add to Home Screen to install it like an app. After the first visit it works offline, all but naming a photo's place and, the first time after each update, blurring only the background. It also runs in a desktop browser, where you can drop a photo on the window.
 
 ## What it does
 
@@ -16,7 +16,7 @@ It is made for an iPhone or iPad. In Safari, use Share → Add to Home Screen to
 - **Details:** camera (alone, or with its exposure), place, and a byline under the photo. The place is the street and town the photo was taken in, from its location, and can be edited. The byline, "December 2, 2026 · @you", is the photo's date and the photographer named in it, or the name you set once in Settings, and can be retyped. Each detail can be left off, and none ever runs onto a second line.
 - **Caption:** Rows, two mono rows on the frame's edges: the camera and the place, then the exposure and the byline.
 - **Slices:** the photo alone, cut into 2 to 5 equal columns for a carousel, each 1:1, 4:5 or 3:4 if you choose.
-- **None:** no frame and no slices: the photo as it is, only its metadata removed.
+- **None:** no frame and no slices: the photo alone, as cropped and edited; untouched, only its metadata is removed.
 - **Edit:** motion blur (Light, Medium or Heavy; of the whole photo, or of the background with the subject sharp), highlight diffusion (Light, Medium or Heavy: bright areas glow, as with Ricoh's HDF filter), halation (Light, Medium or Heavy: film's red-orange ring around bright lights), the photo in black and white (Soft or Hard contrast), and film grain (Light, Medium or Heavy), over the photo alone.
 - **Metadata:** see what the original carries, and remove it when you export.
 

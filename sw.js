@@ -1,5 +1,5 @@
 // Offline: the app's own files are cached on install. Bump VERSION on every deploy.
-const VERSION = 'frame-v60';
+const VERSION = 'frame-v61';
 // Not here: what finds a photo's subject (vendor/ort, vendor/u2netp.onnx), as most never need its 19 MB; the first use caches it.
 const FILES = [
   './', 'index.html', 'app.css', 'app.js', 'frame.js', 'jpeg.js', 'subject.js', 'manifest.webmanifest',
@@ -18,11 +18,12 @@ self.addEventListener('install', (e) => e.waitUntil(caches.open(VERSION).then((c
 self.addEventListener('activate', (e) => e.waitUntil(
   caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim())
 ));
-// Network first, so a deploy shows at the next launch (cache first showed it one launch late). The cache answers offline,
-// and after 3s on a connection too weak to answer (waiting showed a white screen); each answer from the network refreshes it.
-// A loading page's files then come from where the page came from, for 10s: from the network (the cache only if that
-// fails) or from the cache (the network for one it lacks). Chosen per file, a weak connection mixed two deploys, and a
-// new frame.js under the old app.js broke the screen. Later fetches (a worker, a font) race as a page does.
+// Network first (all but the subject finder's files, below), so a deploy shows at the next launch (cache first showed
+// it one launch late). The cache answers offline, and after 3s on a connection too weak to answer (waiting showed a
+// white screen); each answer from the network refreshes it. A loading page's files then come from where the page came
+// from, for 10s: from the network (the cache only if that fails) or from the cache (the network for one it lacks).
+// Chosen per file, a weak connection mixed two deploys, and a new frame.js under the old app.js broke the screen. Later
+// fetches (a worker, a font) race as a page does.
 // A photo shared to Frame (Android's share sheet, `share_target` in the manifest; iOS gives a web app none) waits in the
 // app's own store under 'shared' (kept, in app.js), and the app, loaded again, opens it.
 self.addEventListener('fetch', (e) => {
@@ -41,6 +42,10 @@ self.addEventListener('fetch', (e) => {
 const fed = new Map(); // a loading page's id → it came from the cache
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return; // place lookups go to the network
+  // The subject finder's 19 MB (vendor/ort, the model) change only with a deploy, whose cache starts without them: the cache
+  // first, or each new photo asked for them all again.
+  if (/\/vendor\/(ort\/|u2netp)/.test(e.request.url)) return e.respondWith(caches.open(VERSION).then((c) => c.match(e.request).then((r) => r
+    || fetch(fresh(e.request)).then((res) => { if (res.ok) e.waitUntil(c.put(e.request, res.clone())); return res; }))));
   const net = fetch(fresh(e.request));
   e.waitUntil(net.then((res) => { const copy = res.clone(); return res.ok && caches.open(VERSION).then((c) => c.put(e.request, copy)); }).catch(() => {}));
   let hit;

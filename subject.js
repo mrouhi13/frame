@@ -28,24 +28,22 @@
     const mg = box(grey, w, h, r), mm = box(mask, w, h, r), gg = box(times(grey, grey), w, h, r), gm = box(times(grey, mask), w, h, r);
     const a = gm.map((v, i) => (v - mg[i] * mm[i]) / (gg[i] - mg[i] * mg[i] + eps));
     const b = mm.map((v, i) => v - a[i] * mg[i]);
-    const ma = box(a, w, h, r), mb = box(b, w, h, r);
-    return ma.map((v, i) => Math.min(1, Math.max(0, v * grey[i] + mb[i])));
+    return [box(a, w, h, r), box(b, w, h, r)];
   }
   // An n × n mask laid over box [x0, y0, x1, y1], shares of a w × h picture's sides, bilinear; nothing outside it.
-  function stretch(m, n, w, h, [x0, y0, x1, y1] = [0, 0, 1, 1]) {
-    const out = new Float32Array(w * h), at = (i, size, a, b) => { // a pixel's two in the mask, and how far between
+  function stretch(m, n, w, h, [x0, y0, x1, y1] = [0, 0, 1, 1], nh = n) {
+    const out = new Float32Array(w * h), at = (i, size, a, b, n) => { // a pixel's two in the mask, and how far between
       const s = ((i + 0.5) / size - a) / (b - a), v = Math.min(n - 1, Math.max(0, s * n - 0.5));
-      return s < 0 || s > 1 ? null : [v | 0, Math.min(n - 1, (v | 0) + 1), v % 1];
+      return s < 0 || s > 1 ? null : { i: v | 0, j: Math.min(n - 1, (v | 0) + 1), f: v % 1 };
     };
-    const xs = Array.from({ length: w }, (_, x) => at(x, w, x0, x1));
+    const xs = Array.from({ length: w }, (_, x) => at(x, w, x0, x1, n));
     for (let y = 0; y < h; y++) {
-      const v = at(y, h, y0, y1);
+      const v = at(y, h, y0, y1, nh);
       if (!v) continue;
-      const [t, d, fy] = v;
+      const t = v.i * n, d = v.j * n, fy = v.f;
       for (let x = 0; x < w; x++) {
-        if (!xs[x]) continue;
-        const [l, e, fx] = xs[x];
-        out[y * w + x] = (m[t * n + l] * (1 - fx) + m[t * n + e] * fx) * (1 - fy) + (m[d * n + l] * (1 - fx) + m[d * n + e] * fx) * fy;
+        const u = xs[x];
+        if (u) out[y * w + x] = (m[t + u.i] * (1 - u.f) + m[t + u.j] * u.f) * (1 - fy) + (m[d + u.i] * (1 - u.f) + m[d + u.j] * u.f) * fy;
       }
     }
     return out;
@@ -105,16 +103,16 @@
   }
   // The part of the photo (RGBA, w × h) in box [x0, y0, x1, y1], shares of its sides, squeezed to N × N: each pixel the
   // mean of what it covers.
-  function squeeze(px, w, h, [x0, y0, x1, y1]) {
-    const out = new Uint8ClampedArray(4 * N * N), at = (a, b, i, size) => Math.min(size - 1, Math.floor((a + (b - a) * i / N) * size));
-    for (let y = 0; y < N; y++) {
-      const t = at(y0, y1, y, h), d = Math.max(t + 1, at(y0, y1, y + 1, h));
-      for (let x = 0; x < N; x++) {
-        const l = at(x0, x1, x, w), e = Math.max(l + 1, at(x0, x1, x + 1, w));
+  function squeeze(px, w, h, [x0, y0, x1, y1], nw = N, nh = N) {
+    const out = new Uint8ClampedArray(4 * nw * nh), at = (a, b, i, size, n) => Math.min(size - 1, Math.floor((a + (b - a) * i / n) * size));
+    for (let y = 0; y < nh; y++) {
+      const t = at(y0, y1, y, h, nh), d = Math.max(t + 1, at(y0, y1, y + 1, h, nh));
+      for (let x = 0; x < nw; x++) {
+        const l = at(x0, x1, x, w, nw), e = Math.max(l + 1, at(x0, x1, x + 1, w, nw));
         for (let c = 0; c < 4; c++) {
           let s = 0;
           for (let j = t; j < d; j++) for (let i = l; i < e; i++) s += px[4 * (j * w + i) + c];
-          out[4 * (y * N + x) + c] = s / ((d - t) * (e - l));
+          out[4 * (y * nw + x) + c] = s / ((d - t) * (e - l));
         }
       }
     }
@@ -148,26 +146,32 @@
       const x = Math.floor(((i % N + 0.5) / N - x0) / (x1 - x0) * N), y = Math.floor((((i / N) | 0) + 0.5 - y0 * N) / (y1 - y0));
       return near[y * N + x];
     });
-    const agree = closer.reduce((c, v) => c + (v > 0.5), 0) > 0.9 * kept.reduce((c, v) => c + v, 0), first = stretch(whole, N, w, h);
+    const agree = closer.reduce((c, v) => c + (v > 0.5), 0) > 0.9 * kept.reduce((c, v) => c + v, 0);
+    // The fit to the photo's edges is a line of its grey in each square of r, which changes slowly: found on a copy s times
+    // smaller (He's fast guided filter), then laid on the photo's own grey, edges and all.
+    const r = Math.max(2, Math.round(Math.max(w, h) / 128 * (agree ? Math.max(x1 - x0, y1 - y0) : 1))), s = Math.max(1, Math.min(4, r >> 1)), sw = Math.round(w / s), sh = Math.round(h / s);
+    const first = stretch(whole, N, sw, sh);
     let part = first;
     if (agree) {
       // The closer look for the edges; 2 px inside them the first look's too, and where the closer one misses a part it
       // had (a small tower, over 10 px thick), that part's edges as well.
       const off = Array.from(kept, (v) => 1 - v), rim = grow(off, N, 2);
       const missed = grow(grow(off, N, 5).map((v, i) => (!v && closer[i] < 0.8 ? 1 : 0)), N, 8);
-      const inner = stretch(box(Float32Array.from(rim, (v, i) => (!v || missed[i] ? 1 : 0)), N, N, 1), N, w, h);
-      part = stretch(near, N, w, h, [x0, y0, x1, y1]).map((v, i) => Math.max(v, first[i] * inner[i]));
+      const inner = stretch(box(Float32Array.from(rim, (v, i) => (!v || missed[i] ? 1 : 0)), N, N, 1), N, sw, sh);
+      part = stretch(near, N, sw, sh, [x0, y0, x1, y1]).map((v, i) => Math.max(v, first[i] * inner[i]));
     }
     // Nothing further from the subject than a hat or a spire's tip stands, nor what the first look didn't mark. Where it meets what goes there is no edge to
     // follow, so it fades, over some 6 of the mask's pixels.
     const reach = grow(grow(kept, N, 7, (i) => whole[i] > 0.1 && !beside[i]), N, 4, (i) => !beside[i]); // 4: the fade's own width
     const fade = stretch(box(Float32Array.from(reach), N, N, 3), N, w, h);
-    const grey = new Float32Array(w * h);
-    for (let i = 0; i < grey.length; i++) grey[i] = (0.3 * px[4 * i] + 0.59 * px[4 * i + 1] + 0.11 * px[4 * i + 2]) / 255;
-    const fine = refine(part, grey, w, h, Math.max(2, Math.round(Math.max(w, h) / 128 * (agree ? Math.max(x1 - x0, y1 - y0) : 1))));
+    const grey = (p, i) => (0.3 * p[4 * i] + 0.59 * p[4 * i + 1] + 0.11 * p[4 * i + 2]) / 255, small = squeeze(px, w, h, [0, 0, 1, 1], sw, sh);
+    const [a, b] = refine(part, Float32Array.from(part, (_, i) => grey(small, i)), sw, sh, Math.max(1, Math.round(r / s))).map((v) => stretch(v, sw, w, h, undefined, sh));
     const out = new Uint8ClampedArray(4 * w * h);
     // Its unsure middle stretched: a mostly sharp subject over streaks reads as a ghost.
-    fine.forEach((v, i) => { out[4 * i] = out[4 * i + 1] = out[4 * i + 2] = Math.min(1, Math.max(0, (v - 0.2) / 0.6)) * fade[i] * 255; out[4 * i + 3] = 255; });
+    for (let i = 0; i < w * h; i++) {
+      out[4 * i] = out[4 * i + 1] = out[4 * i + 2] = Math.min(1, Math.max(0, (a[i] * grey(px, i) + b[i] - 0.2) / 0.6)) * fade[i] * 255;
+      out[4 * i + 3] = 255;
+    }
     return out;
   }
 

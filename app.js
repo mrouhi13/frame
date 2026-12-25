@@ -49,7 +49,7 @@
   const FITS = ['off', '1:1', '4:5', '2:3', '9:16'];
   // Shape: each slice's shape, width to height, as a carousel takes it (Instagram's square, 4:5 and 3:4).
   const SHAPES = [[1, 1], [4, 5], [3, 4]];
-  // Motion blur's steps (None, then frame.js's BLUR), each twice as long as the last.
+  // Motion blur's steps (None, then frame.js's BLUR).
   const BLURS = [['none', 'None'], ['light', 'Light'], ['medium', 'Medium'], ['heavy', 'Heavy']];
   // Highlight diffusion's steps (None, then frame.js's HDF), each twice the filters of the last.
   const HDFS = [['none', 'None'], ['light', 'Light'], ['medium', 'Medium'], ['heavy', 'Heavy']];
@@ -332,11 +332,19 @@
       thumb.style.transform = 'translate3d(' + on.offsetLeft + 'px,' + on.offsetTop + 'px,0)';
     });
   }
+  // The arrow keys move a radio group's choice, as they do a native one's.
+  const arrows = (e) => {
+    const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!d || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    const all = [...e.currentTarget.querySelectorAll('[role=radio]')], to = all[(all.indexOf(e.target) + d + all.length) % all.length];
+    to.focus(); to.click();
+  };
   // A GR III segmented control whose selected segment slides to the new choice; `off` dims it and takes no taps.
   function Seg(props) {
     const ref = useRef(null);
     useMarker(ref, props.value, '.gr-seg__opt.is-active');
-    return h('div', { ref, className: 'seg', inert: props.off ? '' : undefined },
+    return h('div', { ref, className: 'seg', inert: props.off ? '' : undefined, onKeyDown: arrows },
       h('span', { className: 'marker seg-thumb', 'aria-hidden': true }), h(G.SegmentedControl, props));
   }
   // Straighten's and Perspective's scale, as Photos' ruler: degrees on a strip that slides under a fixed mark, the value
@@ -410,7 +418,7 @@
   function Tiles({ label, value, onChange, items }) {
     const ref = useRef(null);
     useMarker(ref, value, '.tile.is-active');
-    return h('div', { ref, className: 'tiles', role: 'radiogroup', 'aria-label': label },
+    return h('div', { ref, className: 'tiles', role: 'radiogroup', 'aria-label': label, onKeyDown: arrows },
       h('span', { className: 'marker tile-thumb', 'aria-hidden': true }),
       items.map((it) => h('button', {
         key: it.id, type: 'button', role: 'radio', 'aria-checked': it.id === value, className: 'tile' + (it.id === value ? ' is-active' : ''), onClick: () => onChange(it.id),
@@ -499,7 +507,7 @@
     const [look, setLook] = useState('frame'); // Style: 'frame' (the print in its frame), 'slice', or 'none' (the photo alone)
     const [slice, setSlice] = useState({ cols: 3 }); // Slices' columns (2 to 5), while look is 'slice'
     const [area, setArea] = useState('all'); // what it blurs: 'all', or 'back', everything but the subject
-    const [found, setFound] = useState(null); // the last photo's subject: { id, cv }, its mask at the preview's size, white on it
+    const [found, setFound] = useState(null); // the last photo's subject: { id, cv }, its mask at the preview's size, white on it (cv null: none found)
     const [bw, setBw] = useState('off'); // Black and white (BWS), the photo whatever its Style
     const [blur, setBlur] = useState('none'); // Motion blur (BLURS), of the photo whatever its Style
     const [hdf, setHdf] = useState('none'); // Highlight diffusion (HDFS), of the photo whatever its Style
@@ -877,15 +885,17 @@
     const reach = photo ? F.blurFor(blur, pic) : 0; // how far the blur reaches to each side, in the photo's pixels (0: None)
     // Background: the subject is found once for the photo, on the device (subject.js), and stays sharp. Until then the print
     // shows the whole photo blurred, and Export waits.
-    const seek = reach && area === 'back' ? photo.id : null, sharp = seek !== null && found && found.id === seek ? found.cv : null, finding = seek !== null && !sharp;
+    const seek = reach && area === 'back' ? photo.id : null, got = seek !== null && found && found.id === seek, sharp = got ? found.cv : null, finding = seek !== null && !sharp;
     useEffect(() => {
       if (!finding) return;
+      const none = () => { setArea('all'); say({ icon: 'alert', title: 'No subject found.', note: 'The whole photo is blurred.' }); };
+      if (got) return none(); // looked for once already
       const w = Math.round(photo.W * photo.sf), ht = Math.round(photo.H * photo.sf);
       let off = false, job = null;
       // Started inside the promise, so a failure to start (its file didn't load, no memory) is a notice too, not Guard's screen.
       Promise.resolve().then(() => off ? null : (job = Subject.find(photo.preview, w, ht)).done).then((px) => {
         if (off) return;
-        if (!px) { setArea('all'); return say({ icon: 'alert', title: 'No subject found.', note: 'The whole photo is blurred.' }); }
+        if (!px) { setFound({ id: seek, cv: null }); return none(); }
         const cv = document.createElement('canvas');
         cv.width = w; cv.height = ht;
         cv.getContext('2d', { colorSpace: photo.colorSpace }).putImageData(new ImageData(px, w, ht), 0, 0);
@@ -927,8 +937,10 @@
           cv.width = st.cv.width; cv.height = st.cv.height;
           if (fixed) F.correct(fixed, sharp, photo.W, photo.H, pic, photo.colorSpace);
           mask = on(cv, { preview: sharp, W: photo.W, H: photo.H }, fixed);
+          if (fixed) fixed.width = 0; // freed at once, as iOS frees late
         }
         F.streakAll(on(st.cv, photo, shot), photo.colorSpace, Math.round(reach * photo.sf), mask);
+        if (mask) mask.canvas.width = 0;
         st.key = k;
       }
       return st.cv;
@@ -1014,7 +1026,7 @@
         if (cropView) drawCropView(ctx, photo, pic, shot, g, 1 / k, sliced ? cutsOf(g, slice.cols, g.x, g.y) : [], levelling, toned);
         else {
           const lg = g === to ? L : Object.assign({}, L, { W, H, ox: Math.floor((W - L.pw) / 2), oy: Math.floor((H - L.ph) / 2) });
-          // Grain costs a frame several times its budget (84ms at 1179 × 1000 in Chrome), so moving frames leave it out and
+          // Grain costs a frame several times its budget (some 140ms at 1179 × 1000 in Chrome), so moving frames leave it out and
           // it comes with the sharp one.
           const copy = streaked || shot; // already turned
           F.draw(ctx, copy || photo.preview, copy ? copy.width / pic.W : photo.sf, lg, opts.paper, copy ? undefined : pic.m, null, quality === 'high' ? grained : null, toned, glow);
@@ -1329,11 +1341,11 @@
         else {
           await fontsReady;
           await loadFonts(captionText(L));
-          const jobs = sliced ? parts.map((r) => F.layout(r, 0, {})) : [L];
+          const jobs = sliced ? parts.map((r) => F.layout(r, 0, {})) : [L], glow = glows(); // once: an angle changed meanwhile isn't this export's
           files = [];
           for (let i = 0; i < jobs.length; i++) {
             const blob = await F.exportImage(photo.img, jobs[i], opts.paper, photo.colorSpace, photo.icc, {
-              format: opts.format, quality: QUALITY[opts.quality], full: opts.quality === 'high', exif: out.exif, pic, blur: reach, keep: sharp && { src: sharp, sf: photo.sf }, grain: grained, bw: toned, glow: glows(), onProgress: (p) => setProgress((i + p) / jobs.length),
+              format: opts.format, quality: QUALITY[opts.quality], full: opts.quality === 'high', exif: out.exif, pic, blur: reach, keep: sharp && { src: sharp, sf: photo.sf }, grain: grained, bw: toned, glow, onProgress: (p) => setProgress((i + p) / jobs.length),
             });
             files.push(new File([blob], out.names[i] + '.' + ext, { type }));
           }
@@ -1389,6 +1401,10 @@
     // A setting in steps, after its title; the print eases into its new shape. `off` dims it and takes no taps.
     const stepLine = (k, t, options, off) => h('div', { key: k, className: 'line' }, title(t),
       h(Seg, { label: t, off, value: String(opts[k]), onChange: (v) => { easeNext(); set(k, +v); }, options }));
+    // A filter of Edit's: its name, then its steps, the first of them none of it. label: its whole name to a screen
+    // reader, where the title is shorter.
+    const filter = (name, value, onChange, steps, label = name) => h('div', { className: 'line fitted' }, title(name),
+      h(Seg, { label, value, onChange, options: steps.map(([id, t]) => ({ id, label: t })) }));
     // Words to print (the place, the byline, the credit): typed, at most `max` characters, and empty prints nothing; Persian runs
     // right to left as it's typed. Clear sits in the field while it holds any; from the keyboard, focus goes back to it.
     const typed = (name, label, value, onChange, max, placeholder) => h('div', { className: 'line__field clearable' },
@@ -1562,34 +1578,20 @@
             }),
           customBad && !typing && h('p', { id: 'ratio-error', className: 'gr-fineprint error', role: 'alert' }, 'Use two numbers above 0, like 4 and 3.')),
 
-        // The photo's own look, whatever its Style: each filter under its section label, in the order they are drawn.
-        // Motion blur, level streaks, longer by the step; Highlight diffusion, the glow of Ricoh's HDF; Halation, film's red ring round a light; Black and white, Soft or Hard (the owner's references); Grain, film's, over the photo alone, one control: a
-        // step up is stronger and coarser, as a faster film.
+        // The photo's own look, whatever its Style: a line for each filter, in the order they are drawn, so all show at
+        // once and the first step of each turns it off. Motion blur, level streaks, and what it blurs; Diffusion, the glow
+        // of Ricoh's HDF; Halation, film's red ring round a light; Black and white, Soft or Hard (the owner's references);
+        // Grain, film's, over the photo alone: a step up is stronger and coarser, as a faster film.
         tool('edit',
-          h(G.SectionLabel, null, 'Motion blur'),
-          h('div', { className: 'line' }, title('Strength'), h(Seg, {
-            label: 'Motion blur strength', value: blur, onChange: setBlur, options: BLURS.map(([id, label]) => ({ id, label })),
+          filter('Motion blur', blur, setBlur, BLURS),
+          h('div', { className: 'line' }, title('Blur area'), h(Seg, {
+            label: 'Blur area', off: blur === 'none', value: area, onChange: setArea,
+            options: [{ id: 'all', label: 'Whole photo' }, { id: 'back', label: finding ? 'Finding…' : 'Background' }],
           })),
-          h('div', { className: 'line' }, title('Area'), h(Seg, {
-            label: 'Motion blur area', off: blur === 'none', value: area, onChange: setArea,
-            options: [{ id: 'all', label: 'Whole photo' }, { id: 'back', label: finding ? 'Finding subject…' : 'Background' }],
-          })),
-          h(G.SectionLabel, null, 'Highlight diffusion'),
-          h('div', { className: 'line' }, title('Strength'), h(Seg, {
-            label: 'Highlight diffusion strength', value: hdf, onChange: setHdf, options: HDFS.map(([id, label]) => ({ id, label })),
-          })),
-          h(G.SectionLabel, null, 'Halation'),
-          h('div', { className: 'line' }, title('Strength'), h(Seg, {
-            label: 'Halation strength', value: halation, onChange: setHalation, options: HALATIONS.map(([id, label]) => ({ id, label })),
-          })),
-          h(G.SectionLabel, null, 'Black and white'),
-          h('div', { className: 'line' }, title('Contrast'), h(Seg, {
-            label: 'Black and white contrast', value: bw, onChange: setBw, options: BWS.map(([id, label]) => ({ id, label })),
-          })),
-          h(G.SectionLabel, null, 'Grain'),
-          h('div', { className: 'line' }, title('Strength'), h(Seg, {
-            label: 'Grain strength', value: grain, onChange: setGrain, options: GRAINS.map(([id, label]) => ({ id, label })),
-          }))),
+          filter('Diffusion', hdf, setHdf, HDFS, 'Highlight diffusion'),
+          filter('Halation', halation, setHalation, HALATIONS),
+          filter('Black and white', bw, setBw, BWS),
+          filter('Grain', grain, setGrain, GRAINS)),
 
         // Style: the frame (with its caption), slices, or none; then, for a frame, its settings in one list:
         // the paper (Fit, Border, Colour, Corners), then what it prints (Camera, Place, Byline).

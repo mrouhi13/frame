@@ -48,8 +48,8 @@
    double-tap zoom. iOS colours the status bar from the root fixed element, so #root carries a plain canvas. */
 html { background: var(--canvas); touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
 /* WebKit starts touch-action over at each scroller, so the two that scroll repeat html's: a pinch that starts on a list
-   zooms nothing, and a double tap there doesn't either. */
-.tool, .s-body { touch-action: pan-x pan-y; }
+   zooms nothing, and a double tap there doesn't either. What Tab reaches stops clear of the fade at their edges. */
+.tool, .s-body { touch-action: pan-x pan-y; scroll-padding-block: var(--space-24); }
 html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
 /* No scrollbar anywhere, as in an app: what scrolls shows it by its fading edges (the tool list, the sheet's body). */
 * { scrollbar-width: none; }
@@ -201,12 +201,9 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
    so a mode moves nothing above it and the crop view holds still. */
 .tool--crop { height: auto; gap: var(--space-8); }
 .tool--crop > .ruler { box-sizing: border-box; min-height: 74px; align-content: center; }
-/* Edit's lines hug it too, so the photo, its grain to judge, takes the room; 12px apart, as Layout's. Each filter sits
-   under its section label, in line with the lines' titles, 8px over its first control and 30px under the last filter's.
-   On a phone the list scrolls past 36% of the screen, so the photo stays large enough to judge. */
+/* Edit's lines hug it too, one for each filter, so all show at once and the photo takes the room. On a small phone the
+   list scrolls past 36% of the screen, so the photo stays large enough to judge. */
 .tool--edit { height: auto; max-height: max(var(--tool-h), 36dvh); gap: var(--space-4); }
-.tool--edit > .gr-section-label { display: flex; align-items: flex-end; min-height: 24px; padding: 0; }
-.tool--edit > .gr-section-label ~ .gr-section-label { margin-top: var(--space-12); }
 /* The Layout tool is one list: 12px between its lines' controls, 24px between its groups (Style; the paper; what it
    prints). */
 .tool--frame { gap: var(--space-4); height: calc(var(--tool-h) + var(--tool-x, 0px)); }
@@ -321,6 +318,10 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 /* Cut short inside the segment, not at its edge, so its tap still reaches past the track (::after, below). */
 .seg-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .fitted .gr-seg__opt:first-child { padding: 0 var(--space-12); }
+/* Edit's titles are its filters' names: their column takes the longest (Black and white, 99px), and the steps share what is
+   left by their words, 8px each side on a 375px phone. */
+.tool--edit .line__title { min-width: 7.65em; }
+.tool--edit .line .gr-seg__opt { padding: 0; white-space: nowrap; }
 
 /* The tab bar: a floating 56px pill that hugs the tools, each its icon alone, the current one opened into
    an inverse pill with its name; then Export, a labelled pill as tall as the bar, at the trailing edge. It never moves. */

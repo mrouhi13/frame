@@ -23,7 +23,7 @@ Success means three things:
 
 Three things together set Frame apart:
 - **A measured frame.** The frame's proportions were measured from the owner's reference frames; they are not a loose template.
-- **An untouched photo.** The photo's pixels and colours pass through unchanged, and only the frame is added. Only Straighten and Perspective, when used, resample it, and Motion blur, Black and white and Grain, when chosen, change it.
+- **An untouched photo.** The photo's pixels and colours pass through unchanged, and only the frame is added. Only Straighten and Perspective, when used, resample it, and Edit's filters, when chosen, change it.
 - **Private by default.** Removing metadata is on by default, and the work happens in the browser, with no account and no upload.
 
 ## Operating Context
@@ -31,7 +31,7 @@ Three things together set Frame apart:
 - Most people install it to the Home Screen and open it standalone, on an iPhone or iPad, in either orientation. A desktop browser is a secondary use, with drag and drop.
 - Photos come in from the Photos library or Files. For a RAW file, Frame uses the full-size JPEG preview stored inside it.
 - Exports leave through the iOS share sheet, mostly to Instagram (posts, carousels, Stories) or to the Photos library.
-- After the first load it works offline.
+- After the first load it works offline, all but naming a photo's place and, the first time after each update, blurring only the background.
 
 ## Capabilities and Constraints
 
@@ -41,8 +41,8 @@ Three things together set Frame apart:
 - **Fit:** the frame's paper grows to exactly 1:1, 4:5, 2:3 or 9:16, with the print centred on it. It adds paper only and never crops the photo.
 - **Details:** camera (alone, or with its settings), place, and a byline, each of which can be left off. The place, the photo's street and town, is looked up from its GPS as it opens, and can be edited. The byline starts as "{date} · {credit}": the photo's day ("December 2, 2026") and its own Artist or Copyright, else the name set once in Settings; its field takes any words, with a button that puts the photo's back. Every printed line stays one line: each field stops at what its line holds.
 - **Slices:** the photo alone cut into up to 5 columns, each a carousel's shape if chosen (1:1, 4:5, 3:4), a Style beside the caption's two.
-- **None:** a Style too, the photo alone: whole and upright, it goes out as it came in, only its metadata removed (and blurred, toned or grained, when Edit says so).
-- **Edit:** the photo's own look, whatever its Style: Motion blur (Strength: None, Light, Medium, Heavy; Medium matched to the owner's reference; Area: Whole photo, or Background, the subject found on the device and kept sharp), Black and white (Contrast: Off, Soft, Hard, matched to the owner's references) and film grain (Strength, one control: None, Light, Medium, Heavy), over the photo alone.
+- **None:** a Style too, the photo alone: whole and upright, it goes out as it came in, only its metadata removed (and with Edit's filters, when chosen).
+- **Edit:** the photo's own look, whatever its Style: Motion blur (None, Light, Medium, Heavy; Medium matched to the owner's reference; Blur area: Whole photo, or Background, the subject found on the device and kept sharp), Diffusion (None, Light, Medium, Heavy: bright areas glow, Light as Ricoh's HDF filter), Halation (None, Light, Medium, Heavy: film's red-orange ring round bright lights), Black and white (Off, Soft, Hard, matched to the owner's references) and Grain (None, Light, Medium, Heavy: film's, one control), over the photo alone.
 - **Metadata:** remove it (on by default), in the Export sheet beside Format and Quality, since it is about the file that leaves. What the original carries has its own sheet, from the top band.
 
 **Export:** JPEG by default, at High, Medium or Low quality (High unless changed), with PNG as an option. When nothing drawn changes and quality is High (or PNG is chosen), the original JPEG data is kept byte for byte.
@@ -50,7 +50,7 @@ Three things together set Frame apart:
 **Hard constraints from the owner:**
 - No page pinch zoom.
 - Exports have zero metadata by default.
-- Colours are never changed, except by Motion blur, Black and white and Grain, when chosen (the owner's choice, December 2026).
+- Colours are never changed, except by Edit's filters (Motion blur, Highlight diffusion, Halation, Black and white, Grain), when chosen (the owner's choice, December 2026).
 - The frame's border and corners must match the owner's reference frames. The caption is the owner's own design, Rows (December 2026).
 
 **Technical limits:**
