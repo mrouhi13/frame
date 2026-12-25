@@ -14,7 +14,7 @@ const F = globalThis.Frame;
 
 // Grain's noise: the same every time, its mean 0 and spread 1 (added and taken away alike, it keeps the photo's
 // brightness), heavier-tailed than a bell (the reference's stray specks), and seamless (a column beside its wrapped
-// neighbour as alike as beside its real one); its sizes follow u.
+// neighbour as alike as beside its real one); its size follows u, and each step is stronger and coarser.
 {
   const n = 256, v = F.grainNoise(n);
   assert.deepEqual(v, F.grainNoise(n));
@@ -26,8 +26,10 @@ const F = globalThis.Frame;
   const rows = (r1, r2) => { let s = 0; for (let x = 0; x < n; x++) s += v[r1 * n + x] * v[r2 * n + x]; return s / n; };
   const near = corr(0, 1), wrapped = corr(0, n - 1), far = corr(0, n / 2), down = rows(0, n - 1);
   assert.ok(near > 0.5 && wrapped > 0.5 && down > 0.5 && Math.abs(far) < 0.2, [near, wrapped, down, far].join());
-  assert.equal(F.grainFor('none', 'medium', 60), null);
-  assert.deepEqual(F.grainFor('heavy', 'fine', 60), { size: F.GRAIN.size.fine * 60, amount: F.GRAIN.amount.heavy });
+  assert.equal(F.grainFor('none', 60), null);
+  assert.deepEqual(F.grainFor('heavy', 60), { size: F.GRAIN.heavy.size * 60, amount: F.GRAIN.heavy.amount });
+  const { light, medium, heavy } = F.GRAIN;
+  for (const k of ['amount', 'size']) assert.ok(light[k] < medium[k] && medium[k] < heavy[k], k);
 }
 
 // Black and white: its tone runs from black to white without a step back, black under its black point and white over

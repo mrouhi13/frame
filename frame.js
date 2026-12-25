@@ -658,13 +658,13 @@
 
   // Film's grain, over the photo alone (the paper and its caption stay clean), as the owner's reference has it (a GR III
   // photo, December 2026): grey (the same in red, green and blue), added, strongest in the midtones (grainOver()), crisp
-  // at its size. amount: how strong, the noise's standard deviation in 255ths of 64 (Medium: the reference's, about 17
-  // levels in the midtones of a 6000px photo seen 2000px wide); size: a texel of the tile as a % of the photo's width (u,
-  // as the frame's sizes), so the grain looks the same at any resolution, Fine crisp and Coarse soft (Medium: the
-  // reference's, its specks a pixel across at 2000px).
-  const GRAIN = { amount: { light: 0.28, medium: 0.46, heavy: 0.72 }, size: { fine: 0.01, medium: 0.02, coarse: 0.04 } };
-  // draw()'s grain for the steps chosen, in the photo's pixels, or null (None).
-  const grainFor = (amount, size, u) => (GRAIN.amount[amount] && GRAIN.size[size] ? { size: GRAIN.size[size] * u, amount: GRAIN.amount[amount] } : null);
+  // at its size. One step sets both, as a faster film is grainier and coarser (the owner's ask for one control, December
+  // 2026). amount: how strong, the noise's standard deviation in 255ths of 64; size: a texel of the tile as a % of the
+  // photo's width (u, as the frame's sizes), so the grain looks the same at any resolution. Medium is the reference's:
+  // about 17 levels in the midtones of a 6000px photo seen 2000px wide, its specks a pixel across there.
+  const GRAIN = { light: { amount: 0.32, size: 0.015 }, medium: { amount: 0.46, size: 0.02 }, heavy: { amount: 0.6, size: 0.03 } };
+  // draw()'s grain for the step chosen, in the photo's pixels, or null (None).
+  const grainFor = (step, u) => (GRAIN[step] ? { size: GRAIN[step].size * u, amount: GRAIN[step].amount } : null);
   const NOISE = 512; // the tile's side, in texels
   // The tile's noise: n × n values, mean 0 and standard deviation 1, the same every time (a seeded generator) and seamless.
   // Laplacian, its tails a little heavier than a bell's (the reference's stray specks), blurred by [1 2 1] each way across

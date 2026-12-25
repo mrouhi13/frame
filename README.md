@@ -17,7 +17,7 @@ It is made for an iPhone or iPad. In Safari, use Share → Add to Home Screen to
 - **Caption:** Rows, two mono rows on the frame's edges: the camera and the place, then the exposure and the byline.
 - **Slices:** the photo alone, cut into 2 to 5 equal columns for a carousel, each 1:1, 4:5 or 3:4 if you choose.
 - **None:** no frame and no slices: the photo as it is, only its metadata removed.
-- **Edit:** the photo in black and white (Soft or Hard contrast), and film grain (three strengths, three sizes), over the photo alone.
+- **Edit:** the photo in black and white (Soft or Hard contrast), and film grain (Light, Medium or Heavy), over the photo alone.
 - **Metadata:** see what the original carries, and remove it when you export.
 
 It opens JPEG, PNG and DNG. For a DNG it uses the full-size JPEG the camera stored inside it.

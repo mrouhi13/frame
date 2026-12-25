@@ -42,7 +42,7 @@ Three things together set Frame apart:
 - **Details:** camera (alone, or with its settings), place, and a byline, each of which can be left off. The place, the photo's street and town, is looked up from its GPS as it opens, and can be edited. The byline starts as "{date} · {credit}": the photo's day ("December 2, 2026") and its own Artist or Copyright, else the name set once in Settings; its field takes any words, with a button that puts the photo's back. Every printed line stays one line: each field stops at what its line holds.
 - **Slices:** the photo alone cut into up to 5 columns, each a carousel's shape if chosen (1:1, 4:5, 3:4), a Style beside the caption's two.
 - **None:** a Style too, the photo alone: whole and upright, it goes out as it came in, only its metadata removed (and toned or grained, when Edit says so).
-- **Edit:** the photo's own look, whatever its Style: Black and white (Contrast: Off, Soft, Hard, matched to the owner's references) and film grain (Density and Size), over the photo alone.
+- **Edit:** the photo's own look, whatever its Style: Black and white (Contrast: Off, Soft, Hard, matched to the owner's references) and film grain (Strength, one control: None, Light, Medium, Heavy), over the photo alone.
 - **Metadata:** remove it (on by default), in the Export sheet beside Format and Quality, since it is about the file that leaves. What the original carries has its own sheet, from the top band.
 
 **Export:** JPEG by default, at High, Medium or Low quality (High unless changed), with PNG as an option. When nothing drawn changes and quality is High (or PNG is chosen), the original JPEG data is kept byte for byte.

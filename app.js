@@ -50,9 +50,8 @@
   // Shape: each slice's shape, width to height, as a carousel takes it (Instagram's square, 4:5 and 3:4).
   const SHAPES = [[1, 1], [4, 5], [3, 4]];
   const BWS = [['off', 'Off'], ['soft', 'Soft'], ['hard', 'Hard']]; // black and white's contrast, F.BW's
-  // Grain's steps, how strong (None, then frame.js's GRAIN.amount), and its Size (GRAIN.size): Fine is crisp, Coarse soft.
+  // Grain's steps (None, then frame.js's GRAIN), each stronger and coarser than the last.
   const GRAINS = [['none', 'None'], ['light', 'Light'], ['medium', 'Medium'], ['heavy', 'Heavy']];
-  const GRAIN_SIZES = [['fine', 'Fine'], ['medium', 'Medium'], ['coarse', 'Coarse']];
   // JPEG quality for each choice in the Export sheet. The lossless path runs at High, or with PNG. High also keeps the
   // colour of every pixel (4:4:4); Medium and Low average it over 2x2 squares (4:2:0), as they are asked for a smaller file.
   const QUALITY = { high: 92, medium: 80, low: 60 };
@@ -495,7 +494,6 @@
     const [slice, setSlice] = useState({ cols: 3 }); // Slices' columns (2 to 5), while look is 'slice'
     const [bw, setBw] = useState('off'); // Black and white (BWS), the photo whatever its Style
     const [grain, setGrain] = useState('none'); // Grain (GRAINS), over the photo whatever its Style
-    const [grainSize, setGrainSize] = useState('medium'); // its Size (GRAIN_SIZES)
     const [busy, setBusy] = useState(false); // exporting
     const [ready, setReady] = useState(null); // exported files waiting for a tap to share
     const [notice, setNotice] = useState(null);
@@ -627,7 +625,7 @@
         setNotice((n) => (n && n.undo ? null : n)); // a closed photo's Undo would now replace this one
         if (was) {
           setCrop(was.crop); setPose(Object.assign({}, UPRIGHT, was.pose)); setLook(was.look); setSlice(was.slice); setTab(was.tab); setMode('crop');
-          setBw(was.bw || 'off'); setGrain(was.grain || 'none'); setGrainSize(was.grainSize || 'medium'); setPlace(was.place); setLineEdit(was.lineEdit);
+          setBw(was.bw || 'off'); setGrain(was.grain || 'none'); setPlace(was.place); setLineEdit(was.lineEdit);
           looked.current = p; // its place as it was left, not named again
           return;
         }
@@ -635,7 +633,7 @@
         // A new photo starts fresh in Crop: the whole photo in the measured frame. Camera and Format stay, as preferences.
         setCrop({ ratio: 'orig', portrait: p.H > p.W, zoom: 1, cx: p.W / 2, cy: p.H / 2 });
         setPose(UPRIGHT);
-        setLook('frame'); setSlice({ cols: 3 }); setBw('off'); setGrain('none'); setGrainSize('medium'); setTab('crop'); setMode('crop'); setPlace(''); setLineEdit(null);
+        setLook('frame'); setSlice({ cols: 3 }); setBw('off'); setGrain('none'); setTab('crop'); setMode('crop'); setPlace(''); setLineEdit(null);
         // Remove metadata too: turned off for one photo, it must not quietly keep the next one's location.
         setOpts((o) => Object.assign({}, o, { border: DEFAULTS.border, radius: DEFAULTS.radius, fit: DEFAULTS.fit, paper: DEFAULTS.paper, clean: DEFAULTS.clean }));
         looked.current = null; // even if this photo is never looked up (no GPS), the last one's answer can't land
@@ -753,9 +751,9 @@
     // The edits, kept as they change (a drag's settle, not each of its frames).
     useEffect(() => {
       if (!photo) return;
-      const t = setTimeout(() => kept.put('edits', { crop, pose, look, slice, bw, grain, grainSize, tab, place, lineEdit }), 400);
+      const t = setTimeout(() => kept.put('edits', { crop, pose, look, slice, bw, grain, tab, place, lineEdit }), 400);
       return () => clearTimeout(t);
-    }, [photo, crop, pose, look, slice, bw, grain, grainSize, tab, place, lineEdit]);
+    }, [photo, crop, pose, look, slice, bw, grain, tab, place, lineEdit]);
     // At launch, the photo left open last time, as it was left. Edits it can't use (an older copy's) open it fresh.
     useEffect(() => {
       Promise.all([kept.get('shared'), kept.get('photo'), kept.get('edits')]).then(([s, k, was]) => {
@@ -766,7 +764,7 @@
         const ok = was && was.crop && Number.isFinite(was.crop.cx) && Number.isFinite(was.crop.zoom) && ['orig', 'custom'].concat(F.ratios(was.crop.portrait).map((r) => r.id)).includes(was.crop.ratio)
           && was.pose && [0, 1, 2, 3].includes(was.pose.q) && Object.keys(LIMIT).every((k) => was.pose[k] == null || (Number.isFinite(was.pose[k]) && Math.abs(was.pose[k]) <= LIMIT[k]))
           && ['frame', 'slice', 'none'].includes(was.look) && was.slice && was.slice.cols >= 2 && was.slice.cols <= 5
-          && (was.bw == null || BWS.some(([id]) => id === was.bw)) && (was.grain == null || GRAINS.some(([id]) => id === was.grain)) && (was.grainSize == null || GRAIN_SIZES.some(([id]) => id === was.grainSize)) // none in an older copy's
+          && (was.bw == null || BWS.some(([id]) => id === was.bw)) && (was.grain == null || GRAINS.some(([id]) => id === was.grain)) // none in an older copy's
           && TOOLS.some((t) => t.id === was.tab) && typeof was.place === 'string' && (was.lineEdit === null || typeof was.lineEdit === 'string');
         open(new File([k.file], k.name, { type: k.type }), ok ? was : null);
       });
@@ -860,7 +858,7 @@
     // Nothing around the photo (a frame with no border, details or Fit): the output is the photo alone.
     const bare = !!L && !sliced && L.W === rect.w && L.H === rect.h;
     // Grain, in the photo's pixels (null when None): sized by the whole crop, so slices take the same grain.
-    const grained = L && F.grainFor(grain, grainSize, L.u);
+    const grained = L && F.grainFor(grain, L.u);
     const toned = F.BW[bw] || null; // black and white's tone, or null (Off)
     // The photo alone, whole, from an upright JPEG neither rotated, flipped, toned nor grained: the original file (minus
     // its metadata), not a re-drawn copy.
@@ -868,7 +866,7 @@
     // The export carries the original's metadata: Remove metadata off, and the original's bytes reused or its EXIF rebuilt.
     const keeps = !!photo && !opts.clean && (lossless || photo.carries);
     const cropView = tab === 'crop' && !preview;
-    const key = L ? JSON.stringify([L.W, L.H, L.ox, L.oy, L.b, L.crop, L.lines, L.r, look, opts.paper, opts.clean, opts.format, opts.quality, slice, pose, bw, grain, grainSize, photo.id]) : '';
+    const key = L ? JSON.stringify([L.W, L.H, L.ox, L.oy, L.b, L.crop, L.lines, L.r, look, opts.paper, opts.clean, opts.format, opts.quality, slice, pose, bw, grain, photo.id]) : '';
 
     useEffect(() => { setReady(null); }, [key]);
     const live = useRef(''); // the key now: an export that finishes after a change isn't left waiting
@@ -1469,19 +1467,16 @@
           customBad && !typing && h('p', { id: 'ratio-error', className: 'gr-fineprint error', role: 'alert' }, 'Use two numbers above 0, like 4 and 3.')),
 
         // The photo's own look, whatever its Style: each filter under its section label, in the order they are drawn.
-        // Black and white, Soft or Hard (the owner's references); Grain, film's, over the photo alone, how dense and how
-        // big (crisp to soft), no size while there is none.
+        // Black and white, Soft or Hard (the owner's references); Grain, film's, over the photo alone, one control: a
+        // step up is stronger and coarser, as a faster film.
         tool('edit',
           h(G.SectionLabel, null, 'Black and white'),
           h('div', { className: 'line' }, title('Contrast'), h(Seg, {
             label: 'Black and white contrast', value: bw, onChange: setBw, options: BWS.map(([id, label]) => ({ id, label })),
           })),
           h(G.SectionLabel, null, 'Grain'),
-          h('div', { className: 'line' }, title('Density'), h(Seg, {
-            label: 'Grain density', value: grain, onChange: setGrain, options: GRAINS.map(([id, label]) => ({ id, label })),
-          })),
-          h('div', { className: 'line' }, title('Size'), h(Seg, {
-            label: 'Grain size', off: !grained, value: grainSize, onChange: setGrainSize, options: GRAIN_SIZES.map(([id, label]) => ({ id, label })),
+          h('div', { className: 'line' }, title('Strength'), h(Seg, {
+            label: 'Grain strength', value: grain, onChange: setGrain, options: GRAINS.map(([id, label]) => ({ id, label })),
           }))),
 
         // Style: the frame (with its caption), slices, or none; then, for a frame, its settings in one list:
