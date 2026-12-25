@@ -550,8 +550,8 @@
   // src may be a downscaled copy of the photo; sf = src width / photo width. Export uses sf = 1, a 1:1 pixel copy.
   // m: the photo turned or mirrored (turn() above); L.crop is a rect of the turned photo. paint, when given, draws the
   // photo instead (a warped export's tiles, a blurred one's rows), ctx then at the turned photo's pixels. bw: a BW tone, the photo in black and
-  // white; grain: grainFor()'s, over it.
-  function draw(ctx, src, sf, L, paper, m = UPRIGHT, paint = null, grain = null, bw = null) {
+  // white; grain: grainFor()'s, over it. glow: { src (diffusion()'s map), W, H (the turned photo's size) }, under both.
+  function draw(ctx, src, sf, L, paper, m = UPRIGHT, paint = null, grain = null, bw = null, glow = null) {
     const c = PAPERS[paper] || PAPERS.white;
     const { crop, b, u } = L;
     ctx.fillStyle = c.bg;
@@ -562,8 +562,14 @@
     const onPhoto = () => { ctx.beginPath(); smoothRect(ctx, b, b, crop.w, crop.h, L.r, K.smooth); ctx.clip(); ctx.translate(b - crop.x, b - crop.y); };
     ctx.save();
     onPhoto();
+    ctx.save();
     if (paint) paint(ctx, crop);
-    else plain(ctx, src, sf, crop, m);
+    else plain(ctx, src, sf, crop, m); // turns ctx
+    ctx.restore();
+    if (glow) { // the whole map, clipped: cut to each strip it would be stretched anew, and show the joins
+      ctx.globalCompositeOperation = 'screen';
+      ctx.drawImage(glow.src, 0, 0, glow.W, glow.H);
+    }
     ctx.restore();
     if (bw) bwOver(ctx, crop, bw, onPhoto, c.bg);
     if (grain) grainOver(ctx, crop, grain, onPhoto);
@@ -660,6 +666,84 @@
     streakAll(on(sc, paint), colorSpace, reach, keep && on(kc, keep));
     ctx.drawImage(sc.canvas, x0 - a0, 0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
   };
+
+  // ---- Highlight diffusion ----------------------------------------------------
+
+  // A diffusion filter over the lens, as Ricoh's HDF: bright areas glow into what is around them, the rest keeps its look.
+  // Fitted to Ricoh's own HDF off and on pair (a sunlit floor, 460px wide, the two aligned; December 2026): the photo's
+  // highlights (each channel to the fifth, so a midtone gives next to nothing; up to six times that where a pixel nears
+  // the photo's white, as the light there was brighter than the file can say), blurred to a close halo and a wide veil, each a
+  // share of the photo's longer side (its sigma), laid on by screen, the photo itself unchanged. Within 8 levels RMS of
+  // the pair (10.9 with the exposure alone matched; the hand moved between the two). A lamp at night is further past
+  // the limit than a sunlit floor, which no daylight pair can show: a photo darker than the pair (a mean of 0.5) counts
+  // its burnt-out pixels brighter in proportion, up to three times, set by eye on the owner's photos. Light is Ricoh's
+  // filter; Medium is two of them, one over the other, and Heavy four, as one is subtle.
+  const HDF = { light: 1, medium: 2, heavy: 4 };
+  const GLOW = { near: { sigma: 0.0087, amount: 0.153 }, far: { sigma: 0.139, amount: 0.053 } };
+  // The light that many filters spread, from w × h RGBA pixels of the whole photo: the same size, opaque, to screen over it.
+  // Smooth, so a small copy does for any size of print. Past the photo's edge there is nothing, so near it the mean is
+  // of what is there, each pixel weighing by its alpha.
+  function glowOf(px, w, h, filters) {
+    const n = w * h, out = new Uint8ClampedArray(4 * n), sum = new Float32Array(3 * n);
+    const pow = Float32Array.from({ length: 256 }, (_, i) => (i / 255) ** 5), gain = new Float32Array(n);
+    const levels = new Uint32Array(256);
+    let light = 0, all = 0; // the photo's mean luminance, by alpha
+    for (let i = 0; i < 4 * n; i += 4) {
+      const a = px[i + 3] / 255, y = (0.3 * px[i] + 0.59 * px[i + 1] + 0.11 * px[i + 2]) / 255;
+      light += a * y; all += a;
+      gain[i / 4] = (y + Math.max(px[i], px[i + 1], px[i + 2]) / 255) / 2;
+      if (a) levels[Math.round(gain[i / 4] * 255)]++;
+    }
+    let top = 255; // the photo's own white, which its brightest 0.2% reach: an edit often sets it short of 255
+    for (let over = levels[255]; over < 0.002 * n && top > 204; over += levels[top]) top--;
+    const burnt = 5 * Math.min(3, Math.max(1, 0.5 * all / (light || 1)));
+    for (let i = 0; i < n; i++) gain[i] = (1 + burnt * Math.min(1, Math.max(0, (gain[i] - top / 255) / 0.085 + 1))) * px[4 * i + 3] / 255;
+    // Three boxes each way are a bell, near enough; r: their reach, for a spread of sigma.
+    const box = (a, b, len, step, lines, next, r) => {
+      for (let l = 0; l < lines; l++) {
+        const o = l * next;
+        let s = 0;
+        for (let i = -r; i < len; i++) {
+          if (i + r < len) s += a[o + (i + r) * step];
+          if (i - r - 1 >= 0) s -= a[o + (i - r - 1) * step];
+          if (i >= 0) b[o + i * step] = s / (2 * r + 1);
+        }
+      }
+    };
+    for (const { sigma, amount } of [GLOW.near, GLOW.far]) {
+      const r = Math.max(1, Math.round((Math.sqrt(4 * (sigma * Math.max(w, h)) ** 2 + 1) - 1) / 2));
+      const spread = (value) => {
+        const a = new Float32Array(n), b = new Float32Array(n);
+        for (let i = 0; i < n; i++) a[i] = value(4 * i);
+        for (let k = 0; k < 3; k++) {
+          box(a, b, w, 1, h, w, r);
+          box(b, a, h, w, w, 1, r);
+        }
+        return a;
+      };
+      const there = spread((i) => px[i + 3] / 255);
+      for (let c = 0; c < 3; c++) {
+        const a = spread((i) => pow[px[i + c]] * gain[i / 4]);
+        for (let i = 0; i < n; i++) if (there[i] > 1e-4) sum[3 * i + c] += amount * a[i] / there[i];
+      }
+    }
+    for (let i = 0; i < n; i++) {
+      for (let c = 0; c < 3; c++) out[4 * i + c] = 255 * (1 - (1 - Math.min(1, sum[3 * i + c])) ** filters);
+      out[4 * i + 3] = 255;
+    }
+    return out;
+  }
+  // The glow of src (the turned photo, W × H or a copy of it), on cv.
+  function diffusion(cv, src, W, H, colorSpace, filters) {
+    const k = 480 / Math.max(W, H);
+    cv.width = Math.max(1, Math.round(W * k)); cv.height = Math.max(1, Math.round(H * k));
+    const c = cv.getContext('2d', { colorSpace });
+    c.imageSmoothingQuality = 'medium'; // else a small lamp falls between the pixels
+    c.drawImage(src, 0, 0, cv.width, cv.height);
+    const d = c.getImageData(0, 0, cv.width, cv.height, { colorSpace });
+    d.data.set(glowOf(d.data, cv.width, cv.height, filters));
+    c.putImageData(d, 0, 0);
+  }
 
   // ---- Black and white --------------------------------------------------------
 
@@ -1141,7 +1225,7 @@
 
   // Full-resolution export of L, drawn in strips (iOS caps a canvas near 16.7 MP; exports reach 35) and encoded as they come.
   // o: { format: 'png' | 'jpeg', quality, full (JPEG 4:4:4), exif, pic, blur (blurFor()'s), keep ({ src, sf }, the subject's
-  // mask over the photo, white where the blur leaves it sharp, or null), grain and bw (as draw's), onProgress(done 0..1) }
+  // mask over the photo, white where the blur leaves it sharp, or null), grain, bw and glow (as draw's), onProgress(done 0..1) }
   async function exportImage(img, L, paper, colorSpace, icc, o = {}) {
     const STRIP = 512; // a multiple of 16, a JPEG's band
     const cv = document.createElement('canvas');
@@ -1162,7 +1246,7 @@
     async function* strips() {
       for (let y = 0; y < L.H; y += STRIP) {
         ctx.setTransform(1, 0, 0, 1, 0, -y);
-        draw(ctx, img, 1, L, paper, pic.m, paint, o.grain, o.bw);
+        draw(ctx, img, 1, L, paper, pic.m, paint, o.grain, o.bw, o.glow);
         const rgba = ctx.getImageData(0, 0, L.W, Math.min(STRIP, L.H - y), { colorSpace }).data;
         // To the encoder 64 rows at a time: a whole strip held the page still for over 100ms (the progress ring stalled).
         for (let s = 0, n = 64 * 4 * L.W; s < rgba.length; s += n) {
@@ -1207,5 +1291,5 @@
     return out;
   }
 
-  root.Frame = { MONO, smoothRect, str, fmtCamera, fmtArtist, fmtSettings, fmtDate, fmtTime, fmtWhen, taken, ratios, cropRect, clamp, turn, unturn, warp, rotation, angles, repose, project, invert, lines, level, layout, limits, wordsTo, draw, BLUR, blurFor, streak, streakAll, BW, bwTone, bwOver, GRAIN, grainFor, grainNoise, gl, correct, jpegICC, pngICC, iccName, cleanJPEG, withExif, rawPreview, withOrientation, crc32, encodePNG, exportImage, output, MARK, sliceRects, fit, K, PAPERS };
+  root.Frame = { MONO, smoothRect, str, fmtCamera, fmtArtist, fmtSettings, fmtDate, fmtTime, fmtWhen, taken, ratios, cropRect, clamp, turn, unturn, warp, rotation, angles, repose, project, invert, lines, level, layout, limits, wordsTo, draw, BLUR, blurFor, streak, streakAll, HDF, glowOf, diffusion, BW, bwTone, bwOver, GRAIN, grainFor, grainNoise, gl, correct, jpegICC, pngICC, iccName, cleanJPEG, withExif, rawPreview, withOrientation, crc32, encodePNG, exportImage, output, MARK, sliceRects, fit, K, PAPERS };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -58,6 +58,22 @@ const F = globalThis.Frame;
   assert.ok(F.BLUR.light < F.BLUR.medium && F.BLUR.medium < F.BLUR.heavy);
 }
 
+// Highlight diffusion: a lamp glows evenly round it, in its own colour, less the farther out; a midtone gives next to
+// nothing; an even white stays even up to the photo's edges and beside an empty corner; the glow is a share of the photo.
+{
+  const W = 320, H = 200, at = (p, x, y, c = 0) => p[4 * (y * W + x) + c];
+  const photo = (f) => Uint8ClampedArray.from({ length: 4 * W * H }, (_, i) => f((i >> 2) % W, Math.floor((i >> 2) / W))[i % 4]);
+  const lamp = F.glowOf(photo((x, y) => (Math.hypot(x - 160, y - 100) < 6 ? [255, 128, 0, 255] : [0, 0, 0, 255])), W, H, 1);
+  assert.ok(at(lamp, 160, 100) > 20 && at(lamp, 160, 100) >= at(lamp, 167, 100) && at(lamp, 167, 100) > at(lamp, 172, 100), 'falls off');
+  assert.ok(Math.abs(at(lamp, 152, 100) - at(lamp, 168, 100)) <= 1 && Math.abs(at(lamp, 160, 92) - at(lamp, 160, 108)) <= 1, 'round');
+  assert.ok(at(lamp, 160, 100, 2) === 0 && at(lamp, 160, 100, 1) < 20 && at(lamp, 160, 100, 3) === 255);
+  const even = (g) => F.glowOf(photo((x, y) => [g, g, g, x < 20 && y < 20 ? 0 : 255]), W, H, 2);
+  const grey = even(200), all = Array.from({ length: W * H }, (_, i) => i).filter((i) => i % W >= 20 || i / W >= 20).map((i) => grey[4 * i]);
+  assert.ok(Math.max(...all) - Math.min(...all) <= 1, 'even');
+  assert.ok(at(even(118), 160, 100) <= 6, 'midtones keep their look');
+  assert.ok(F.HDF.light < F.HDF.medium && F.HDF.medium < F.HDF.heavy);
+}
+
 // The subject's mask: a soft, small one is fitted to the photo's own edge; a photo with none to speak of gives null.
 const subjectTest = (async () => {
   const Q = globalThis.Subject, w = 640, h = 64, n = Q.N;
