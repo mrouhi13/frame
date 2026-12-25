@@ -495,6 +495,8 @@
     const [pose, setPose] = useState(UPRIGHT); // the photo turned q quarter turns clockwise, then mirrored
     const [look, setLook] = useState('frame'); // Style: 'frame' (the print in its frame), 'slice', or 'none' (the photo alone)
     const [slice, setSlice] = useState({ cols: 3 }); // Slices' columns (2 to 5), while look is 'slice'
+    const [area, setArea] = useState('all'); // what it blurs: 'all', or 'back', everything but the subject
+    const [found, setFound] = useState(null); // the last photo's subject: { id, cv }, its mask at the preview's size, white on it
     const [bw, setBw] = useState('off'); // Black and white (BWS), the photo whatever its Style
     const [blur, setBlur] = useState('none'); // Motion blur (BLURS), of the photo whatever its Style
     const [grain, setGrain] = useState('none'); // Grain (GRAINS), over the photo whatever its Style
@@ -630,7 +632,7 @@
         setNotice((n) => (n && n.undo ? null : n)); // a closed photo's Undo would now replace this one
         if (was) {
           setCrop(was.crop); setPose(Object.assign({}, UPRIGHT, was.pose)); setLook(was.look); setSlice(was.slice); setTab(was.tab); setMode('crop');
-          setBlur(was.blur || 'none'); setBw(was.bw || 'off'); setGrain(was.grain || 'none'); setPlace(was.place); setLineEdit(was.lineEdit);
+          setBlur(was.blur || 'none'); setArea(was.area || 'all'); setBw(was.bw || 'off'); setGrain(was.grain || 'none'); setPlace(was.place); setLineEdit(was.lineEdit);
           looked.current = p; // its place as it was left, not named again
           return;
         }
@@ -638,7 +640,7 @@
         // A new photo starts fresh in Crop: the whole photo in the measured frame. Camera and Format stay, as preferences.
         setCrop({ ratio: 'orig', portrait: p.H > p.W, zoom: 1, cx: p.W / 2, cy: p.H / 2 });
         setPose(UPRIGHT);
-        setLook('frame'); setSlice({ cols: 3 }); setBlur('none'); setBw('off'); setGrain('none'); setTab('crop'); setMode('crop'); setPlace(''); setLineEdit(null);
+        setLook('frame'); setSlice({ cols: 3 }); setBlur('none'); setArea('all'); setBw('off'); setGrain('none'); setTab('crop'); setMode('crop'); setPlace(''); setLineEdit(null);
         // Remove metadata too: turned off for one photo, it must not quietly keep the next one's location.
         setOpts((o) => Object.assign({}, o, { border: DEFAULTS.border, radius: DEFAULTS.radius, fit: DEFAULTS.fit, paper: DEFAULTS.paper, clean: DEFAULTS.clean }));
         looked.current = null; // even if this photo is never looked up (no GPS), the last one's answer can't land
@@ -756,9 +758,9 @@
     // The edits, kept as they change (a drag's settle, not each of its frames).
     useEffect(() => {
       if (!photo) return;
-      const t = setTimeout(() => kept.put('edits', { crop, pose, look, slice, blur, bw, grain, tab, place, lineEdit }), 400);
+      const t = setTimeout(() => kept.put('edits', { crop, pose, look, slice, blur, area, bw, grain, tab, place, lineEdit }), 400);
       return () => clearTimeout(t);
-    }, [photo, crop, pose, look, slice, blur, bw, grain, tab, place, lineEdit]);
+    }, [photo, crop, pose, look, slice, blur, area, bw, grain, tab, place, lineEdit]);
     // At launch, the photo left open last time, as it was left. Edits it can't use (an older copy's) open it fresh.
     useEffect(() => {
       Promise.all([kept.get('shared'), kept.get('photo'), kept.get('edits')]).then(([s, k, was]) => {
@@ -769,7 +771,7 @@
         const ok = was && was.crop && Number.isFinite(was.crop.cx) && Number.isFinite(was.crop.zoom) && ['orig', 'custom'].concat(F.ratios(was.crop.portrait).map((r) => r.id)).includes(was.crop.ratio)
           && was.pose && [0, 1, 2, 3].includes(was.pose.q) && Object.keys(LIMIT).every((k) => was.pose[k] == null || (Number.isFinite(was.pose[k]) && Math.abs(was.pose[k]) <= LIMIT[k]))
           && ['frame', 'slice', 'none'].includes(was.look) && was.slice && was.slice.cols >= 2 && was.slice.cols <= 5
-          && (was.blur == null || BLURS.some(([id]) => id === was.blur))
+          && (was.blur == null || BLURS.some(([id]) => id === was.blur)) && [undefined, 'all', 'back'].includes(was.area)
           && (was.bw == null || BWS.some(([id]) => id === was.bw)) && (was.grain == null || GRAINS.some(([id]) => id === was.grain)) // none in an older copy's
           && TOOLS.some((t) => t.id === was.tab) && typeof was.place === 'string' && (was.lineEdit === null || typeof was.lineEdit === 'string');
         open(new File([k.file], k.name, { type: k.type }), ok ? was : null);
@@ -866,6 +868,28 @@
     // Grain, in the photo's pixels (null when None): sized by the whole crop, so slices take the same grain.
     const grained = L && F.grainFor(grain, L.u);
     const reach = photo ? F.blurFor(blur, pic) : 0; // how far the blur reaches to each side, in the photo's pixels (0: None)
+    // Background: the subject is found once for the photo, on the device (subject.js), and stays sharp. Until then the print
+    // shows the whole photo blurred, and Export waits.
+    const seek = reach && area === 'back' ? photo.id : null, sharp = seek !== null && found && found.id === seek ? found.cv : null, finding = seek !== null && !sharp;
+    useEffect(() => {
+      if (!finding) return;
+      const w = Math.round(photo.W * photo.sf), ht = Math.round(photo.H * photo.sf), job = Subject.find(photo.preview, w, ht);
+      let off = false;
+      job.done.then((px) => {
+        if (off) return;
+        if (!px) { setArea('all'); return say({ icon: 'alert', title: 'No subject found.', note: 'The whole photo is blurred.' }); }
+        const cv = document.createElement('canvas');
+        cv.width = w; cv.height = ht;
+        cv.getContext('2d', { colorSpace: photo.colorSpace }).putImageData(new ImageData(px, w, ht), 0, 0);
+        setFound({ id: seek, cv });
+      }).catch((err) => {
+        if (off) return;
+        console.error(err);
+        setArea('all');
+        fail('Couldn’t find the subject.', 'The whole photo is blurred. Check your connection and try again.');
+      });
+      return () => { off = true; job.stop(); };
+    }, [finding, seek]);
     const toned = F.BW[bw] || null; // black and white's tone, or null (Off)
     // The photo alone, whole, from an upright JPEG neither rotated, flipped, blurred, toned nor grained: the original file (minus
     // its metadata), not a re-drawn copy.
@@ -873,20 +897,30 @@
     // The export carries the original's metadata: Remove metadata off, and the original's bytes reused or its EXIF rebuilt.
     const keeps = !!photo && !opts.clean && (lossless || photo.carries);
     const cropView = tab === 'crop' && !preview;
-    const key = L ? JSON.stringify([L.W, L.H, L.ox, L.oy, L.b, L.crop, L.lines, L.r, look, opts.paper, opts.clean, opts.format, opts.quality, slice, pose, blur, bw, grain, photo.id]) : '';
+    const key = L ? JSON.stringify([L.W, L.H, L.ox, L.oy, L.b, L.crop, L.lines, L.r, look, opts.paper, opts.clean, opts.format, opts.quality, slice, pose, blur, !!sharp, bw, grain, photo.id]) : '';
     // The print draws a blurred photo from one blurred copy of the whole of it, turned and corrected (streaked), made again
     // only when the blur or the pose changes, so a drag costs nothing more; the crop view doesn't show it. Let go as shot is.
     const st = streakCache.current;
     if (reach && !cropView) {
       if (st.space !== photo.colorSpace) Object.assign(st, { cv: document.createElement('canvas'), space: photo.colorSpace, key: '' });
-      const k = [photo.id, reach, pic.m, pic.h].join();
+      const k = [photo.id, reach, pic.m, pic.h, !!sharp].join();
       if (st.key !== k) {
         st.key = '';
         st.cv.width = Math.round(pic.W * photo.sf); st.cv.height = Math.round(pic.H * photo.sf);
-        const c = st.cv.getContext('2d', { colorSpace: photo.colorSpace });
-        c.scale(st.cv.width / pic.W, st.cv.height / pic.H);
-        paintPhoto(c, photo, pic, shot);
-        F.streakAll(c, photo.colorSpace, Math.round(reach * photo.sf));
+        const on = (cv, p, corrected) => {
+          const c = cv.getContext('2d', { colorSpace: photo.colorSpace });
+          c.scale(cv.width / pic.W, cv.height / pic.H);
+          paintPhoto(c, p, pic, corrected);
+          return c;
+        };
+        let mask = null;
+        if (sharp) { // the subject's mask, turned and corrected as the photo is
+          const cv = document.createElement('canvas'), fixed = pic.h && document.createElement('canvas');
+          cv.width = st.cv.width; cv.height = st.cv.height;
+          if (fixed) F.correct(fixed, sharp, photo.W, photo.H, pic, photo.colorSpace);
+          mask = on(cv, { preview: sharp, W: photo.W, H: photo.H }, fixed);
+        }
+        F.streakAll(on(st.cv, photo, shot), photo.colorSpace, Math.round(reach * photo.sf), mask);
         st.key = k;
       }
     } else if (!reach && st.key) { st.key = ''; st.cv.width = 0; }
@@ -1262,7 +1296,7 @@
           files = [];
           for (let i = 0; i < jobs.length; i++) {
             const blob = await F.exportImage(photo.img, jobs[i], opts.paper, photo.colorSpace, photo.icc, {
-              format: opts.format, quality: QUALITY[opts.quality], full: opts.quality === 'high', exif: out.exif, pic, blur: reach, grain: grained, bw: toned, onProgress: (p) => setProgress((i + p) / jobs.length),
+              format: opts.format, quality: QUALITY[opts.quality], full: opts.quality === 'high', exif: out.exif, pic, blur: reach, keep: sharp && { src: sharp, sf: photo.sf }, grain: grained, bw: toned, onProgress: (p) => setProgress((i + p) / jobs.length),
             });
             files.push(new File([blob], out.names[i] + '.' + ext, { type }));
           }
@@ -1499,6 +1533,10 @@
           h('div', { className: 'line' }, title('Strength'), h(Seg, {
             label: 'Motion blur strength', value: blur, onChange: setBlur, options: BLURS.map(([id, label]) => ({ id, label })),
           })),
+          h('div', { className: 'line' }, title('Area'), h(Seg, {
+            label: 'Motion blur area', off: blur === 'none', value: area, onChange: setArea,
+            options: [{ id: 'all', label: 'Whole photo' }, { id: 'back', label: finding ? 'Finding subject…' : 'Background' }],
+          })),
           h(G.SectionLabel, null, 'Black and white'),
           h('div', { className: 'line' }, title('Contrast'), h(Seg, {
             label: 'Black and white contrast', value: bw, onChange: setBw, options: BWS.map(([id, label]) => ({ id, label })),
@@ -1595,7 +1633,7 @@
         h('button', {
           type: 'button', className: 'export-btn float' + (busy ? ' is-busy' : ''), ref: exportBtn, style: busy ? { '--p': 0 } : undefined,
           'aria-label': busy ? 'Exporting' : undefined, 'aria-haspopup': ready ? undefined : 'dialog',
-          disabled: busy || customBad, onClick: ready ? exportFrame : () => openSheet('export'),
+          disabled: busy || customBad || finding, onClick: ready ? exportFrame : () => openSheet('export'),
         },
           h(G.Icon, { name: 'share', size: 22 }),
           busy ? h('span', { key: 'pct', className: 'export-btn__pct' }, '0%') : h('span', { key: ready ? 'share' : 'export' }, ready ? 'Share' : 'Export'),
@@ -1613,7 +1651,7 @@
           notice.note && h('span', { className: 'notice__note' }, notice.note)),
         notice.undo && h(G.Button, { className: 'notice__action', onClick: (e) => { e.stopPropagation(); undo(); } }, 'Undo'),
         notice.danger && h('button', { type: 'button', className: 'gr-icon-btn notice__close', 'aria-label': 'Dismiss' }, h(Ico, { name: 'close', size: 18 }))),
-      h('p', { className: 'sr-only', 'aria-live': 'polite' }, busy ? 'Exporting' : notice && !notice.danger ? notice.title + ' ' + (notice.note || '') : ''),
+      h('p', { className: 'sr-only', 'aria-live': 'polite' }, busy ? 'Exporting' : finding ? 'Finding the subject' : notice && !notice.danger ? notice.title + ' ' + (notice.note || '') : ''),
       // A failure interrupts. Blank while exporting, so the same failure again is read again.
       h('p', { className: 'sr-only', role: 'alert' }, !busy && notice && notice.danger ? notice.title + ' ' + (notice.note || '') : ''),
 
@@ -1708,8 +1746,8 @@
         // Export's actions, pinned under the list so they stay in reach however far the list scrolls. iOS shares (to
         // Photos and anywhere else); elsewhere Save downloads, beside Share where the browser can share.
         forExport && h('div', { className: 's-action' },
-          navigator.canShare && h(G.Button, { variant: IOS ? 'primary' : 'secondary', size: 'lg', block: true, icon: 'share', disabled: busy || customBad, onClick: () => { closeSheet(); exportFrame(); } }, 'Share'),
-          (!IOS || !navigator.canShare) && h(G.Button, { variant: 'primary', size: 'lg', block: true, disabled: busy || customBad, onClick: () => { closeSheet(); exportFrame(true); } }, h(Ico, { name: 'download', size: 18 }), 'Save'))));
+          navigator.canShare && h(G.Button, { variant: IOS ? 'primary' : 'secondary', size: 'lg', block: true, icon: 'share', disabled: busy || customBad || finding, onClick: () => { closeSheet(); exportFrame(); } }, 'Share'),
+          (!IOS || !navigator.canShare) && h(G.Button, { variant: 'primary', size: 'lg', block: true, disabled: busy || customBad || finding, onClick: () => { closeSheet(); exportFrame(true); } }, h(Ico, { name: 'download', size: 18 }), 'Save'))));
   }
 
   // A drawing that fails (iOS can refuse a canvas when memory runs short) would leave a blank screen, and a Home Screen

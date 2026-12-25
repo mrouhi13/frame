@@ -611,7 +611,9 @@
   // RGBA rows blurred in place, reach pixels to each side. Past the photo's edge there is nothing, so the mean there takes
   // what is left, as at a straightened photo's empty corners: each pixel weighs by its alpha, and keeps its own.
   // shortcut: so a see-through PNG's shape stays sharp; blur the alpha too if one ever shows it.
-  function streak(px, w, h, reach) {
+  // keep (RGBA too, its red): how much of each pixel stays sharp, the subject's. The mean leaves that much of it out, so a
+  // subject's colours don't streak into the background around it, and the pixel itself keeps that much of its own.
+  function streak(px, w, h, reach, keep = null) {
     if (!light) {
       const lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), gam = (v) => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
       light = [Float64Array.from({ length: 256 }, (_, i) => Math.round(lin(i / 255) * 65535)), Uint8Array.from({ length: 65536 }, (_, i) => Math.round(gam(i / 65535) * 255))];
@@ -620,7 +622,7 @@
     for (let y = 0; y < h; y++) {
       const o = 4 * w * y;
       for (let i = 0; i < 4 * w; i += 4) {
-        const a = row[i + 3] = px[o + i + 3];
+        const a = row[i + 3] = px[o + i + 3] * (keep ? 255 - keep[o + i] : 255);
         row[i] = up[px[o + i]] * a; row[i + 1] = up[px[o + i + 1]] * a; row[i + 2] = up[px[o + i + 2]] * a;
       }
       let r = 0, g = 0, b = 0, a = 0; // the window's sums: whole numbers, so nothing drifts along a row
@@ -628,25 +630,34 @@
         const next = 4 * (x + reach), last = 4 * (x - reach - 1), i = o + 4 * x;
         if (next < 4 * w) { r += row[next]; g += row[next + 1]; b += row[next + 2]; a += row[next + 3]; }
         if (last >= 0) { r -= row[last]; g -= row[last + 1]; b -= row[last + 2]; a -= row[last + 3]; }
-        if (x >= 0 && px[i + 3]) { px[i] = down[(r / a + 0.5) | 0]; px[i + 1] = down[(g / a + 0.5) | 0]; px[i + 2] = down[(b / a + 0.5) | 0]; }
+        if (x < 0 || !px[i + 3] || !a) continue; // nothing there, or nothing but subject around
+        const k = keep ? keep[i] / 255 : 0;
+        px[i] = down[(r / a + 0.5) | 0] * (1 - k) + px[i] * k;
+        px[i + 1] = down[(g / a + 0.5) | 0] * (1 - k) + px[i + 1] * k;
+        px[i + 2] = down[(b / a + 0.5) | 0] * (1 - k) + px[i + 2] * k;
       }
     }
   }
-  // Everything on ctx's canvas blurred, its pixels read and put back in its own colour space.
-  function streakAll(ctx, colorSpace, reach) {
+  // Everything on ctx's canvas blurred, its pixels read and put back in its own colour space. kept: a ctx as large, white
+  // where the subject stays sharp, or null.
+  function streakAll(ctx, colorSpace, reach, kept = null) {
     const { width, height } = ctx.canvas, d = ctx.getImageData(0, 0, width, height, { colorSpace });
-    streak(d.data, width, height, reach);
+    streak(d.data, width, height, reach, kept && kept.getImageData(0, 0, width, height, { colorSpace }).data);
     ctx.putImageData(d, 0, 0);
   }
   // draw()'s painter for a blurred export: the part of the crop on ctx's canvas (a strip's rows), painted by `paint` on
-  // sc's canvas with what the blur reaches beside it, slices and crops included, then blurred and laid down.
-  const blurred = (paint, pic, reach, sc, colorSpace) => (ctx, crop) => {
+  // sc's canvas with what the blur reaches beside it, slices and crops included, then blurred and laid down. keep, on kc's
+  // canvas, paints the same part of the subject's mask, or is null.
+  const blurred = (paint, pic, reach, sc, colorSpace, keep, kc) => (ctx, crop) => {
     const { x0, x1, y0, y1 } = onCanvas(ctx, crop), a0 = Math.max(0, x0 - reach), a1 = Math.min(pic.W, x1 + reach);
     if (x1 <= x0 || y1 <= y0) return; // a strip of paper alone
-    sc.canvas.width = a1 - a0; sc.canvas.height = y1 - y0; // cleared too
-    sc.translate(-a0, -y0);
-    paint(sc, { x: a0, y: y0, w: a1 - a0, h: y1 - y0 });
-    streakAll(sc, colorSpace, reach);
+    const on = (c, by) => {
+      c.canvas.width = a1 - a0; c.canvas.height = y1 - y0; // cleared too
+      c.translate(-a0, -y0);
+      by(c, { x: a0, y: y0, w: a1 - a0, h: y1 - y0 });
+      return c;
+    };
+    streakAll(on(sc, paint), colorSpace, reach, keep && on(kc, keep));
     ctx.drawImage(sc.canvas, x0 - a0, 0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
   };
 
@@ -927,7 +938,8 @@
   }
   // draw()'s painter for a warped export: the part of the crop on ctx's canvas (a strip's rows), in 512px tiles, each
   // from only the photo pixels under it (drawn turned, 1:1, into a small 2D canvas), so nothing holds the whole photo.
-  function tiles(img, pic, colorSpace) {
+  // sf: img's width / the photo's.
+  function tiles(img, pic, colorSpace, sf = 1) {
     const r = gl(colorSpace), back = invert(pic.h), tile = document.createElement('canvas'), tc = tile.getContext('2d', { colorSpace });
     if (!r) throw new Error('No WebGL');
     return (ctx, crop) => {
@@ -943,9 +955,7 @@
           tc.setTransform(1, 0, 0, 1, 0, 0);
           tc.clearRect(0, 0, fw, fh);
           tc.translate(-fx, -fy);
-          tc.transform(...pic.m);
-          const s = unturn({ x: fx, y: fy, w: fw, h: fh }, pic.m);
-          tc.drawImage(img, s.x, s.y, s.w, s.h, s.x, s.y, s.w, s.h);
+          plain(tc, img, sf, { x: fx, y: fy, w: fw, h: fh }, pic.m);
           const M = mul(mul([1 / fw, 0, -fx / fw, 0, 1 / fh, -fy / fh, 0, 0, 1], back), [1, 0, x, 0, 1, y, 0, 0, 1]);
           ctx.drawImage(r.render(tile, M, w, h), x, y);
         }
@@ -1130,7 +1140,8 @@
   }
 
   // Full-resolution export of L, drawn in strips (iOS caps a canvas near 16.7 MP; exports reach 35) and encoded as they come.
-  // o: { format: 'png' | 'jpeg', quality, full (JPEG 4:4:4), exif, pic, blur (blurFor()'s), grain and bw (as draw's), onProgress(done 0..1) }
+  // o: { format: 'png' | 'jpeg', quality, full (JPEG 4:4:4), exif, pic, blur (blurFor()'s), keep ({ src, sf }, the subject's
+  // mask over the photo, white where the blur leaves it sharp, or null), grain and bw (as draw's), onProgress(done 0..1) }
   async function exportImage(img, L, paper, colorSpace, icc, o = {}) {
     const STRIP = 512; // a multiple of 16, a JPEG's band
     const cv = document.createElement('canvas');
@@ -1143,8 +1154,11 @@
     // o.pic: the photo as turned, flipped and warped (turn()'s, with h, warp()'s or null).
     const pic = o.pic || { m: UPRIGHT, h: null };
     let paint = pic.h ? tiles(img, pic, colorSpace) : null;
-    const side = document.createElement('canvas'); // the blur's
-    if (o.blur) paint = blurred(paint || ((c, r) => plain(c, img, 1, r, pic.m)), pic, o.blur, side.getContext('2d', { colorSpace, willReadFrequently: true }), colorSpace);
+    const [side, mask] = [0, 1].map(() => document.createElement('canvas')); // the blur's
+    if (o.blur) paint = blurred(paint || ((c, r) => plain(c, img, 1, r, pic.m)), pic, o.blur, side.getContext('2d', { colorSpace, willReadFrequently: true }), colorSpace,
+      // The whole mask, clipped by the canvas: cut to each strip it would be stretched anew, and show the joins.
+      o.keep && (pic.h ? tiles(o.keep.src, pic, colorSpace, o.keep.sf) : (c) => { c.transform(...pic.m); c.drawImage(o.keep.src, 0, 0, o.keep.src.width / o.keep.sf, o.keep.src.height / o.keep.sf); }),
+      mask.getContext('2d', { colorSpace, willReadFrequently: true }));
     async function* strips() {
       for (let y = 0; y < L.H; y += STRIP) {
         ctx.setTransform(1, 0, 0, 1, 0, -y);
@@ -1163,7 +1177,7 @@
         ? await root.JPEG.encode(L.W, L.H, strips(), { quality: o.quality || 92, full: !!o.full, icc, exif: o.exif || null, onProgress: o.onProgress })
         : await encodePNG(L.W, L.H, strips(), icc, o.exif || null);
     } finally { // free the strip's memory, and its layers', on iOS
-      for (const c of [cv, side].concat((layers.get(cv) || []).filter(Boolean).map((l) => l.canvas))) c.width = c.height = 0;
+      for (const c of [cv, side, mask].concat((layers.get(cv) || []).filter(Boolean).map((l) => l.canvas))) c.width = c.height = 0;
     }
   }
 

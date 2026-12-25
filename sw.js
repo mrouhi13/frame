@@ -1,7 +1,8 @@
 // Offline: the app's own files are cached on install. Bump VERSION on every deploy.
-const VERSION = 'frame-v54';
+const VERSION = 'frame-v55';
+// Not here: what finds a photo's subject (vendor/ort, vendor/u2netp.onnx), as most never need its 19 MB; the first use caches it.
 const FILES = [
-  './', 'index.html', 'app.css', 'app.js', 'frame.js', 'jpeg.js', 'manifest.webmanifest',
+  './', 'index.html', 'app.css', 'app.js', 'frame.js', 'jpeg.js', 'subject.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
   'vendor/react.production.min.js', 'vendor/react-dom.production.min.js', 'vendor/bundle.js', 'vendor/bundle.css',
   'vendor/exifr.umd.js', 'vendor/tokens.css', 'vendor/fonts.css',

@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict');
 const zlib = require('node:zlib');
 require('./frame.js');
+require('./subject.js');
 require('./jpeg.js'); // frame.js reads JPEG segments with JPEG.segments
 const F = globalThis.Frame;
 
@@ -43,11 +44,31 @@ const F = globalThis.Frame;
   assert.deepEqual(run(row([200, 200, 200, 200]), 4, 50), [200, 200, 200, 200]); // reaching past both edges
   assert.deepEqual(run(row([0, 0, 90, 90, 90]).map((v, i) => (i === 3 || i === 7 ? 0 : v)), 5, 2), [0, 0, 90, 90, 90]);
   assert.deepEqual(run(row([0, 0, 0, 255, 255, 255]), 3, 1), [0, 0, 0, 255, 255, 255]); // rows never mix
+  // A subject kept sharp: it holds its own colour, and none of it streaks into the background; half kept is half each.
+  const kept = row([0, 0, 255, 0, 0]);
+  const px = row([90, 90, 255, 90, 90]);
+  F.streak(px, 5, 1, 2, kept);
+  assert.deepEqual(Array.from(px).filter((_, i) => i % 4 === 0), [90, 90, 255, 90, 90]);
+  const half = row([0, 0, 200, 0, 0]);
+  F.streak(half, 5, 1, 2, row([0, 0, 127.5, 0, 0]));
+  assert.ok(half[8] > 100 && half[8] < 200 && half[0] > 0, half.join());
   assert.equal(F.blurFor('none', { W: 6000, H: 4000 }), 0);
   assert.equal(F.blurFor('medium', { W: 6000, H: 4000 }), 114);
   assert.equal(F.blurFor('medium', { W: 4000, H: 6000 }), 114);
   assert.ok(F.BLUR.light < F.BLUR.medium && F.BLUR.medium < F.BLUR.heavy);
 }
+
+// The subject's mask: a soft, small one is fitted to the photo's own edge; a photo with none to speak of gives null.
+const subjectTest = (async () => {
+  const Q = globalThis.Subject, w = 640, h = 64, n = Q.N;
+  const photo = (W, H) => Uint8ClampedArray.from({ length: 4 * W * H }, (_, i) => (i % 4 === 3 ? 255 : (i >> 2) % W < W / 2 ? 40 : 200));
+  // The model's answer: the right half, its edge a slope 8px wide and one off.
+  const soft = (d) => { assert.equal(d.length, 3 * n * n); return Float32Array.from({ length: n * n }, (_, i) => Math.min(1, Math.max(0, (i % n - 155) / 8))); };
+  const out = await Q.mask(photo(n, n), photo(w, h), w, h, soft), at = (x) => out[4 * (32 * w + x)];
+  assert.equal(out.length, 4 * w * h);
+  assert.ok(at(50) === 0 && at(600) === 255 && at(320) - at(319) > 100, [at(50), at(319), at(320), at(600)].join());
+  assert.equal(await Q.mask(photo(n, n), photo(w, h), w, h, () => new Float32Array(n * n).fill(0.1)), null);
+})();
 
 // Black and white: its tone runs from black to white without a step back, black under its black point and white over
 // its white one (the references' crushed shadows and white sky), the middle lifted; Hard is the darker in the deep
@@ -578,5 +599,6 @@ function readPNG(buf) {
   assert.deepEqual([...kept.chunks[2].data], [77, 77, 0, 42]);
 
   await assert.rejects(F.encodePNG(w, h + 1, strips(), null), /rows/);
+  await subjectTest;
   console.log('frame.js: all checks pass');
 })().catch((e) => { console.error(e); process.exit(1); });

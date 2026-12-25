@@ -17,7 +17,7 @@ It is made for an iPhone or iPad. In Safari, use Share → Add to Home Screen to
 - **Caption:** Rows, two mono rows on the frame's edges: the camera and the place, then the exposure and the byline.
 - **Slices:** the photo alone, cut into 2 to 5 equal columns for a carousel, each 1:1, 4:5 or 3:4 if you choose.
 - **None:** no frame and no slices: the photo as it is, only its metadata removed.
-- **Edit:** motion blur (Light, Medium or Heavy), the photo in black and white (Soft or Hard contrast), and film grain (Light, Medium or Heavy), over the photo alone.
+- **Edit:** motion blur (Light, Medium or Heavy; of the whole photo, or of the background with the subject sharp), the photo in black and white (Soft or Hard contrast), and film grain (Light, Medium or Heavy), over the photo alone.
 - **Metadata:** see what the original carries, and remove it when you export.
 
 It opens JPEG, PNG and DNG. For a DNG it uses the full-size JPEG the camera stored inside it.
@@ -47,6 +47,7 @@ A push to `main` deploys to Cloudflare Pages. Bump `VERSION` in `sw.js` with eve
 
 ## Credits
 
+- Finds a photo's subject with [U²-Net](https://github.com/xuebinqin/U-2-Net) (Apache 2.0) on [ONNX Runtime](https://onnxruntime.ai) (MIT), on your device.
 - Built with [React](https://react.dev) and [exifr](https://github.com/MikeKovarik/exifr) (both MIT).
 - Set in [Inter](https://rsms.me/inter/), [JetBrains Mono](https://www.jetbrains.com/lp/mono/) and [Vazirmatn](https://github.com/rastikerdar/vazirmatn) (SIL Open Font License 1.1).
 - Place names © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
