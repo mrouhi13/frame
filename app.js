@@ -92,6 +92,7 @@
   const steps = (v, names) => [0, 0.5, 1, 1.5].map((f, i) => ({ id: String(+(v * f).toFixed(2)), label: names[i] }));
   const REPO = 'https://github.com/mrouhi13/frame';
   // The sheet's faces and their titles.
+  const PAGES = ['Paper', 'Caption']; // Layout's pages for a frame
   const SHEETS = { export: 'Export', info: 'Photo info', settings: 'Settings' };
   const EXPOSURE_PROGRAMS = { 1: 'Manual', 2: 'Program', 3: 'Aperture priority', 4: 'Shutter priority', 5: 'Creative', 6: 'Action', 7: 'Portrait', 8: 'Landscape' };
   const METERING = { 1: 'Average', 2: 'Centre-weighted', 3: 'Spot', 4: 'Multi-spot', 5: 'Pattern', 6: 'Partial' };
@@ -517,7 +518,7 @@
     const [pose, setPose] = useState(UPRIGHT); // the photo turned q quarter turns clockwise, then mirrored
     const [look, setLook] = useState('frame'); // Style: 'frame' (the print in its frame), 'slice', or 'none' (Photo only: the photo alone)
     const [slice, setSlice] = useState(SLICES); // while look is 'slice': its columns (2 to 20), each image's shape ('' for the crop's) and where they lie along the crop (0 to 1)
-    const [area, setArea] = useState('all'); // what it blurs: 'all', or 'back', everything but the subject
+    const [area, setArea] = useState('all'); // what it blurs: 'all', 'back', everything but the subject, or 'subject', it alone
     const [found, setFound] = useState(null); // the last photo's subject: { id, cv }, its mask at the preview's size, white on it (cv null: none found)
     const [bw, setBw] = useState('off'); // Black and white (BWS), the photo whatever its Style
     const [blur, setBlur] = useState('none'); // Motion blur (BLURS), of the photo whatever its Style
@@ -529,7 +530,7 @@
     const [notice, setNotice] = useState(null);
     const [dragging, setDragging] = useState(false);
     const [size, setSize] = useState(0);
-    const [part, setPart] = useState('paper'); // Layout's list for a frame: its paper, or its caption
+    const [page, setPage] = useState(0); // Layout's page for a frame: its paper (0), or its caption (1)
     const [before, setBefore] = useState(false); // Edit: the photo held, shown without its filters
     const [tab, setTab] = useState('crop'); // a photo opens in Crop
     const previewing = useRef(false); // preview, as an export that ends reads it
@@ -644,7 +645,7 @@
     // The photo's edits, as they are kept, and put back.
     const edits = { crop, pose, look, slice, blur, area, hdf, halation, bw, grain, tab };
     const restore = (was) => {
-      setCrop(was.crop); setPose(Object.assign({}, UPRIGHT, was.pose)); setLook(was.look); setSlice(Object.assign({}, SLICES, was.slice)); setTab(was.tab); setMode('crop'); setPart('paper');
+      setCrop(was.crop); setPose(Object.assign({}, UPRIGHT, was.pose)); setLook(was.look); setSlice(Object.assign({}, SLICES, was.slice)); setTab(was.tab); setMode('crop');
       setBlur(was.blur || 'none'); setArea(was.area || 'all'); setHdf(was.hdf || 'none'); setHalation(was.halation || 'none'); setBw(was.bw || 'off'); setGrain(was.grain || 'none');
     };
     // was: the edits kept with this photo at the last launch (kept, above), to open where it was left.
@@ -675,7 +676,7 @@
         // so a set of photos comes out alike. Camera and Format stay too.
         setCrop({ ratio: 'orig', portrait: p.H > p.W, zoom: 1, cx: p.W / 2, cy: p.H / 2 });
         setPose(UPRIGHT);
-        setLook('frame'); setSlice(SLICES); setBlur('none'); setArea('all'); setHdf('none'); setHalation('none'); setBw('off'); setGrain('none'); setTab('crop'); setPart('paper'); setMode('crop'); setPlace(''); setLineEdit(null);
+        setLook('frame'); setSlice(SLICES); setBlur('none'); setArea('all'); setHdf('none'); setHalation('none'); setBw('off'); setGrain('none'); setTab('crop'); setMode('crop'); setPlace(''); setLineEdit(null);
         // Remove metadata goes back on: turned off for one photo, it must not quietly keep the next one's location.
         set('clean', DEFAULTS.clean);
         looked.current = null; // even if this photo is never looked up (no GPS), the last one's answer can't land
@@ -798,7 +799,7 @@
           && was.pose && [0, 1, 2, 3].includes(was.pose.q) && Object.keys(LIMIT).every((k) => was.pose[k] == null || (Number.isFinite(was.pose[k]) && Math.abs(was.pose[k]) <= LIMIT[k]))
           && ['frame', 'slice', 'none'].includes(was.look) && was.slice && was.slice.cols >= 2 && was.slice.cols <= 20
           && (!was.slice.shape || SHAPES.some((x) => x.join(':') === was.slice.shape)) && (was.slice.at == null || (was.slice.at >= 0 && was.slice.at <= 1))
-          && (was.blur == null || BLURS.some(([id]) => id === was.blur)) && [undefined, 'all', 'back'].includes(was.area)
+          && (was.blur == null || BLURS.some(([id]) => id === was.blur)) && [undefined, 'all', 'back', 'subject'].includes(was.area)
           && (was.hdf == null || HDFS.some(([id]) => id === was.hdf)) && (was.halation == null || HALATIONS.some(([id]) => id === was.halation))
           && (was.bw == null || BWS.some(([id]) => id === was.bw)) && (was.grain == null || GRAINS.some(([id]) => id === was.grain)) // none in an older copy's
           && TOOLS.some((t) => t.id === was.tab) && typeof was.place === 'string' && (was.lineEdit === null || typeof was.lineEdit === 'string');
@@ -901,9 +902,9 @@
     // Grain, in the photo's pixels (null when None): sized by the whole crop, so slices take the same grain.
     const grained = L && F.grainFor(grain, L.u);
     const reach = photo ? F.blurFor(blur, pic) : 0; // how far the blur reaches to each side, in the photo's pixels (0: None)
-    // Background: the subject is found once for the photo, on the device (subject.js), and stays sharp. Until then the print
+    // Background, Subject: the subject is found once for the photo, on the device (subject.js), and stays sharp, or is what blurs. Until then the print
     // shows the whole photo blurred, and Export waits.
-    const seek = reach && area === 'back' ? photo.id : null, got = seek !== null && found && found.id === seek, sharp = got ? found.cv : null, finding = seek !== null && !sharp;
+    const seek = reach && area !== 'all' ? photo.id : null, got = seek !== null && found && found.id === seek, sharp = got ? found.cv : null, finding = seek !== null && !sharp, cut = sharp && area; // cut: which side of it blurs, or null
     useEffect(() => {
       if (!finding) return;
       const none = () => { setArea('all'); say({ icon: 'alert', title: 'No subject found.', note: 'The whole photo is blurred.' }); };
@@ -934,13 +935,13 @@
     const keeps = !!photo && !opts.clean && (lossless || photo.carries);
     const cropView = tab === 'crop' && !preview;
     const filtered = !!(reach || F.HDF[hdf] || F.HALATION[halation] || grained || toned);
-    const key = L ? JSON.stringify([cropped, L.W, L.H, L.ox, L.oy, L.b, L.crop, L.lines, L.r, look, opts.paper, opts.clean, opts.format, opts.quality, slice, pose, blur, !!sharp, hdf, halation, bw, grain, photo.id]) : '';
+    const key = L ? JSON.stringify([cropped, L.W, L.H, L.ox, L.oy, L.b, L.crop, L.lines, L.r, look, opts.paper, opts.clean, opts.format, opts.quality, slice, pose, blur, cut, hdf, halation, bw, grain, photo.id]) : '';
     // The print draws a blurred photo from one blurred copy of the whole of it, turned and corrected (streaked), made again
     // only when the blur or the pose changes, so a drag costs nothing more; the crop view doesn't show it. Let go as shot is.
     const st = streakCache.current;
     const streaks = () => {
       if (st.space !== photo.colorSpace) Object.assign(st, { cv: document.createElement('canvas'), space: photo.colorSpace, key: '' });
-      const k = [photo.id, reach, pic.m, pic.h, !!sharp].join();
+      const k = [photo.id, reach, pic.m, pic.h, cut].join();
       if (st.key !== k) {
         st.key = '';
         st.cv.width = Math.round(pic.W * photo.sf); st.cv.height = Math.round(pic.H * photo.sf);
@@ -958,7 +959,7 @@
           mask = on(cv, { preview: sharp, W: photo.W, H: photo.H }, fixed);
           if (fixed) fixed.width = 0; // freed at once, as iOS frees late
         }
-        F.streakAll(on(st.cv, photo, shot), photo.colorSpace, Math.round(reach * photo.sf), mask);
+        F.streakAll(on(st.cv, photo, shot), photo.colorSpace, Math.round(reach * photo.sf), mask, area === 'subject');
         if (mask) mask.canvas.width = 0;
         st.key = k;
       }
@@ -974,7 +975,7 @@
       if (!steps.length) return null;
       let src = null;
       const maps = steps.map(([make, step]) => {
-        const was = glowCache.current[make.name], key = [photo.id, step, reach, pic.m, pic.h, !!sharp].join();
+        const was = glowCache.current[make.name], key = [photo.id, step, reach, pic.m, pic.h, cut].join();
         if (was && was.key === key) return was.cv;
         src = src || (reach ? streaks() : shot);
         if (!src) {
@@ -1261,13 +1262,21 @@
     }, [photo, key, size]);
     // What a choice brings into its tool (a Style's groups, a mode's control) fades in where it stands; nothing moves.
     const enter = (sel) => still() || document.querySelectorAll(sel).forEach((n) => n.animate([{ opacity: 0, offset: 0 }], { duration: dur('base'), easing: curve('out') }));
+    // Layout's two pages for a frame scroll sideways and snap (app.css), so a swipe is the system's own, starts on any
+    // control and never taps it. The scroll says which page is on; a new photo or Style starts at the first.
+    const pages = useRef(null);
+    const onPages = (e) => { const el = e.currentTarget; if (el.clientWidth) setPage(Math.round(el.scrollLeft / el.clientWidth)); };
+    const toPage = (i) => pages.current.scrollTo({ left: i * pages.current.clientWidth, behavior: still() ? 'instant' : 'smooth' });
+    useLayoutEffect(() => { setPage(0); if (pages.current) pages.current.scrollLeft = 0; }, [photo, look]);
+    // A hidden tool can lose its scroll: back on Layout, the page left is the page shown.
+    useLayoutEffect(() => { if (tab === 'frame' && pages.current) pages.current.scrollLeft = page * pages.current.clientWidth; }, [tab]);
     // Another Style. Photo only has nothing to set, so its panel is short and Style moves down to the tab bar (app.css): it
     // slides there and back beside the photo's own travel, rather than jumping from under the finger.
     const toLook = (v) => {
       if (v === look) return;
       const el = document.querySelector('.tool--frame'), top = el.getBoundingClientRect().top;
       travel(() => setLook(v));
-      enter('.tool--frame > .group');
+      enter('.tool--frame > :is(.group, .pages)');
       const dy = top - el.getBoundingClientRect().top;
       if (dy && !still()) el.animate([{ transform: 'translateY(' + dy + 'px)' }, { transform: 'none' }], { duration: dur('push'), easing: curve('ios') });
     };
@@ -1390,7 +1399,7 @@
           files = [];
           for (let i = 0; i < jobs.length; i++) {
             const blob = await F.exportImage(photo.img, jobs[i], opts.paper, photo.colorSpace, photo.icc, {
-              format: opts.format, quality: QUALITY[opts.quality], full: opts.quality === 'high', exif: out.exif, pic, blur: reach, keep: sharp && { src: sharp, sf: photo.sf }, grain: grained, bw: toned, glow, stopped, onProgress: (p) => setProgress((i + p) / jobs.length),
+              format: opts.format, quality: QUALITY[opts.quality], full: opts.quality === 'high', exif: out.exif, pic, blur: reach, keep: sharp && { src: sharp, sf: photo.sf, moves: area === 'subject' }, grain: grained, bw: toned, glow, stopped, onProgress: (p) => setProgress((i + p) / jobs.length),
             });
             if (stopped()) return;
             files.push(new File([blob], out.names[i] + '.' + ext, { type }));
@@ -1626,35 +1635,30 @@
           // It opens under its filter as that is turned on, and folds away as it is turned off (app.css).
           h('div', { className: 'fold' + (blur === 'none' ? '' : ' is-open'), inert: blur === 'none' ? '' : undefined }, h('div', null, h('div', { className: 'line' }, title('Blur area'), h(Seg, {
             label: 'Blur area', value: area, onChange: setArea,
-            options: [{ id: 'all', label: 'Whole photo' }, { id: 'back', label: finding ? 'Finding…' : 'Background' }],
+            options: [['all', 'All'], ['back', 'Background'], ['subject', 'Subject']].map(([id, label]) => ({ id, label: finding && id === area ? 'Finding…' : label })),
           })))),
           filter('Diffusion', hdf, setHdf, HDFS, 'Highlight diffusion'),
           filter('Halation', halation, setHalation, HALATIONS),
           filter('Grain', grain, setGrain, GRAINS)),
 
-        // What the post is: its Style (the frame with its caption, slices, or none) and its Shape; then, for a frame, Paper
-        // (Border, Colour, Corners) or Caption (Camera, Place, Byline), both at once where there is room (app.css).
+        // What the post is: its Style (the frame with its caption, slices, or none); then, for a frame, two pages to swipe
+        // between, Paper (Shape, Border, Colour, Corners) and Caption (Camera, Place, Byline), with a dot for each under them; both
+        // in one list, with no dots, where there is room (app.css).
         tool('frame',
           h('div', { key: 'style', className: 'line' }, title('Style'), h(Seg, {
             label: 'Style', value: look, onChange: toLook,
             // Photo only ('none'): no style, the photo alone, for whoever only wants its metadata out.
             options: [{ id: 'frame', label: 'Frame' }, { id: 'slice', label: 'Slice' }, { id: 'none', label: 'Photo only' }],
           })),
-          // Shape: what is posted, in one place for a frame (its paper grows to it, drawn as paper round the photo) and for
-          // slices (each image, drawn alone). Off follows the crop. Photo only is the crop itself, so it has none.
-          look !== 'none' && h('div', { key: 'shape', className: 'line' }, title('Shape'), look === 'frame' ? h(Tiles, {
-            key: 'frame', label: 'Shape of the frame', value: opts.fit, onChange: (id) => { easeNext(); set('fit', id); },
-            items: FITS.map((id) => ({ id, label: id === 'off' ? 'Off' : id, glyph: h(Glyph, { ratio: id === 'off' ? rect.w / rect.h : id.split(':').reduce((a, b) => a / b), inner: rect.w / rect.h }) })),
-          }) : h(Tiles, {
-            key: 'slice', label: 'Shape of each image', value: shape || 'off', onChange: (id) => { easeNext(); setSlice((c) => Object.assign({}, c, { shape: id === 'off' ? '' : id, at: 0.5 })); },
-            items: [{ id: 'off', label: 'Off', glyph: h(Glyph, { ratio: cropped.w / slice.cols / cropped.h }) }].concat(SHAPES.map(([w, ht]) => ({ id: w + ':' + ht, label: w + ':' + ht, glyph: h(Glyph, { ratio: w / ht }) }))),
-          })),
-          look === 'frame' && h('div', { key: 'part', className: 'line parts' }, h(Seg, {
-            label: 'Frame settings', value: part, onChange: (v) => { if (v !== part) { ReactDOM.flushSync(() => setPart(v)); enter('.tool--frame > .group'); } },
-            options: [{ id: 'paper', label: 'Paper' }, { id: 'caption', label: 'Caption' }],
-          })),
-          ...(look === 'frame' ? [
-            h('div', { key: 'paper', className: 'group' + (part === 'paper' ? '' : ' is-other') },
+          ...(look === 'frame' ? [h('div', { key: 'pages', ref: pages, className: 'pages', onScroll: onPages },
+            h('div', { key: 'paper', className: 'group' },
+              h('h3', { className: 'gr-section-label' }, PAGES[0]),
+              // Shape: what is posted. The paper grows to it, drawn as paper round the photo; Off follows the crop. Slices
+              // have their own, each image drawn alone; Photo only is the crop itself, so it has none.
+              h('div', { key: 'shape', className: 'line' }, title('Shape'), h(Tiles, {
+                key: 'frame', label: 'Shape of the frame', value: opts.fit, onChange: (id) => { easeNext(); set('fit', id); },
+                items: FITS.map((id) => ({ id, label: id === 'off' ? 'Off' : id, glyph: h(Glyph, { ratio: id === 'off' ? rect.w / rect.h : id.split(':').reduce((a, b) => a / b), inner: rect.w / rect.h }) })),
+              })),
               stepLine('border', 'Border', steps(DEFAULTS.border, ['None', 'Thin', 'Medium', 'Thick'])),
               // The paper's colour by its name (the print above shows it); nothing to colour while the photo has nothing around it.
               h('div', { className: 'line' }, title('Colour'), h(Seg, {
@@ -1663,7 +1667,8 @@
               })),
               // Without a border the photo's corners stay square (layout() in frame.js), so Corners doesn't apply.
               stepLine('radius', 'Corners', steps(DEFAULTS.radius, ['Square', 'Small', 'Medium', 'Large']), !opts.border)),
-            h('div', { key: 'print', className: 'group' + (part === 'caption' ? '' : ' is-other') },
+            h('div', { key: 'print', className: 'group' },
+              h('h3', { className: 'gr-section-label' }, PAGES[1]),
               // The camera's name, then its exposure under it; a photo with neither can't print them, so it reads Off, dimmed
               // (the choice stays for the next photo).
               h('div', { className: 'line fitted' }, title('Camera'), h(Seg, {
@@ -1679,9 +1684,13 @@
               // puts the photo's back, as Place's names the place again; dimmed for a photo with neither a date nor a name.
               words('line', 'Byline', line, setLineEdit, lim.line, 'Date · name',
                 h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': lineOwn ? 'Use the photo’s date and credit' : 'No date or credit for this photo', title: lineOwn ? 'Use the photo’s date and credit' : 'No date or credit for this photo', disabled: !lineOwn, onClick: () => { easeNext(); setLineEdit(null); } },
-                  h(Ico, { name: 'sparkles', size: 22 })))),
+                  h(Ico, { name: 'sparkles', size: 22 }))))),
           ] : look === 'slice' ? [
             // The photo alone, cut into columns side by side: a carousel's cut.
+            h('div', { key: 'shape', className: 'line' }, title('Shape'), h(Tiles, {
+              key: 'slice', label: 'Shape of each image', value: shape || 'off', onChange: (id) => { easeNext(); setSlice((c) => Object.assign({}, c, { shape: id === 'off' ? '' : id, at: 0.5 })); },
+              items: [{ id: 'off', label: 'Off', glyph: h(Glyph, { ratio: cropped.w / slice.cols / cropped.h }) }].concat(SHAPES.map(([w, ht]) => ({ id: w + ':' + ht, label: w + ':' + ht, glyph: h(Glyph, { ratio: w / ht }) }))),
+            })),
             h('div', { key: 'cut', className: 'group' },
               h('div', { className: 'line' }, title('Slices'),
                 h(Ruler, { label: 'Slices', unit: '', min: 2, max: 20, step: 1, px: 28, home: SLICES.cols, value: slice.cols, onChange: (v) => setSlice((c) => Object.assign({}, c, { cols: v })) })),
@@ -1691,7 +1700,10 @@
             // Export says (the lossless path).
             h('div', { key: 'none', className: 'group' },
               h('p', { className: 'gr-fineprint line__note' }, 'Exports the photo alone, with no frame.')),
-          ]))),
+          ])),
+        // The pages' dots, as the Home Screen's: a tap on one goes to its page, for a mouse and the keyboard too.
+        tab === 'frame' && look === 'frame' && h('div', { className: 'dots', role: 'group', 'aria-label': 'Frame settings' },
+          PAGES.map((name, i) => h('button', { key: name, type: 'button', 'aria-label': name, title: name, 'aria-current': page === i ? 'page' : undefined, onClick: () => toPage(i) })))),
 
       // The tab bar: the tools in a floating pill, the current one an inverse pill with its name; then
       // Export, the one way out: it opens the Export sheet; once iOS wants a fresh tap, it shares the files waiting at once.

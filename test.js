@@ -52,6 +52,13 @@ const F = globalThis.Frame;
   const half = row([0, 0, 200, 0, 0]);
   F.streak(half, 5, 1, 2, row([0, 0, 127.5, 0, 0]));
   assert.ok(half[8] > 100 && half[8] < 200 && half[0] > 0, half.join());
+  // Or the subject moves: it trails past its outline, thinner than on it, takes none of the background's colour, and
+  // what its trail doesn't reach stays as it was.
+  const moved = row([90, 10, 90, 90, 200, 200, 90, 90, 10, 90]);
+  F.streak(moved, 10, 1, 2, row([0, 0, 0, 0, 255, 255, 0, 0, 0, 0]), true);
+  const m = Array.from(moved).filter((_, i) => i % 4 === 0);
+  assert.deepEqual([m[0], m[1], m[4], m[5], m[8], m[9]], [90, 10, 200, 200, 10, 90]);
+  assert.ok(m[2] > 90 && m[3] > m[2] && m[3] < 200, m.join());
   assert.equal(F.blurFor('none', { W: 6000, H: 4000 }), 0);
   assert.equal(F.blurFor('medium', { W: 6000, H: 4000 }), 114);
   assert.equal(F.blurFor('medium', { W: 4000, H: 6000 }), 114);

@@ -619,7 +619,9 @@
   // shortcut: so a see-through PNG's shape stays sharp; blur the alpha too if one ever shows it.
   // keep (RGBA too, its red): how much of each pixel stays sharp, the subject's. The mean leaves that much of it out, so a
   // subject's colours don't streak into the background around it, and the pixel itself keeps that much of its own.
-  function streak(px, w, h, reach, keep = null) {
+  // moves: the subject is what blurs, and the rest stays sharp: its mean is the subject's alone, and it trails over the
+  // background past its outline, as thick as the share of the length it fills there, as a thing that moved does.
+  function streak(px, w, h, reach, keep = null, moves = false) {
     if (!light) {
       const lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), gam = (v) => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
       light = [Float64Array.from({ length: 256 }, (_, i) => Math.round(lin(i / 255) * 65535)), Uint8Array.from({ length: 65536 }, (_, i) => Math.round(gam(i / 65535) * 255))];
@@ -628,7 +630,7 @@
     for (let y = 0; y < h; y++) {
       const o = 4 * w * y;
       for (let i = 0; i < 4 * w; i += 4) {
-        const a = row[i + 3] = px[o + i + 3] * (keep ? 255 - keep[o + i] : 255);
+        const a = row[i + 3] = px[o + i + 3] * (!keep ? 255 : moves ? keep[o + i] : 255 - keep[o + i]);
         row[i] = up[px[o + i]] * a; row[i + 1] = up[px[o + i + 1]] * a; row[i + 2] = up[px[o + i + 2]] * a;
       }
       let r = 0, g = 0, b = 0, a = 0; // the window's sums: whole numbers, so nothing drifts along a row
@@ -636,8 +638,8 @@
         const next = 4 * (x + reach), last = 4 * (x - reach - 1), i = o + 4 * x;
         if (next < 4 * w) { r += row[next]; g += row[next + 1]; b += row[next + 2]; a += row[next + 3]; }
         if (last >= 0) { r -= row[last]; g -= row[last + 1]; b -= row[last + 2]; a -= row[last + 3]; }
-        if (x < 0 || !px[i + 3] || !a) continue; // nothing there, or nothing but subject around
-        const k = keep ? keep[i] / 255 : 0;
+        if (x < 0 || !px[i + 3] || !a) continue; // nothing there, or nothing around that blurs
+        const k = !keep ? 0 : moves ? 1 - Math.max(keep[i] / 255, a / (65025 * (2 * reach + 1))) : keep[i] / 255; // 65025: 255 twice, solid and all subject
         px[i] = down[(r / a + 0.5) | 0] * (1 - k) + px[i] * k;
         px[i + 1] = down[(g / a + 0.5) | 0] * (1 - k) + px[i + 1] * k;
         px[i + 2] = down[(b / a + 0.5) | 0] * (1 - k) + px[i + 2] * k;
@@ -645,16 +647,16 @@
     }
   }
   // Everything on ctx's canvas blurred, its pixels read and put back in its own colour space. kept: a ctx as large, white
-  // where the subject stays sharp, or null.
-  function streakAll(ctx, colorSpace, reach, kept = null) {
+  // where the subject is, or null; moves, as streak's.
+  function streakAll(ctx, colorSpace, reach, kept = null, moves = false) {
     const { width, height } = ctx.canvas, d = ctx.getImageData(0, 0, width, height, { colorSpace });
-    streak(d.data, width, height, reach, kept && kept.getImageData(0, 0, width, height, { colorSpace }).data);
+    streak(d.data, width, height, reach, kept && kept.getImageData(0, 0, width, height, { colorSpace }).data, moves);
     ctx.putImageData(d, 0, 0);
   }
   // draw()'s painter for a blurred export: the part of the crop on ctx's canvas (a strip's rows), painted by `paint` on
   // sc's canvas with what the blur reaches beside it, slices and crops included, then blurred and laid down. keep, on kc's
-  // canvas, paints the same part of the subject's mask, or is null.
-  const blurred = (paint, pic, reach, sc, colorSpace, keep, kc) => (ctx, crop) => {
+  // canvas, paints the same part of the subject's mask, or is null; moves, as streak's.
+  const blurred = (paint, pic, reach, sc, colorSpace, keep, kc, moves) => (ctx, crop) => {
     const { x0, x1, y0, y1 } = onCanvas(ctx, crop), a0 = Math.max(0, x0 - reach), a1 = Math.min(pic.W, x1 + reach);
     if (x1 <= x0 || y1 <= y0) return; // a strip of paper alone
     const on = (c, by) => {
@@ -663,7 +665,7 @@
       by(c, { x: a0, y: y0, w: a1 - a0, h: y1 - y0 });
       return c;
     };
-    streakAll(on(sc, paint), colorSpace, reach, keep && on(kc, keep));
+    streakAll(on(sc, paint), colorSpace, reach, keep && on(kc, keep), moves);
     ctx.drawImage(sc.canvas, x0 - a0, 0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
   };
 
@@ -1256,8 +1258,8 @@
   }
 
   // Full-resolution export of L, drawn in strips (iOS caps a canvas near 16.7 MP; exports reach 35) and encoded as they come.
-  // o: { format: 'png' | 'jpeg', quality, full (JPEG 4:4:4), exif, pic, blur (blurFor()'s), keep ({ src, sf }, the subject's
-  // mask over the photo, white where the blur leaves it sharp, or null), grain, bw and glow (as draw's), onProgress(done 0..1),
+  // o: { format: 'png' | 'jpeg', quality, full (JPEG 4:4:4), exif, pic, blur (blurFor()'s), keep ({ src, sf, moves }, the
+  // subject's mask over the photo, white on it, and whether it is what blurs, or null), grain, bw and glow (as draw's), onProgress(done 0..1),
   // stopped() (asked between pieces: true ends the export with an error) }
   async function exportImage(img, L, paper, colorSpace, icc, o = {}) {
     // Multiples of 64, a piece's rows. A filter works through each strip with the page held still, half a second for 512 rows
@@ -1277,7 +1279,7 @@
     if (o.blur) paint = blurred(paint || ((c, r) => plain(c, img, 1, r, pic.m)), pic, o.blur, side.getContext('2d', { colorSpace, willReadFrequently: true }), colorSpace,
       // The whole mask, clipped by the canvas: cut to each strip it would be stretched anew, and show the joins.
       o.keep && (pic.h ? tiles(o.keep.src, pic, colorSpace, o.keep.sf) : (c) => { c.transform(...pic.m); c.drawImage(o.keep.src, 0, 0, o.keep.src.width / o.keep.sf, o.keep.src.height / o.keep.sf); }),
-      mask.getContext('2d', { colorSpace, willReadFrequently: true }));
+      mask.getContext('2d', { colorSpace, willReadFrequently: true }), o.keep && o.keep.moves);
     async function* strips() {
       for (let y = 0; y < L.H; y += STRIP) {
         ctx.setTransform(1, 0, 0, 1, 0, -y);

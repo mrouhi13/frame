@@ -214,21 +214,43 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
    list scrolls past 36% of the screen, so the photo stays large enough to judge. */
 .tool--edit { height: auto; max-height: max(var(--tool-h), 36dvh); gap: var(--space-4); }
 /* The Layout tool holds one height for a frame and for slices, so its controls never move under the finger: a frame's list
-   (Style, Shape's tiles, Paper or Caption, and that part's three lines), scrolling on a small phone. Photo only has
+   (Style, and the taller page's Shape tiles and three lines), scrolling on a small phone. Photo only has
    nothing to set, so there it hugs Style and its note and the photo takes the room (toLook in app.js slides it). */
-.tool--frame { gap: var(--space-4); height: min(300px, 40dvh); }
+.tool--frame { gap: var(--space-4); height: min(288px, 40dvh); }
 .tool--frame.is-bare { height: auto; }
 .tool--frame .tile { gap: 2px; padding: var(--space-4) 0; }
 .group { display: flex; flex-direction: column; gap: var(--space-4); }
-.group.is-other { display: none; }
-.parts { margin-top: var(--space-4); }
+/* A frame's two pages side by side, a swipe apart, each under its name. They run to the screen's edges, as the tool does. */
+.pages { display: flex; align-items: flex-start; margin: 0 calc(-1 * var(--gutter)); overflow: auto hidden; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; touch-action: pan-x pan-y; scrollbar-width: none; }
+.pages::-webkit-scrollbar { display: none; }
+.pages > .group { flex: 0 0 100%; min-width: 0; box-sizing: border-box; padding: 0 var(--gutter); scroll-snap-align: start; scroll-snap-stop: always; }
+.pages .gr-section-label { margin: var(--space-8) 0 0; padding: 0; }
+/* Their dots hold still at the tool's foot, 28px of it kept clear of the lines (the mask ends above it); the tool is as
+   tall in all as with slices. */
+.panel { position: relative; }
+.dots { position: absolute; inset: auto 0 8px; display: flex; justify-content: center; height: 20px; pointer-events: none; }
+.dots button { position: relative; display: grid; align-items: center; width: 44px; height: 20px; margin: 0; padding: 0 5px; border: 0; background: none; cursor: pointer; pointer-events: auto; }
+.dots button:first-child { justify-items: end; }
+.dots button::before { content: ""; width: 7px; height: 7px; border-radius: var(--radius-full); background: var(--ink); opacity: .3; transition: opacity var(--dur-base) var(--ease-out); }
+.dots button[aria-current]::before { opacity: 1; }
+.dots button::after { content: ""; position: absolute; inset: -8px 0; }
+.tool--frame:has(.pages) {
+  height: min(272px, 40dvh - 16px); padding-bottom: 40px;
+  -webkit-mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - 44px), transparent calc(100% - 28px));
+  mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - 44px), transparent calc(100% - 28px));
+}
 /* Style's names stay on one line at 375px. */
 .tool--frame > .line .gr-seg__opt { padding: 0 var(--space-4); white-space: nowrap; }
-/* An iPad and a desk have the room for both parts: one list, 12px more between them, and nothing to switch. */
+/* An iPad and a desk have the room for both pages: one list, 12px more between them, and nothing to swipe. */
 @media (min-width: 740px) and (min-height: 700px) {
   .tool--frame:not(.is-bare) { height: 416px; }
-  .tool--frame > .parts { display: none; }
-  .group, .group.is-other { display: flex; margin-top: var(--space-12); }
+  .group { margin-top: var(--space-12); }
+  .pages { display: block; margin: 0; overflow: visible; }
+  .pages > .group { padding: 0; }
+  .pages .gr-section-label, .dots { display: none; }
+  .tool--frame:has(.pages) { height: 416px; padding-bottom: var(--space-24);
+    -webkit-mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - var(--space-24)), transparent);
+    mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - var(--space-24)), transparent); }
 }
 .tool:not(.is-current) { display: none; }
 .tool.is-current { animation: tool-in var(--dur-base) var(--ease-out); }
@@ -572,6 +594,9 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
   .is-empty .stage { margin-right: var(--gutter); }
   .panel { max-width: none; min-height: 0; padding: var(--space-16) var(--gutter) 0 0; }
   .tool { height: auto; max-height: 100%; margin: 0; padding: 0 0 var(--space-24); }
+  .pages { margin: 0 -4px; }
+  .pages > .group { padding: 0 4px; }
+  .tool--frame:has(.pages) { height: auto; }
   .dock { max-width: none; padding-left: 0; }
 }
 /* Preview: the output alone, as large as the screen allows inside the safe areas. A tap anywhere (its hint line too) or Esc leaves it.
