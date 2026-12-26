@@ -25,8 +25,7 @@
   --font-mono: "JetBrains Mono", Vazirmatn, "SF Mono", ui-monospace, Menlo, monospace;
   /* The floating side panels: one gap above and below, clear of the status bar and home indicator. */
   --float-y: calc(16px + max(var(--sa-t), var(--sa-b)));
-  /* The Frame panel's one height, whatever its Style, so its controls never move under the finger: 30% of the screen,
-     181px to 247px. Its list scrolls. */
+  /* A tool's height where it scrolls, on a small phone. */
   --tool-h: clamp(181px, 30dvh, 247px);
 }
 /* The edge a white knob needs to be found on a white surface (3:1, WCAG 1.4.11): Faint Ink on Light. On Dark the white
@@ -62,7 +61,7 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; text-wrap: pre
 body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 :is(input, textarea) { -webkit-user-select: text; user-select: text; }
 
-/* An editor: the top band (the photo's name, Photo info and Close, or Settings), the output's size, the photo as
+/* An editor: the top band (the photo's name, New photo, Photo info, Settings), the output's size, the photo as
    large as the room allows, the current tool, then the tab bar. Nothing scrolls but the tool. */
 .app {
   display: grid; height: 100%; max-width: 760px; margin: 0 auto; box-sizing: border-box;
@@ -74,11 +73,11 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 }
 
 /* The top band, as a top-level page's: the display title 4px inside the gutter (20px from the edge on a phone, 36px wide), centred on the 52px band,
-   and the icon buttons on the trailing edge: Settings, then Photo info and Close once a photo is open. */
+   and the icon buttons on the trailing edge: New photo and Photo info once a photo is open, then Settings, always at the end. */
 .top { grid-area: top; display: flex; align-items: center; gap: var(--space-12); height: 52px; padding: 0 var(--gutter) 0 calc(var(--gutter) + var(--space-4)); }
 .top h1 { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 28px/34px var(--font-sans); letter-spacing: -.02em; }
 .top__actions { display: flex; gap: var(--space-8); }
-/* What comes and goes with a photo fades in as it does: its name (Frame without one), Photo info and Close, the dock. */
+/* What comes and goes with a photo fades in as it does: its name (Frame without one), New photo and Photo info, the dock. */
 .top h1, .top__actions > *, .dock { animation: fade-in var(--dur-base) var(--ease-out); }
 /* The meta line under the title: the output's size in mono (Export's sheet has the full readout). */
 .meta { grid-area: meta; min-height: 16px; margin: var(--space-4) 0 0; padding: 0 calc(var(--gutter) + var(--space-4)); overflow: hidden; font: 400 11px/16px var(--font-mono); letter-spacing: 0; color: var(--ink-muted); text-overflow: ellipsis; white-space: nowrap; }
@@ -172,6 +171,9 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .crop-pills > .crop-pill.is-off { position: absolute; bottom: 0; }
 .crop-pills:not(:has(> .crop-pill:not(.is-off))) > .crop-pill { position: relative; }
 
+/* Edit's: how to compare, then what is held, at the photo's top edge, clear of the finger. */
+.compare-pill { top: calc(var(--above, 0%) + var(--space-12)); translate: -50% 0; padding: var(--space-6) var(--space-12); animation: fade-in var(--dur-base) var(--ease-out); }
+
 /* Dropping a file anywhere opens it. */
 .drop {
   position: fixed; inset: calc(var(--sa-t) + 8px) calc(var(--sa-r) + 8px) calc(var(--sa-b) + 8px) calc(var(--sa-l) + 8px); z-index: 20;
@@ -200,16 +202,34 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
    where the drawing changes anyway: its modes' controls are one height (the ruler as tall as the ratio tiles, 74px),
    so a mode moves nothing above it and the crop view holds still. */
 .tool--crop { height: auto; gap: var(--space-8); }
-.tool--crop > .ruler { box-sizing: border-box; min-height: 74px; align-content: center; }
+.tool--crop .ruler { box-sizing: border-box; min-height: 74px; align-content: center; }
+/* Perspective's ruler, with which way it leans beside it. */
+.lean { display: flex; align-items: center; gap: var(--space-8); }
+.lean > .ruler { flex: 1; min-width: 0; }
+.lean > .seg { flex: none; width: 96px; }
+.lean .gr-seg { height: var(--size-control); }
+.lean .gr-seg__opt svg { display: block; margin: auto; }
+.ruler__name { margin-right: 1ch; color: var(--ink-muted); }
 /* Edit's lines hug it too, one for each filter, so all show at once and the photo takes the room. On a small phone the
    list scrolls past 36% of the screen, so the photo stays large enough to judge. */
 .tool--edit { height: auto; max-height: max(var(--tool-h), 36dvh); gap: var(--space-4); }
-/* The Layout tool is one list: 12px between its lines' controls, 24px between its groups (Style; the paper; what it
-   prints). */
-.tool--frame { gap: var(--space-4); height: calc(var(--tool-h) + var(--tool-x, 0px)); }
-.group { display: flex; flex-direction: column; gap: var(--space-4); margin-top: var(--space-12); }
-/* Tiles fill their line edge to edge, so the line adds the 4px a 36px control has above and below it in its 44px. */
-.tool--frame .line:has(> .tiles) { padding-block: var(--space-4); }
+/* The Layout tool holds one height for a frame and for slices, so its controls never move under the finger: a frame's list
+   (Style, Shape's tiles, Paper or Caption, and that part's three lines), scrolling on a small phone. Photo only has
+   nothing to set, so there it hugs Style and its note and the photo takes the room (toLook in app.js slides it). */
+.tool--frame { gap: var(--space-4); height: min(300px, 40dvh); }
+.tool--frame.is-bare { height: auto; }
+.tool--frame .tile { gap: 2px; padding: var(--space-4) 0; }
+.group { display: flex; flex-direction: column; gap: var(--space-4); }
+.group.is-other { display: none; }
+.parts { margin-top: var(--space-4); }
+/* Style's names stay on one line at 375px. */
+.tool--frame > .line .gr-seg__opt { padding: 0 var(--space-4); white-space: nowrap; }
+/* An iPad and a desk have the room for both parts: one list, 12px more between them, and nothing to switch. */
+@media (min-width: 740px) and (min-height: 700px) {
+  .tool--frame:not(.is-bare) { height: 416px; }
+  .tool--frame > .parts { display: none; }
+  .group, .group.is-other { display: flex; margin-top: var(--space-12); }
+}
 .tool:not(.is-current) { display: none; }
 .tool.is-current { animation: tool-in var(--dur-base) var(--ease-out); }
 /* The top edge's fade, tied to the scroll: none at the top, 24px once a row has gone under it, so the edge shows there is
@@ -285,6 +305,9 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 /* A crop ratio's picture: the photo cut that way, its long side 40px, edged in a hairline so a dark photo holds its
    shape on the dark canvas. */
 .thumb-box { display: grid; place-items: center; width: 40px; height: 40px; }
+.thumb-box > * { grid-area: 1 / 1; }
+/* The photo's own ratio, over Original's picture: the media set. */
+.thumb-name { z-index: 1; padding: 0 3px; border-radius: 4px; background: var(--media-scrim); color: var(--on-media); }
 .thumb { display: block; border-radius: 2px; outline: 1px solid var(--line); }
 .tile-thumb { position: absolute; top: 0; left: 0; z-index: 1; pointer-events: none; border-radius: var(--radius-md); background: var(--control);
   transition: transform 420ms var(--ease-spring), width 420ms var(--ease-spring); }
@@ -318,6 +341,14 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 /* Cut short inside the segment, not at its edge, so its tap still reaches past the track (::after, below). */
 .seg-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .fitted .gr-seg__opt:first-child { padding: 0 var(--space-12); }
+/* Blur area's line: opens to its height under Motion blur and folds back to nothing, fading as it goes; folded, it takes
+   back the 4px gap its place in the list would leave. */
+.fold { display: grid; grid-template-rows: 0fr; margin-top: calc(-1 * var(--space-4)); opacity: 0;
+  transition: grid-template-rows var(--dur-panel) var(--ease-out), margin var(--dur-panel) var(--ease-out), opacity var(--dur-base) var(--ease-out); }
+.fold > div { min-height: 0; overflow: hidden; }
+.fold.is-open { grid-template-rows: 1fr; margin-top: 0; opacity: 1; }
+/* Slices' ruler, in its line. */
+.line > .ruler { flex: 1; min-width: 0; padding-block: var(--space-4); }
 /* Edit's titles are its filters' names: their column takes the longest (Black and white, 99px), and the steps share what is
    left by their words, 8px each side on a 375px phone. */
 .tool--edit .line__title { min-width: 7.65em; }
@@ -351,8 +382,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .tab-name > span { min-width: 0; overflow: hidden; white-space: nowrap; }
 [data-on] > .tab-name { grid-template-columns: 1fr; margin-left: var(--space-8); opacity: 1; transition-duration: var(--dur-panel), var(--dur-panel), var(--dur-base); }
 /* Export, the one way out: a pill as tall as the bar, its icon and its name, so it reads as an action and not a tab.
-   While it works its fill sweeps across with the progress and the name gives way to the percentage; it keeps one width
-   throughout, so the dock never moves. */
+   It keeps one width whatever its name, so the dock never moves. */
 .export-btn {
   appearance: none; position: relative; display: flex; align-items: center; justify-content: center; gap: var(--space-8); flex: none;
   min-width: 112px; height: var(--size-row); box-sizing: border-box; padding: 0 var(--space-20) 0 var(--space-16);
@@ -361,12 +391,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 }
 .export-btn:disabled:not(.is-busy) { opacity: .4; cursor: default; }
 .export-btn.is-busy { cursor: default; }
-/* The sweep: an ink wash scaled out from the leading edge, under the words. A transform, so it glides on between the
-   encoder's pieces, and through a strip being drawn, instead of stepping. */
-.export-btn::before { content: ""; position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, var(--ink) 14%, transparent); transform-origin: left; scale: 0 1; }
-.export-btn.is-busy::before { scale: var(--p) 1; transition: scale 200ms linear; }
-.export-btn__pct { font: 500 11px/1 var(--font-mono); font-variant-numeric: tabular-nums; }
-/* Its words change as a press does: Export, the percentage, Share. */
+/* Its word changes as a press does: Export, Share. */
 .export-btn > span { animation: fade-in 150ms var(--ease-out); }
 .lamp { position: absolute; top: 8px; right: 12px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: pulse 1.6s ease-in-out infinite; }
 
@@ -564,9 +589,20 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 /* The way out: one muted line under the print, there once the print has landed. */
 .preview-hint { grid-area: hint; justify-self: center; height: 44px; margin: 0; padding: 0 var(--space-16); border: 0; border-radius: var(--radius-full); background: none;
   color: var(--ink-muted); font: 500 12px/16px var(--font-sans); letter-spacing: .01em; cursor: inherit; animation: fade-in var(--dur-base) var(--ease-out) var(--dur-push) both; }
-/* With Motion off or Reduce Motion the print doesn't travel, so its way out is there at once (the global rule keeps delays). */
-:root[data-motion="off"] .preview-hint { animation: none; }
-@media (prefers-reduced-motion: reduce) { .preview-hint { animation: none; } }
+/* Exporting: the same screen, held until the file is made (Cancel or Esc ends it). What is still to export lies in shade,
+   and the shade slides off the bottom as the rows are done, so the finished print comes out from under it (setProgress in
+   app.js). Over the photo, so the media set. */
+.app.is-export { cursor: default; }
+.shades { position: absolute; inset: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); pointer-events: none; animation: fade-in var(--dur-base) var(--ease-out) var(--dur-push) both; }
+.shade { position: relative; overflow: hidden; }
+.shade > i { position: absolute; inset: 0; box-sizing: border-box; background: var(--media-scrim); border-top: 1px solid var(--on-media); }
+.export-line { grid-area: hint; justify-self: center; display: flex; align-items: center; height: 44px; font: 500 12px/16px var(--font-sans); letter-spacing: .01em; color: var(--ink-muted); animation: fade-in var(--dur-base) var(--ease-out) var(--dur-push) both; }
+/* As wide at 0% as at 100%, so nothing beside it moves. */
+.export-line__pct { display: inline-block; min-width: 4ch; margin-left: var(--space-8); font: 500 11px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); }
+.export-line button { height: 44px; margin: 0; padding: 0 var(--space-16); border: 0; border-radius: var(--radius-full); background: none; color: var(--ink); font: inherit; font-weight: 600; letter-spacing: inherit; cursor: pointer; }
+.export-line button:active { scale: .97; }
+/* With Reduce Motion the print doesn't travel, so its way out is there at once (the global rule keeps delays). */
+@media (prefers-reduced-motion: reduce) { .preview-hint, .shades, .export-line { animation: none; } }
 /* A phone, upright or on its side: the sheet shows its grabber and pulls down to close; Close is
    left to VoiceOver. Matches PHONE in app.js. */
 @media (pointer: coarse) and ((max-width: 739px) or (max-height: 500px)) {
@@ -574,18 +610,13 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
   .s-head .gr-icon-btn { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
-/* Motion off (Settings, or the system's Reduce Motion): everything lands at once; the spinner still turns. */
+/* The system's Reduce Motion: everything lands at once; the spinner still turns. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after, ::backdrop { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
   .gr-spinner { animation-duration: 2.4s !important; animation-iteration-count: infinite !important; }
   /* The empty frame's marks have no reason to wait: they are there from the first frame. */
   .empty__mark path { animation: none; }
 }
-:root[data-motion="off"] *,:root[data-motion="off"] *::before, :root[data-motion="off"] *::after, :root[data-motion="off"] ::backdrop {
-  animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important;
-}
-:root[data-motion="off"] .gr-spinner { animation-duration: 2.4s !important; animation-iteration-count: infinite !important; }
-:root[data-motion="off"] .empty__mark path { animation: none; }
 
 /* Smooth corners, as the print's (smoothRect in frame.js): CSS's squircle at 1.81 times the round radius draws the
    same curve, within 0.2% of the radius. Only where it fits, the sheet, panel, groups, tiles and drop zone: a control

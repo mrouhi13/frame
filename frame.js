@@ -415,13 +415,11 @@
   };
   // The paper's colours, each with its ink: the camera's name in ink, the rest in muted (4.5:1 at least on its paper).
   // One family around a pair: Sky (`blue`, Pantone 5445 C, #b7c9d3 exactly) and Mist (Pantone 5523 C), as light and as
-  // greyed as each other, one leaning blue and one cyan. Frost (`paper`) and Slate (`black`) take the hue halfway between
-  // them (216): Frost a cool white a step under White; Slate matte near-black paper as it prints, so a dark photo keeps
-  // its edge.
+  // greyed as each other, one leaning blue and one cyan. Slate (`black`) takes the hue halfway between them
+  // (216): matte near-black paper as it prints, so a dark photo keeps its edge.
   const PAPERS = {
     white: { bg: '#ffffff', ink: '#0c0c0d', muted: '#5d5d5b' },
     black: { bg: '#20282a', ink: '#eaf0f1', muted: '#979ea0' },
-    paper: { bg: '#e9f1f3', ink: '#121718', muted: '#656d6f' },
     blue: { bg: '#b7c9d3', ink: '#141b20', muted: '#45535c' },
     mist: { bg: '#b6cfd0', ink: '#101818', muted: '#405859' },
   };
@@ -1259,9 +1257,12 @@
 
   // Full-resolution export of L, drawn in strips (iOS caps a canvas near 16.7 MP; exports reach 35) and encoded as they come.
   // o: { format: 'png' | 'jpeg', quality, full (JPEG 4:4:4), exif, pic, blur (blurFor()'s), keep ({ src, sf }, the subject's
-  // mask over the photo, white where the blur leaves it sharp, or null), grain, bw and glow (as draw's), onProgress(done 0..1) }
+  // mask over the photo, white where the blur leaves it sharp, or null), grain, bw and glow (as draw's), onProgress(done 0..1),
+  // stopped() (asked between pieces: true ends the export with an error) }
   async function exportImage(img, L, paper, colorSpace, icc, o = {}) {
-    const STRIP = 512; // a multiple of 16, a JPEG's band
+    // Multiples of 64, a piece's rows. A filter works through each strip with the page held still, half a second for 512 rows
+    // with all of them on; in strips a quarter as tall the progress moves four times as often, and the export takes no longer.
+    const STRIP = o.blur || o.grain || o.bw || o.glow ? 128 : 512;
     const cv = document.createElement('canvas');
     cv.width = L.W;
     cv.height = Math.min(STRIP, L.H);
@@ -1286,6 +1287,7 @@
         for (let s = 0, n = 64 * 4 * L.W; s < rgba.length; s += n) {
           yield rgba.subarray(s, s + n);
           await pause();
+          if (o.stopped && o.stopped()) throw new Error('Export stopped');
         }
         if (o.onProgress && o.format !== 'jpeg') o.onProgress(Math.min(1, (y + STRIP) / L.H));
       }
@@ -1307,7 +1309,7 @@
   function output({ name, src, jpeg, clean, framed, n }) {
     const exif = root.JPEG.exifFrom(clean ? null : src, MARK);
     if (jpeg) return { bytes: withExif(clean ? cleanJPEG(jpeg) : jpeg, exif), names: [name + (clean ? '-clean' : '')] };
-    return { exif, names: Array.from({ length: n }, (_, i) => name + (n > 1 ? '-' + (i + 1) + 'of' + n : framed ? '-frame' : clean ? '-clean' : '')) };
+    return { exif, names: Array.from({ length: n }, (_, i) => name + (n > 1 ? '-' + String(i + 1).padStart(String(n).length, '0') + 'of' + n : framed ? '-frame' : clean ? '-clean' : '')) };
   }
   // The app's mark, every export's EXIF Software: its name and address. A clean file carries it and nothing of the photo.
   const MARK = 'Frame (https://aefmr.app)';

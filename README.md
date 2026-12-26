@@ -11,12 +11,12 @@ It is made for an iPhone or iPad. In Safari, use Share → Add to Home Screen to
 ## What it does
 
 - **Crop:** to the photo's own ratio, 1:1, 4:5, 2:3, 9:16 (or the other way round) or your own; turn it a quarter at a time, mirror it, straighten it, and correct its perspective, vertical and horizontal. Straightening and correcting resample the photo; turns and flips move whole pixels.
-- **Frame:** the print on White, Slate, Frost, Sky or Mist paper, with four border widths and four corner sizes.
-- **Fit:** the frame's paper grows to 1:1, 4:5, 2:3 or 9:16, so the whole print shows. The photo is never cropped.
+- **Frame:** the print on White, Slate, Sky or Mist paper, with four border widths and four corner sizes.
+- **Shape:** the frame's paper grows to 1:1, 4:5, 2:3 or 9:16, so the whole print shows. The photo is never cropped.
 - **Details:** camera (alone, or with its exposure), place, and a byline under the photo. The place is the street and town the photo was taken in, from its location, and can be edited. The byline, "December 2, 2026 · @you", is the photo's date and the photographer named in it, or the name you set once in Settings, and can be retyped. Each detail can be left off, and none ever runs onto a second line.
 - **Caption:** Rows, two mono rows on the frame's edges: the camera and the place, then the exposure and the byline.
-- **Slices:** the photo alone, cut into 2 to 5 equal columns for a carousel, each 1:1, 4:5 or 3:4 if you choose.
-- **None:** no frame and no slices: the photo alone, as cropped and edited; untouched, only its metadata is removed.
+- **Slices:** the photo alone, cut into 2 to 20 equal columns for a carousel, each 1:1, 4:5 or 3:4 if you choose.
+- **Photo only:** no frame and no slices: the photo alone, as cropped and edited; untouched, only its metadata is removed.
 - **Edit:** motion blur (Light, Medium or Heavy; of the whole photo, or of the background with the subject sharp), highlight diffusion (Light, Medium or Heavy: bright areas glow, as with Ricoh's HDF filter), halation (Light, Medium or Heavy: film's red-orange ring around bright lights), the photo in black and white (Soft or Hard contrast), and film grain (Light, Medium or Heavy), over the photo alone.
 - **Metadata:** see what the original carries, and remove it when you export.
 
@@ -27,11 +27,11 @@ It opens JPEG, PNG and DNG. For a DNG it uses the full-size JPEG the camera stor
 - The photo's pixels and colours are never changed, unless you choose Motion blur, Highlight diffusion, Halation, Black and white or Grain. The export is full resolution and keeps the photo's colour profile.
 - Exports carry no metadata (EXIF, GPS, XMP) unless you turn Remove metadata off.
 - If you don't crop, rotate, flip, straighten, correct, add a frame or slice, or choose Motion blur, Highlight diffusion, Halation, Black and white or Grain, and quality is High (or PNG is chosen), the export keeps the original JPEG data byte for byte.
-- Export is JPEG at High, Medium or Low quality, or PNG.
+- Export is JPEG at High or Medium quality, or PNG.
 
 ## Privacy
 
-Everything happens in your browser: no account, no upload, no tracking. The photo you have open is kept on your device, so it is still there when you come back; Close removes it. The one exception: when you open a photo with a GPS position, Frame sends that position to [OpenStreetMap Nominatim](https://nominatim.org) to look up the place name, and again if you tap the locate button beside Place.
+Everything happens in your browser: no account, no upload, no tracking. The photo you have open is kept on your device, so it is still there when you come back; opening another photo replaces it. The one exception: when you open a photo with a GPS position, Frame sends that position to [OpenStreetMap Nominatim](https://nominatim.org) to look up the place name, and again if you tap the locate button beside Place.
 
 ## Development
 
