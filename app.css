@@ -125,11 +125,8 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 /* A mark's copy flying between the empty frame and the photo's corners (bracket in app.js): drawn, and placed as it flies. */
 .empty__mark.is-flying { pointer-events: none; }
 .empty__mark.is-flying path { animation: none; }
-/* A phone on its side 375px tall (an SE, a mini) has under 200px for it above the invitation: the frame steps down to fit. */
+/* A phone on its side 375px tall (an SE, a mini) has little room for it: the frame steps down to fit. */
 @media (orientation: landscape) and (max-height: 400px) { .empty { width: min(100%, 280px); } }
-/* Shorter still (a phone on its side in a browser tab, its bars taking the rest), there is no room for both: the
-   invitation waits until the phone is upright. */
-@media (orientation: landscape) and (max-height: 364px) { .dock:has(> .invite) { display: none; } }
 .empty__title { margin: 0; font: 600 13px/18px var(--font-sans); letter-spacing: 0; }
 .empty__sub { margin: 0 0 var(--space-12); font: 400 12px/16px var(--font-sans); letter-spacing: .01em; color: var(--ink-muted); text-wrap: balance; }
 .loading { display: grid; justify-items: center; gap: var(--space-12); font: 400 12px/16px var(--font-sans); letter-spacing: .01em; color: var(--ink-muted); animation: fade-in var(--dur-base) var(--ease-out) 120ms backwards; }
@@ -152,6 +149,8 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
      curve, not the ease-out, whose first frame alone would take most of a fade. */
   transition: opacity 200ms var(--ease-ios), scale 200ms var(--ease-ios), display 200ms; transition-behavior: allow-discrete;
 }
+/* Layout's, beside the dots it speaks of: on the canvas, not a photo, so in the interface's own colours. */
+.dots > .hint-pill { position: static; translate: none; align-self: center; margin-right: var(--space-4); padding: 3px var(--space-12); background: var(--surface-3); color: var(--ink); font-size: 11px; }
 .hint-pill.is-off { display: none; opacity: 0; scale: .9; pointer-events: none; }
 .hint-pill .gr-icon { flex: none; animation: nudge 1.6s var(--ease-out) 700ms infinite; }
 .hint-pill span > span { display: inline-block; }
@@ -431,8 +430,8 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 /* A failure: its words and its glyph in danger, and it stays until it is tapped away. */
 .notice.is-danger > .gr-icon, .notice.is-danger .notice__title { color: var(--danger); }
 .notice.is-danger { animation: notice-in var(--dur-panel) var(--ease-spring); }
-/* Undo, the one action a notice holds: it stays 10s, so it leaves later. */
-.notice.has-undo { animation: notice-in var(--dur-panel) var(--ease-spring), notice-out 240ms var(--ease-out) 9760ms forwards; }
+/* One to act on (Undo, or the invitation to the Home Screen) stays 10s, so it leaves later. */
+.notice.is-long { animation: notice-in var(--dur-panel) var(--ease-spring), notice-out 240ms var(--ease-out) 9760ms forwards; }
 /* Its way out waits while the pointer, a finger (.is-held) or keyboard focus is on it (Undo stays reachable); its way in
    never does. It takes the finger itself, for a swipe away (swipeAway in app.js). */
 .notice { touch-action: none; }
@@ -441,10 +440,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .notice.is-gone { animation: notice-gone 240ms var(--ease-out) forwards; pointer-events: none; }
 .notice__close { margin: -6px -6px -6px auto; border: 0; background: none; color: var(--ink-muted); }
 .notice__action { margin-left: auto; flex: none; }
-/* The invitation to the Home Screen, in the tab bar's place on the empty screen: a notice that stays until it is
-   dismissed or followed. */
-.invite { display: flex; align-items: center; gap: var(--space-12); width: 100%; box-sizing: border-box; padding: var(--space-12) var(--space-14); border-radius: var(--radius-lg); color: var(--ink); }
-.invite .notice__text { flex: 1; }
+.notice__action + .notice__close { margin-left: calc(-1 * var(--space-6)); }
 /* Words for a screen reader alone. */
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Focus draws no ring, from a tap or the keyboard, as GR III's components (the owner's choice); some phone browsers
@@ -499,6 +495,9 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .s-foot { padding: var(--space-24) var(--space-6) 0; }
 /* Export's head: what it will make, in mono under the title, as the top band's meta line. */
 .s-meta { flex: none; margin: calc(-1 * var(--space-8)) 0 0; padding: 0 var(--space-20) var(--space-12); font: 400 11px/16px var(--font-mono); letter-spacing: 0; color: var(--ink-muted); text-wrap: balance; }
+/* What comes out, at the head of Export's list. */
+.proof { display: grid; justify-items: center; padding: 1px 0 0; }
+.proof canvas { display: block; box-shadow: 0 0 0 1px var(--print-edge); }
 /* Export's actions, pinned under the list, clear of the home indicator; the list above keeps 16px. */
 .s-action { flex: none; display: flex; gap: var(--space-12); padding: var(--space-12) var(--space-16) max(16px, var(--sa-b)); }
 .s-action > * { flex: 1 1 0; } /* Share and Save as wide as each other, or one alone across */
@@ -589,7 +588,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
     grid-template-columns: minmax(0, 1fr) calc(360px + var(--gutter)); grid-template-rows: auto auto minmax(0, 1fr) auto;
     grid-template-areas: "top top" "meta meta" "stage panel" "stage dock";
   }
-  .app.is-empty { grid-template-areas: "top top" "meta meta" "stage stage" ". dock"; }
+  .app.is-empty { grid-template-areas: "top top" "meta meta" "stage stage" "stage stage"; }
   .stage { margin-right: 0; }
   .is-empty .stage { margin-right: var(--gutter); }
   .panel { max-width: none; min-height: 0; padding: var(--space-16) var(--gutter) 0 0; }

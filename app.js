@@ -13,7 +13,7 @@
   // Chromium's install prompt, held for the invitation's Install button (unheld, Chrome's own bar would cover the dock).
   // Caught here, not in the app, so one that comes early isn't missed.
   let installer = null;
-  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installer = e; dispatchEvent(new Event('installer')); });
+  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installer = e; });
   // Only the panels scroll. After a rotation iOS can leave the document panned, and taps then land off what's drawn;
   // a focused field keeps iOS's own scroll so the keyboard doesn't cover it.
   const pin = () => { if ((scrollX || scrollY) && !document.activeElement.matches('input, textarea')) scrollTo(0, 0); };
@@ -40,7 +40,7 @@
   const DEFAULTS = {
     border: 6, radius: F.K.radius, custom: ['4', '3'],
     show: { camera: true, settings: true },
-    clean: true, format: 'jpeg', quality: 'high', appTheme: 'auto', hinted: false, compared: false, fit: 'off', paper: 'white',
+    clean: true, format: 'jpeg', quality: 'high', appTheme: 'auto', hinted: false, compared: false, swiped: false, tapped: false, fit: 'off', paper: 'white',
     artist: '', homeHinted: false,
   };
   // The longest credit that can be set in Settings (and taken from a photo). What the Layout tool's two lines can hold is
@@ -535,7 +535,7 @@
     const [tab, setTab] = useState('crop'); // a photo opens in Crop
     const previewing = useRef(false); // preview, as an export that ends reads it
     const [preview, setPreview] = useState(false); // the output alone, filling the screen; 'export' while it is being exported
-    const [, setSheetOpen] = useState(false); // a render once it shows, so its segment markers measure
+    const [sheetOpen, setSheetOpen] = useState(false); // also a render once it shows, so its segment markers measure
     const [sheetFor, setSheetFor] = useState('settings'); // the one sheet holds Settings, Export or Photo info
     // This copy's version: the service worker's cache is named after it (sw.js), so it needs no second place to bump.
     const [version, setVersion] = useState('');
@@ -613,15 +613,14 @@
       return () => { removeEventListener('dragover', over); removeEventListener('dragleave', leave); removeEventListener('drop', drop); };
     });
     const set = (k, v) => setOpts((o) => Object.assign({}, o, { [k]: v }));
-    // The invitation stays until dismissed, or installed through Chromium's prompt (Safari can't tell when the steps were
-    // followed, so there it stays until dismissed). Chromium's prompt redraws it.
-    const [, setInstallable] = useState(0);
+    // The invitation to the Home Screen waits for the first export that got out (invited), and shows once.
+    const invited = useRef(false);
     useEffect(() => {
-      const on = () => setInstallable((n) => n + 1), done = () => set('homeHinted', true);
-      addEventListener('installer', on); addEventListener('appinstalled', done);
-      return () => { removeEventListener('installer', on); removeEventListener('appinstalled', done); };
+      const done = () => set('homeHinted', true);
+      addEventListener('appinstalled', done);
+      return () => removeEventListener('appinstalled', done);
     }, []);
-    const install = () => { const p = installer; installer = null; set('homeHinted', true); p.prompt().catch(() => {}); };
+    const install = () => { const p = installer; installer = null; if (p) p.prompt().catch(() => {}); };
     // A choice that reshapes the preview (a crop ratio, an orientation, Reset, a Fit shape) eases into its new shape;
     // a drag follows the finger. Cleared on the next frame, so a choice that changed nothing eases nothing.
     const ease = useRef(false), onScreen = useRef(null), painted = useRef(0), spin = useRef(null);
@@ -724,6 +723,13 @@
       if (k.photo !== photo) free(k.photo);
       held.current = null;
     }, [notice]);
+    // After the first export, once its own notice has gone and nothing covers the screen: the invitation, as a notice.
+    useEffect(() => {
+      if (notice || !invited.current || opts.homeHinted || sheetOpen || preview) return;
+      invited.current = false;
+      const hint = homeHint();
+      if (hint) { say(Object.assign({ invite: true }, hint)); set('homeHinted', true); }
+    }, [notice, sheetOpen, preview]);
     // ⌘Z (Ctrl+Z) runs the notice's Undo, unless a text field has it.
     useEffect(() => {
       if (!notice || !notice.undo) return;
@@ -1000,6 +1006,26 @@
     const fontText = useRef(''); // the caption last checked, so each is checked once (a check costs a drag frame 2ms) and a face that can't load is asked once
     live.current = key;
 
+    // The output, as the print and Export's picture show it. edit: the filters' copies and maps, or null for none of them.
+    const drawOutput = (ctx, lg, k, edit) => {
+      const e = edit || {}, copy = e.streaked || shot; // already turned
+      F.draw(ctx, copy || photo.preview, copy ? copy.width / pic.W : photo.sf, lg, opts.paper, copy ? undefined : pic.m, null, e.grained || null, e.toned || null, e.glow || null);
+      if (sliced) drawCuts(ctx, cutsOf(rect, slice.cols), 1 / k);
+    };
+    // Export's picture: exactly what comes out, before it does, also from the crop view, which shows no frame.
+    const proof = useRef(null);
+    useLayoutEffect(() => {
+      const cv = proof.current;
+      if (!cv || !sheetOpen || !L || !fontsLoaded) return;
+      const dpr = window.devicePixelRatio || 1, k = Math.min(cv.parentNode.clientWidth / L.W, F.clamp(innerHeight * 0.22, 88, 200) / L.H);
+      cv.width = Math.round(L.W * k * dpr); cv.height = Math.round(L.H * k * dpr);
+      cv.style.width = L.W * k + 'px'; cv.style.height = L.H * k + 'px';
+      const ctx = cv.getContext('2d', { colorSpace: photo.colorSpace });
+      ctx.setTransform(k * dpr, 0, 0, k * dpr, 0, 0);
+      ctx.imageSmoothingQuality = 'high';
+      drawOutput(ctx, L, k, { streaked: reach ? streaks() : null, glow: glows(), grained, toned });
+    }, [sheetOpen, sheetFor, key, size]);
+
     // Live preview, drawn before the screen paints so a rotation never shows an empty canvas. The framed view uses the
     // same drawing as the export, from the small copy; the crop view shows the whole photo under the crop box.
     useLayoutEffect(() => {
@@ -1033,9 +1059,7 @@
           const lg = g === to ? L : Object.assign({}, L, { W, H, ox: Math.floor((W - L.pw) / 2), oy: Math.floor((H - L.ph) / 2) });
           // Grain costs a frame several times its budget (some 140ms at 1179 × 1000 in Chrome), so moving frames leave it out and
           // it comes with the sharp one.
-          const copy = (!before && streaked) || shot; // already turned
-          F.draw(ctx, copy || photo.preview, copy ? copy.width / pic.W : photo.sf, lg, opts.paper, copy ? undefined : pic.m, null, quality === 'high' && !before ? grained : null, before ? null : toned, before ? null : glow);
-          if (sliced) drawCuts(ctx, cutsOf(rect, slice.cols), 1 / k);
+          drawOutput(ctx, lg, k, before ? null : { streaked, glow, grained: quality === 'high' ? grained : null, toned });
           at = [lg.ox + L.b, lg.oy + L.b, L.crop.w, L.crop.h];
         }
         onScreen.current = { cropView, g, at: at.map((v, i) => v / (i % 2 ? H : W)) };
@@ -1165,6 +1189,7 @@
     // it, and back (a view transition, with the print as its own layer in app.css). Without View Transitions, or with
     // Reduce Motion, it changes at once. Resolves once the print has landed.
     const showPreview = (on) => {
+      if (on === true && !opts.tapped) set('tapped', true);
       // Out of it, focus goes back to the print, as the hint that held it is gone.
       const go = () => { previewing.current = on; ReactDOM.flushSync(() => setPreview(on)); if (!on && canvas.current) canvas.current.focus({ preventScroll: true }); };
       if (document.startViewTransition && !still()) return document.startViewTransition(go).finished.catch(() => {});
@@ -1268,6 +1293,12 @@
     const onPages = (e) => { const el = e.currentTarget; if (el.clientWidth) setPage(Math.round(el.scrollLeft / el.clientWidth)); };
     const toPage = (i) => pages.current.scrollTo({ left: i * pages.current.clientWidth, behavior: still() ? 'instant' : 'smooth' });
     useLayoutEffect(() => { setPage(0); if (pages.current) pages.current.scrollLeft = 0; }, [photo, look]);
+    // Layout's two hints, one at a time, each until it has been done once: the swipe to Caption, then, from the next visit
+    // on, the tap that shows the print alone. Where both pages show at once (app.css) there is nothing to swipe.
+    const paged = !matchMedia('(min-width: 740px) and (min-height: 700px)').matches;
+    const [tapHint, setTapHint] = useState(false);
+    useLayoutEffect(() => { if (tab === 'frame') setTapHint(opts.swiped || !paged); }, [tab]);
+    useEffect(() => { if (page === 1 && !opts.swiped) set('swiped', true); }, [page]);
     // A hidden tool can lose its scroll: back on Layout, the page left is the page shown.
     useLayoutEffect(() => { if (tab === 'frame' && pages.current) pages.current.scrollLeft = page * pages.current.clientWidth; }, [tab]);
     // Another Style. Photo only has nothing to set, so its panel is short and Style moves down to the tab bar (app.css): it
@@ -1318,6 +1349,7 @@
         try {
           await navigator.share({ files });
           setReady(null);
+          invited.current = true;
           say({ icon: 'check', title: 'Shared.', note: done });
         } catch (err) {
           if (err.name === 'AbortError') return;
@@ -1338,6 +1370,7 @@
           // Not sooner: Chrome holds a second download until "Download multiple files" is allowed, and a revoked URL fails it.
           setTimeout(() => URL.revokeObjectURL(a.href), 60000);
         }
+        invited.current = true;
         say({ icon: 'check', title: 'Saved.', note: done });
       }
     }
@@ -1529,8 +1562,6 @@
       if (b) toTab(b.dataset.tab);
     };
 
-    // Held while the first photo opens, so the empty frame doesn't move; the photo's own dock takes its place.
-    const invite = !photo && !opts.homeHinted ? homeHint() : null;
     const exporting = preview === 'export';
     // In the preview a tap anywhere closes it, the margins and the hint included; an export has its Cancel.
     return h('div', { className: 'app' + (photo ? '' : ' is-empty') + (preview ? ' is-preview' : '') + (exporting ? ' is-export' : ''), onClick: preview && !exporting ? () => showPreview(false) : undefined },
@@ -1567,6 +1598,7 @@
             h('span', null, h('span', null, 'Drag a corner to resize,'), ' ', h('span', null, 'or inside to move'))),
           // In Edit, once a filter is on: how to compare, until it has been done once; then what shows while it is held.
           tab === 'edit' && !preview && h('div', { className: 'hint-pill compare-pill' + (before || (filtered && !opts.compared) ? '' : ' is-off'), 'aria-hidden': true }, before || opts.compared ? 'Before' : 'Hold to compare'),
+          tab === 'frame' && look === 'frame' && !preview && h('div', { className: 'hint-pill' + (tapHint && !opts.tapped ? '' : ' is-off'), 'aria-hidden': true }, (matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click') + ' to see it full screen'),
           !preview && !cropView && crop.framed && resetCrop,
           // In the crop view, in every mode, side by side: Auto, while it has an answer that isn't the pose; the way back to
           // level (turns and flips stay: a tap or three undoes each); and in Ratio, Reset crop. All stay, so a change of mode
@@ -1703,19 +1735,11 @@
           ])),
         // The pages' dots, as the Home Screen's: a tap on one goes to its page, for a mouse and the keyboard too.
         tab === 'frame' && look === 'frame' && h('div', { className: 'dots', role: 'group', 'aria-label': 'Frame settings' },
+          h('span', { className: 'hint-pill' + (opts.swiped ? ' is-off' : ''), 'aria-hidden': true }, matchMedia('(pointer: coarse)').matches ? 'Swipe for the caption' : 'Click a dot for the caption'),
           PAGES.map((name, i) => h('button', { key: name, type: 'button', 'aria-label': name, title: name, 'aria-current': page === i ? 'page' : undefined, onClick: () => toPage(i) })))),
 
       // The tab bar: the tools in a floating pill, the current one an inverse pill with its name; then
       // Export, the one way out: it opens the Export sheet; once iOS wants a fresh tap, it shares the files waiting at once.
-      // With no photo, its place holds the invitation to the Home Screen in a browser tab, until it is dismissed.
-      invite && h('div', { className: 'dock' }, h('aside', { className: 'invite float', 'aria-label': invite.title },
-        h(Ico, { name: invite.icon, size: 20 }),
-        h('div', { className: 'notice__text' },
-          h('span', { className: 'notice__title' }, invite.title),
-          // Safari's ••• button, read as More (VoiceOver would read three bullets).
-          invite.note && h('span', { className: 'notice__note' }, invite.note.split('•••').flatMap((s, i) => i ? [h('span', { key: i, 'aria-hidden': true }, '•••'), h('span', { key: 'm' + i, className: 'sr-only' }, 'More'), s] : [s]))),
-        invite.action && h(G.Button, { onClick: install }, invite.action),
-        h('button', { type: 'button', className: 'gr-icon-btn notice__close', 'aria-label': 'Dismiss', onClick: () => set('homeHinted', true) }, h(Ico, { name: 'close', size: 18 })))),
       // Only with a photo: until then the empty state's button is the one way in.
       photo && h('div', { className: 'dock' },
         h('nav', { className: 'tabbar float', 'aria-label': 'Tools', onPointerDown: scrub, onPointerMove: scrub },
@@ -1732,18 +1756,20 @@
           ready && h('i', { className: 'lamp', 'aria-hidden': true }))),
 
       // Read out from the live regions below, which are always there; a region mounted with its words is often missed.
-      notice && h('div', { key: notice.id, className: 'notice float' + (notice.danger ? ' is-danger' : '') + (notice.undo ? ' has-undo' : '') + (notice.gone ? ' is-gone' : ''),
+      notice && h('div', { key: notice.id, className: 'notice float' + (notice.danger ? ' is-danger' : '') + (notice.undo || notice.invite ? ' is-long' : '') + (notice.gone ? ' is-gone' : ''),
         onClick: () => setNotice((n) => Object.assign({}, n, { gone: true })), ...swipeAway(notice.id),
-        // A notice stays 3.2s, one with Undo 10s: its way out (app.css) is the clock, so it waits while the
+        // A notice stays 3.2s, one with Undo or the invitation 10s: its way out (app.css) is the clock, so it waits while the
         // pointer or focus is on it. A failure stays until it is tapped away.
         onAnimationEnd: (e) => { if (e.target === e.currentTarget && /^notice-(out|gone)$/.test(e.animationName)) setNotice((n) => (n && n.id === notice.id ? null : n)); } },
         h(Ico, { name: notice.icon, size: 20 }),
         h('div', { className: 'notice__text' },
           h('span', { className: 'notice__title' }, notice.title),
-          notice.note && h('span', { className: 'notice__note' }, notice.note)),
+          // Safari's ••• button, read as More (VoiceOver would read three bullets).
+          notice.note && h('span', { className: 'notice__note' }, notice.note.split('•••').flatMap((t, i) => i ? [h('span', { key: i, 'aria-hidden': true }, '•••'), h('span', { key: 'm' + i, className: 'sr-only' }, 'More'), t] : [t]))),
         notice.undo && h(G.Button, { className: 'notice__action', onClick: (e) => { e.stopPropagation(); undo(); } }, 'Undo'),
-        notice.danger && h('button', { type: 'button', className: 'gr-icon-btn notice__close', 'aria-label': 'Dismiss' }, h(Ico, { name: 'close', size: 18 }))),
-      h('p', { className: 'sr-only', 'aria-live': 'polite' }, busy ? 'Exporting' : finding ? 'Finding the subject' : notice && !notice.danger ? notice.title + ' ' + (notice.note || '') : ''),
+        notice.action && h(G.Button, { className: 'notice__action', onClick: install }, notice.action),
+        (notice.danger || notice.invite) && h('button', { type: 'button', className: 'gr-icon-btn notice__close', 'aria-label': 'Dismiss' }, h(Ico, { name: 'close', size: 18 }))),
+      h('p', { className: 'sr-only', 'aria-live': 'polite' }, busy ? 'Exporting' : finding ? 'Finding the subject' : notice && !notice.danger ? notice.title + ' ' + (notice.note || '').replace('•••', 'More') : ''),
       // A failure interrupts. Blank while exporting, so the same failure again is read again.
       h('p', { className: 'sr-only', role: 'alert' }, !busy && notice && notice.danger ? notice.title + ' ' + (notice.note || '') : ''),
 
@@ -1763,6 +1789,7 @@
         // What Export will make, following the choices below: its format, size and metadata.
         forExport && h('p', { className: 's-meta', 'data-grab': '' }, readout),
         h('div', { className: 's-body' }, h(React.Fragment, { key: face }, ...(forExport ? [
+          h('div', { key: 'proof', className: 'proof' }, h('canvas', { key: photo.id, ref: proof, role: 'img', 'aria-label': look === 'frame' ? 'The framed photo to export' : sliced ? 'The ' + parts.length + ' images to export' : 'The photo to export' })),
           // Private by default: what the file will carry comes first, in sight at the sheet's first height.
           h(G.SectionLabel, null, 'Metadata'),
           h(G.ListGroup, null, h(G.ListRow, {

@@ -703,21 +703,30 @@
   function spread(value, w, h, sigma) {
     const n = w * h, a = new Float32Array(n), b = new Float32Array(n);
     const r = Math.max(1, Math.round((Math.sqrt(4 * (sigma * Math.max(w, h)) ** 2 + 1) - 1) / 2)); // a box's reach
-    const box = (from, to, len, step, lines, next) => {
-      for (let l = 0; l < lines; l++) {
-        const o = l * next;
+    const across = (from, to) => {
+      for (let o = 0; o < n; o += w) {
         let s = 0;
-        for (let i = -r; i < len; i++) {
-          if (i + r < len) s += from[o + (i + r) * step];
-          if (i - r - 1 >= 0) s -= from[o + (i - r - 1) * step];
-          if (i >= 0) to[o + i * step] = s / (2 * r + 1);
+        for (let i = -r; i < w; i++) {
+          if (i + r < w) s += from[o + i + r];
+          if (i - r - 1 >= 0) s -= from[o + i - r - 1];
+          if (i >= 0) to[o + i] = s / (2 * r + 1);
         }
+      }
+    };
+    // Every column's sum at once, a row at a time: a column at a time jumps through memory, slow on a map as large as Halation's.
+    const down = (from, to) => {
+      const s = new Float64Array(w);
+      for (let y = -r; y < h; y++) {
+        const next = (y + r) * w, last = (y - r - 1) * w, o = y * w;
+        if (y + r < h) for (let x = 0; x < w; x++) s[x] += from[next + x];
+        if (last >= 0) for (let x = 0; x < w; x++) s[x] -= from[last + x];
+        if (y >= 0) for (let x = 0; x < w; x++) to[o + x] = s[x] / (2 * r + 1);
       }
     };
     for (let i = 0; i < n; i++) a[i] = value(4 * i);
     for (let k = 0; k < 3; k++) {
-      box(a, b, w, 1, h, w);
-      box(b, a, h, w, w, 1);
+      across(a, b);
+      down(b, a);
     }
     return a;
   }
@@ -1263,8 +1272,9 @@
   // stopped() (asked between pieces: true ends the export with an error) }
   async function exportImage(img, L, paper, colorSpace, icc, o = {}) {
     // Multiples of 64, a piece's rows. A filter works through each strip with the page held still, half a second for 512 rows
-    // with all of them on; in strips a quarter as tall the progress moves four times as often, and the export takes no longer.
-    const STRIP = o.blur || o.grain || o.bw || o.glow ? 128 : 512;
+    // with all of them on, so a filtered export draws the fewest it can, for no more time in all. A warped one takes twice
+    // that, as its WebGL tiles, read back one by one, made it over twice as long at 64.
+    const filters = o.blur || o.grain || o.bw || o.glow, STRIP = !filters ? 512 : o.pic && o.pic.h ? 128 : 64;
     const cv = document.createElement('canvas');
     cv.width = L.W;
     cv.height = Math.min(STRIP, L.H);
