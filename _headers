@@ -1,0 +1,4 @@
+# Cross-origin isolation: without it a browser gives the subject finder (subject.js) one thread only.
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp

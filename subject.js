@@ -201,7 +201,7 @@
       importScripts('vendor/ort/ort.wasm.min.js');
       const ort = root.ort;
       ort.env.wasm.wasmPaths = new URL('vendor/ort/', location.href).href;
-      ort.env.wasm.numThreads = 1; // more need headers the site doesn't send
+      ort.env.wasm.numThreads = root.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1; // more than one needs _headers
       const net = await ort.InferenceSession.create(new URL('vendor/u2netp.onnx', location.href).href, { executionProviders: ['wasm'] });
       const run = async (d) => (await net.run({ [net.inputNames[0]]: new ort.Tensor('float32', d, [1, 3, N, N]) }))[net.outputNames[0]].data;
       const out = await mask(px, w, h, run);
