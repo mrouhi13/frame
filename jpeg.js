@@ -64,7 +64,8 @@
   'use strict';
 
   const bytes = (s) => Uint8Array.from(s, (c) => c.charCodeAt(0));
-  // This script, for encode()'s workers: only the page's copy knows it.
+  // This script, for encode()'s workers: only the page's copy knows it. As a worker it must come with _headers' embedder
+  // policy, or the isolated page refuses it.
   const WORKER_SRC = typeof document !== 'undefined' && document.currentScript ? document.currentScript.src : null;
   const ascii = (b, from, to) => String.fromCharCode.apply(null, b.subarray(from, to));
 

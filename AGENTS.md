@@ -21,6 +21,7 @@ node test-auto.js                              # Auto measured on the photos in 
 ## Deploy checklist
 
 - Bump `VERSION` in `sw.js` on every deploy. Without it, installed copies keep serving the old files. Settings → About shows it: `app.js` reads it from the service worker's cache name, so there is no second place to bump.
+- A change to `_headers` reaches aefmr.app only with a file's next change: Cloudflare's cache on the domain revalidates an unchanged file and keeps its old headers (v65: `jpeg.js` came without the embedder policy, so its workers were refused and the first export failed). Previews on `pages.dev` don't show this: after such a change, check the headers and an export on the live site, and edit any worker's script (`jpeg.js`, `subject.js`) that lacks them.
 - A new file the app needs at runtime goes in `FILES` in `sw.js`: `cache.addAll` fails the whole service-worker install if any listed file is missing.
 - The service worker answers network first, the cache after 3s (the subject finder's files, `vendor/ort` and the model, cache first, as only a deploy changes them); a loading page's own files then come from where the page came from (for 10s), so a weak connection never mixes two deploys.
 
