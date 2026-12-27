@@ -1,5 +1,5 @@
 // Offline: the app's own files are cached on install. Bump VERSION on every deploy.
-const VERSION = 'frame-v67';
+const VERSION = 'frame-v68';
 // Not here: what finds a photo's subject (vendor/ort, vendor/u2netp.onnx), as most never need its 19 MB; the first use caches it.
 const FILES = [
   './', 'index.html', 'app.css', 'app.js', 'frame.js', 'jpeg.js', 'subject.js', 'manifest.webmanifest',
@@ -42,6 +42,7 @@ self.addEventListener('fetch', (e) => {
 const fed = new Map(); // a loading page's id → it came from the cache
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return; // place lookups go to the network
+  if (new URL(e.request.url).pathname === '/report') return; // the owner's page, never kept
   // The subject finder's 19 MB (vendor/ort, the model) change only with a deploy, whose cache starts without them: the cache
   // first, or each new photo asked for them all again.
   if (/\/vendor\/(ort\/|u2netp)/.test(e.request.url)) return e.respondWith(caches.open(VERSION).then((c) => c.match(e.request).then((r) => r

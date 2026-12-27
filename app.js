@@ -41,7 +41,7 @@
     border: 6, radius: F.K.radius, custom: ['4', '3'],
     show: { camera: true, settings: true },
     clean: true, format: 'jpeg', quality: 'high', appTheme: 'auto', hinted: false, compared: false, swiped: false, tapped: false, fit: 'off', paper: 'white',
-    artist: '', homeHinted: false,
+    artist: '', homeHinted: false, counts: true,
   };
   // The longest credit that can be set in Settings (and taken from a photo). What the Layout tool's two lines can hold is
   // worked out per photo (limits() in frame.js).
@@ -110,6 +110,7 @@
       if (!['auto', 'dark', 'light'].includes(s.appTheme)) delete s.appTheme;
       if (!Array.isArray(s.custom) || s.custom.length !== 2) delete s.custom;
       if (typeof s.show !== 'object') delete s.show;
+      if (typeof s.counts !== 'boolean') delete s.counts;
       s.artist = String(s.artist || '').slice(0, ARTIST_MAX);
       // Old keys: the frame is now chosen per photo (Style), the print's colour by its paper, the date is each photo's
       // own (its Byline field), and the caption is Rows alone.
@@ -117,6 +118,27 @@
       if (s.show) { delete s.show.time; delete s.show.date; }
       return Object.assign({}, DEFAULTS, s, { show: Object.assign({}, DEFAULTS.show, s.show) });
     } catch (e) { return DEFAULTS; }
+  }
+  // Anonymous usage counts (functions/count.js), unless Settings turns them off: fixed words alone, never anything of the
+  // photo's. The server keeps no one apart, so the device remembers the last day, week and month it was counted in, and
+  // says when a new one starts; what couldn't be sent is said again next time. https alone: a local server takes no POST.
+  const COUNTED = 'frame:counted';
+  const DEVICE = IOS ? (/iPhone|iPod/.test(navigator.userAgent) ? 'iphone' : 'ipad') : ((navigator.userAgent.match(/Android|Mac|Windows/) || ['other'])[0].toLowerCase());
+  const count = (words) => (location.protocol === 'https:' ? fetch('count', { method: 'POST', body: words.join(' '), keepalive: true }).then((r) => r.ok, () => false) : Promise.resolve(false));
+  function countOpen(launch) {
+    if (!loadSettings().counts) return;
+    const now = new Date(), day = now.toISOString().slice(0, 10), at = ':' + DEVICE + ':' + (INSTALLED ? 'home' : 'browser');
+    const marks = { day, week: new Date(now - ((now.getUTCDay() + 6) % 7) * 864e5).toISOString().slice(0, 10), month: day.slice(0, 7) };
+    try {
+      const was = localStorage.getItem(COUNTED), last = JSON.parse(was) || {};
+      const words = Object.keys(marks).filter((k) => marks[k] !== last[k]).map((k) => k + at);
+      if (INSTALLED && !last.home) words.push('added:' + DEVICE);
+      if (launch) words.push('open' + at);
+      if (!words.length) return;
+      // Marked first, so coming back while it is sent doesn't count twice.
+      localStorage.setItem(COUNTED, JSON.stringify(Object.assign(marks, { home: last.home || INSTALLED })));
+      count(words).then((ok) => { if (!ok && loadSettings().counts) localStorage.setItem(COUNTED, was || '{}'); });
+    } catch (e) {} // no storage: it can't be told from a new device each time, nor turned off, so it isn't counted
   }
   // The theme applies to the whole page; index.html sets it before the first paint too.
   function applyLook(o) {
@@ -651,6 +673,10 @@
     const say = (n) => setNotice(Object.assign({ id: Date.now() }, n));
     const fail = (title, note) => say({ icon: 'alert', title, note, danger: true });
     // The theme cross-fades where View Transitions exist.
+    const setCounts = (v) => {
+      if (v === 'off') try { localStorage.removeItem(COUNTED); } catch (e) {}
+      set('counts', v === 'on');
+    };
     const setTheme = (v) => {
       const go = () => { applyLook(Object.assign({}, opts, { appTheme: v })); ReactDOM.flushSync(() => set('appTheme', v)); };
       if (document.startViewTransition && !still()) document.startViewTransition(go); else go();
@@ -1356,6 +1382,7 @@
     // Shares the files (iOS: the share sheet, to Photos and anywhere else), or downloads them when asked to save or
     // the browser can't share.
     async function share(files, made, save) {
+      const counted = () => opts.counts && count(['export:' + look].concat(Object.entries({ bw, blur, hdf, halation, grain }).filter(([, v]) => v !== 'none' && v !== 'off').map((f) => f.join(':'))));
       const size = MB(files.reduce((n, f) => n + f.size, 0));
       const what = dots(files.length > 1 && files.length + ' images', size);
       // What the file is, as the readout says it: its size in pixels, its colour profile (the original's own, untouched),
@@ -1369,6 +1396,7 @@
           await navigator.share({ files });
           setReady(null);
           invited.current = true;
+          counted();
           say({ icon: 'check', title: 'Shared.', note: done });
         } catch (err) {
           if (err.name === 'AbortError') return;
@@ -1390,6 +1418,7 @@
           setTimeout(() => URL.revokeObjectURL(a.href), 60000);
         }
         invited.current = true;
+        counted();
         say({ icon: 'check', title: 'Saved.', note: done });
       }
     }
@@ -1866,6 +1895,14 @@
               h('span', { className: 'gr-row__title' }, 'Credit'),
               typed('your-artist', 'Credit', opts.artist, (v) => set('artist', v), ARTIST_MAX, 'Your name or @handle'))),
           h('p', { className: 'gr-fineprint s-note' }, 'Printed under a photo that doesn’t carry its photographer’s name.'),
+          h(G.SectionLabel, null, 'Privacy'),
+          h(G.ListGroup, null,
+            h('div', { className: 'gr-row' },
+              h('span', { className: 'gr-row__tile' }, h(Ico, { name: 'info', size: 20 })),
+              h('span', { className: 'gr-row__title' }, 'Usage'),
+              h(Seg, { label: 'Usage counts', value: opts.counts ? 'on' : 'off', onChange: setCounts, options: [{ id: 'off', label: 'Off' }, { id: 'on', label: 'On' }] }))),
+          h('p', { className: 'gr-fineprint s-note' }, 'Your photos stay on this device. A photo’s location is sent to OpenStreetMap to name its place.'),
+          h('p', { className: 'gr-fineprint s-note' }, 'Usage counts are anonymous totals: opens, the kind of device, and the Style and filters of an export. Never your photos or places.'),
           h(G.SectionLabel, null, 'About'),
           h(G.ListGroup, null,
             version && h(Row, { icon: 'tag', title: 'Version', value: version }),
@@ -1873,8 +1910,7 @@
             h(Row, { icon: 'code', title: 'Source code', sub: 'github.com/mrouhi13/frame', href: REPO }),
             h(Row, { icon: 'license', title: 'Licence', sub: 'MIT', href: REPO + '/blob/main/LICENSE' }),
             h(Row, { icon: 'bug', title: 'Report a problem', sub: 'GitHub issues', href: REPO + '/issues' })),
-          // What matters most first: where the photos go. Then the terms, and at the foot the colophon.
-          h('p', { className: 'gr-fineprint s-note' }, 'Your photos stay on this device. Only a photo’s location leaves it, sent to OpenStreetMap to name its place.'),
+          // The terms, and at the foot the colophon.
           h('p', { className: 'gr-fineprint s-note' }, 'Free and open source, as is, with no warranty. Keep your originals.'),
           h('p', { className: 'gr-fineprint s-foot' }, 'Place names ', h('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener' }, '© OpenStreetMap contributors'),
             '. Built with React and exifr (MIT). Set in Inter, JetBrains Mono and Vazirmatn (SIL OFL 1.1). Camera names are trademarks of their owners.'),
@@ -1903,6 +1939,9 @@
     }
   }
   ReactDOM.createRoot(document.getElementById('root')).render(h(Guard));
+  countOpen(true);
+  // An app left open comes back on another day without loading again.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) countOpen(false); });
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 })();

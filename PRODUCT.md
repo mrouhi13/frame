@@ -24,7 +24,7 @@ Success means three things:
 Three things together set Frame apart:
 - **A measured frame.** The frame's proportions were measured from the owner's reference frames; they are not a loose template.
 - **An untouched photo.** The photo's pixels and colours pass through unchanged, and only the frame is added. Only Straighten and Perspective, when used, resample it, and Edit's filters, when chosen, change it.
-- **Private by default.** Removing metadata is on by default, and the work happens in the browser, with no account and no upload.
+- **Private by default.** Removing metadata is on by default, and the work happens in the browser, with no account and no upload of photos.
 
 ## Operating Context
 
@@ -55,9 +55,9 @@ Three things together set Frame apart:
 
 **Technical limits:**
 - iOS caps a canvas near 16.7 MP, while exports reach about 35 MP, so exports are rendered and encoded in strips.
-- Frame is a static site with no backend, open source under the MIT licence. It is served from Cloudflare Pages, at https://aefmr.app/.
+- Frame is a static site, its only backend two small functions for the usage counts, open source under the MIT licence. It is served from Cloudflare Pages, at https://aefmr.app/.
 
-**Network:** when a photo with GPS opens, and when its locate button is tapped, its coordinates are sent to OpenStreetMap Nominatim to look up a place name. This is the only data that leaves the device. The open photo and its edits are kept on the device (IndexedDB) so a relaunch opens where it was left; opening another replaces them.
+**Network:** when a photo with GPS opens, and when its locate button is tapped, its coordinates are sent to OpenStreetMap Nominatim to look up a place name. Anonymous usage counts go to Frame's own server unless Settings › Privacy turns them off (on by default, the owner's choice, December 2026): opens, people per day, week and month, the kind of device, Home Screen or browser, and each export's Style and filters. Nothing else leaves the device. The open photo and its edits are kept on the device (IndexedDB) so a relaunch opens where it was left; opening another replaces them.
 
 **Undecided:**
 - Batch framing of several photos at once.

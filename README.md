@@ -31,7 +31,7 @@ It opens JPEG, PNG and DNG. For a DNG it uses the full-size JPEG the camera stor
 
 ## Privacy
 
-Everything happens in your browser: no account, no upload, no tracking. The photo you have open is kept on your device, so it is still there when you come back; opening another photo replaces it. The one exception: when you open a photo with a GPS position, Frame sends that position to [OpenStreetMap Nominatim](https://nominatim.org) to look up the place name, and again if you tap the locate button beside Place.
+Your photos are edited in your browser: no account, no photo upload, no tracking of you. The photo you have open is kept on your device, so it is still there when you come back; opening another photo replaces it. Two things leave it. When you open a photo with a GPS position, Frame sends that position to [OpenStreetMap Nominatim](https://nominatim.org) to look up the place name, and again if you tap the locate button beside Place. And Frame sends anonymous usage counts to its own server on Cloudflare, so its maker can see how many people use it and what for: that it was opened, for the first time that day, week or month, on which kind of device (iPhone, Mac…), from the Home Screen or a browser; and with each export, its Style and filters. They are only added to daily totals, with no cookie, no ID and no IP address stored, and never hold anything of your photos. To tell a new day, Frame keeps the last date it was counted on your device. Turn them off in Settings › Privacy, which deletes that date too.
 
 ## Development
 
@@ -41,6 +41,7 @@ There is no build step and no dependencies to install. The files in the repo are
 python3 -m http.server 8765 --bind 127.0.0.1   # then open http://127.0.0.1:8765
 node test.js                                   # checks frame.js
 node test-jpeg.js                              # checks jpeg.js
+node test-count.js                             # checks functions/, the usage counter
 ```
 
 A push to `main` deploys to Cloudflare Pages. Bump `VERSION` in `sw.js` with every change, or installed copies keep the old files. [AGENTS.md](AGENTS.md) explains how the code is laid out and the rules it keeps. [DESIGN.md](DESIGN.md) is the design system, and [PRODUCT.md](PRODUCT.md) says what Frame is for.
