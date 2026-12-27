@@ -215,7 +215,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 /* The Layout tool holds one height for a frame and for slices, so its controls never move under the finger: a frame's list
    (Style, and the taller page's Shape tiles and three lines), scrolling on a small phone. Photo only has
    nothing to set, so there it hugs Style and its note and the photo takes the room (toLook in app.js slides it). */
-.tool--frame { gap: var(--space-4); height: min(288px, 40dvh); }
+.tool--frame { gap: var(--space-4); height: min(288px, 44dvh); }
 .tool--frame.is-bare { height: auto; }
 .tool--frame .tile { gap: 2px; padding: var(--space-4) 0; }
 .group { display: flex; flex-direction: column; gap: var(--space-4); }
@@ -232,9 +232,10 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .dots button:first-child { justify-items: end; }
 .dots button::before { content: ""; width: 7px; height: 7px; border-radius: var(--radius-full); background: var(--ink); opacity: .5; transition: opacity var(--dur-base) var(--ease-out); }
 .dots button[aria-current]::before { opacity: 1; }
-.dots button::after { content: ""; position: absolute; inset: -8px 0; }
+/* 44px of tap, upward: under them is the tab bar. */
+.dots button::after { content: ""; position: absolute; inset: -16px 0 -8px; }
 .tool--frame:has(.pages) {
-  height: min(272px, 40dvh - 16px); padding-bottom: 40px;
+  height: min(272px, 44dvh - 16px); padding-bottom: 40px;
   -webkit-mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - 44px), transparent calc(100% - 28px));
   mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - 44px), transparent calc(100% - 28px));
 }
@@ -302,10 +303,11 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
    time its tool comes back into view. */
 @starting-style { .clearable:focus-within .field-clear { opacity: 0; scale: .6; } }
 .field-clear::after { content: ""; position: absolute; inset: -8px; }
-.line > .gr-icon-btn::after { content: ""; position: absolute; inset: -4px; }
+.line > .gr-icon-btn::after { content: ""; position: absolute; inset: -5px; }
 .line > .gr-icon-btn .gr-spinner { color: var(--ink-muted); }
 :is(.gr-row, .line) .gr-field { min-height: var(--size-control); padding: 0; }
-:is(.gr-row, .line) .gr-field__input { min-height: 34px; padding: 8px var(--space-12); }
+/* It takes taps past the field's 36px, over its line's 44. Words wider than the field end in an ellipsis until it is typed in. */
+:is(.gr-row, .line) .gr-field__input { min-height: 44px; margin: -5px 0; padding: 13px var(--space-12); text-overflow: ellipsis; }
 .ratio { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--space-8); }
 .ratio__colon { font: 400 13px/1 var(--font-mono); color: var(--ink-muted); }
 .ratio .gr-field__input { font-family: var(--font-mono); text-align: center; }
@@ -504,6 +506,8 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .s-meta { flex: none; margin: calc(-1 * var(--space-8)) 0 0; padding: 0 var(--space-20) var(--space-12); font: 400 11px/16px var(--font-mono); letter-spacing: 0; color: var(--ink-muted); text-wrap: balance; }
 /* What comes out, at the head of Export's list. */
 .proof { display: grid; justify-items: center; padding: 1px 0 0; }
+/* A phone on its side has no height for it above the choices. */
+@media (orientation: landscape) and (max-height: 500px) { .proof { display: none; } .s-body .proof + .gr-section-label { margin-top: 0; } }
 .proof canvas { display: block; box-shadow: 0 0 0 1px var(--print-edge); }
 /* Export's actions, pinned under the list, clear of the home indicator; the list above keeps 16px. */
 .s-action { flex: none; display: flex; gap: var(--space-12); padding: var(--space-12) var(--space-16) max(16px, var(--sa-b)); }
@@ -543,7 +547,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 /* A segment takes taps across its track's padding and, in a row, out to the row's edges: a 26px segment, a 56px target. */
 .seg .gr-seg__opt::after { content: ""; position: absolute; inset: -5px -2px; }
 .gr-row .seg .gr-seg__opt::after { inset: -15px -2px; }
-.line .seg .gr-seg__opt::after { inset: -9px -2px; }
+:is(.line, .lean) .seg .gr-seg__opt::after { inset: -9px -2px; }
 
 @keyframes stage-in { from { opacity: 0; scale: .985; } }
 @keyframes tool-in { from { opacity: 0; translate: 0 6px; } }
@@ -602,7 +606,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
   .notice.is-undo { left: calc(max(0px, 50vw - 720px) + var(--gutter) + var(--sa-l)); right: calc(max(0px, 50vw - 720px) + 360px + 2 * var(--gutter) + var(--sa-r)); }
   .is-empty .stage { margin-right: var(--gutter); }
   .panel { max-width: none; min-height: 0; padding: var(--space-16) var(--gutter) 0 0; }
-  .tool { height: auto; max-height: 100%; margin: 0; padding: 0 0 var(--space-24); }
+  .tool { height: auto; max-height: 100%; margin: 0 -4px; padding: 0 4px var(--space-24); } /* 4px for the taps past its buttons' edges */
   .pages { margin: 0 -4px; }
   .pages > .group { padding: 0 4px; }
   .tool--frame:has(.pages) { height: auto; }
@@ -637,11 +641,9 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .export-line button:active { scale: .97; }
 /* With Reduce Motion the print doesn't travel, so its way out is there at once (the global rule keeps delays). */
 @media (prefers-reduced-motion: reduce) { .preview-hint, .shades, .export-line { animation: none; } }
-/* A phone, upright or on its side: the sheet shows its grabber and pulls down to close; Close is
-   left to VoiceOver. Matches PHONE in app.js. */
+/* A phone, upright or on its side: the sheet shows its grabber and pulls down to close, too. Matches PHONE in app.js. */
 @media (pointer: coarse) and ((max-width: 739px) or (max-height: 500px)) {
   .grab { display: flex; }
-  .s-head .gr-icon-btn { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
 /* The system's Reduce Motion: everything lands at once; the spinner still turns. */

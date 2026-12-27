@@ -272,7 +272,7 @@
       ? +e.FocalLength.toFixed(1) + 'mm (' + e.FocalLengthIn35mmFormat + 'mm equivalent)' : '';
     // The satellites' clock, in UTC: "2026:12:02" and "15:6:44" (or [15, 6, 44]).
     const [gh, gm] = String(e.GPSTimeStamp || '').split(/[:,]/).map(Number);
-    const gpsTime = Number.isFinite(gm) && [F.str(e.GPSDateStamp).replace(/:/g, '-'), String(gh).padStart(2, '0') + ':' + String(gm).padStart(2, '0'), 'UTC'].filter(Boolean).join(' ');
+    const gpsTime = Number.isFinite(gm) && dots(/^\d{4}:\d\d:\d\d$/.test(F.str(e.GPSDateStamp)) && F.fmtWhen(new Date(F.str(e.GPSDateStamp).replace(/:/g, '/'))), String(gh).padStart(2, '0') + ':' + String(gm).padStart(2, '0') + ' UTC');
     const profile = F.str(e.ProfileDescription) || (p3 ? 'Display P3' : 'sRGB');
     const mode = [EXPOSURE_PROGRAMS[e.ExposureProgram], ev && (ev > 0 ? '+' : '−') + Math.abs(ev) + ' EV', e.Flash & 1 && 'Flash fired'].filter(Boolean).join(' · ');
     return {
@@ -288,7 +288,7 @@
       found: [
         gps && ['map-pin', 'Location', gps.map((n) => n.toFixed(5)).join(', ')],
         alt != null && ['mountain', 'Altitude', alt + ' m'],
-        date && ['calendar', 'Taken', [F.fmtDate(date), F.fmtTime(date), F.str(e.OffsetTimeOriginal)].filter(Boolean).join(' ')],
+        date && ['calendar', 'Taken', dots(F.fmtWhen(date), [F.fmtTime(date), F.str(e.OffsetTimeOriginal)].filter(Boolean).join(' '))],
         gpsTime && ['clock', 'GPS time', gpsTime],
         F.fmtCamera(e) && ['camera', 'Camera', F.fmtCamera(e)],
         F.str(e.BodySerialNumber || e.SerialNumber) && ['hash', 'Camera serial', F.str(e.BodySerialNumber || e.SerialNumber)],
@@ -726,8 +726,8 @@
         looked.current = null; // even if this photo is never looked up (no GPS), the last one's answer can't land
       } catch (err) {
         if (was) return kept.forget(); // a kept photo that no longer opens is dropped quietly
-        // The browser's own words, so a failure on a phone can be told apart from a file Frame doesn't open.
-        const why = err && err.message ? ' The browser said: ' + String(err.message).slice(0, 140) : '';
+        // The browser's own words, for a kind of file Frame opens, so a failure on a phone can be told apart.
+        const why = err && err.message && /\.(jpe?g|png|dng)$/i.test(file.name) ? ' The browser said: ' + String(err.message).slice(0, 140) : '';
         if (shown.current === file) fail('Couldn’t open this photo.', 'Frame opens JPEG, PNG and DNG.' + why);
       } finally {
         if (shown.current === file) setLoading('');
@@ -760,7 +760,7 @@
       setPhoto(k.photo); setPlace(k.place); setLineEdit(k.lineEdit);
       looked.current = k.photo; // its place as it was, not named again
       keep(k.photo.original);
-      setNotice(null);
+      say({ icon: 'photo', title: 'Previous photo restored.' });
     }
     // The held photo is freed once its notice goes (it expired, was tapped away or replaced), unless Undo brought it back.
     useEffect(() => {
@@ -1066,7 +1066,7 @@
     const proof = useRef(null);
     useLayoutEffect(() => {
       const cv = proof.current;
-      if (!cv || !sheetOpen || !L || !fontsLoaded) return;
+      if (!cv || !sheetOpen || !L || !fontsLoaded || !cv.parentNode.clientWidth) return; // no width: hidden, on a phone on its side
       const dpr = window.devicePixelRatio || 1, k = Math.min(cv.parentNode.clientWidth / L.W, F.clamp(innerHeight * 0.22, 88, 200) / L.H);
       cv.width = Math.round(L.W * k * dpr); cv.height = Math.round(L.H * k * dpr);
       cv.style.width = L.W * k + 'px'; cv.style.height = L.H * k + 'px';
@@ -1655,7 +1655,7 @@
           // What is still to export, in shade: one over the print, or one over each slice.
           exporting && h('div', { className: 'shades', 'aria-hidden': true }, Array.from({ length: sliced ? parts.length : 1 }, (_, i) => h('div', { key: i, className: 'shade' }, h('i')))),
           // Both pills stay while they may come back, so they can leave as they came (is-off, in app.css).
-          cropView && h('div', { className: 'hint-pill' + (opts.hinted ? ' is-off' : ''), 'aria-hidden': true }, h(Ico, { name: 'move', size: 18 }),
+          cropView && h('div', { className: 'hint-pill' + (opts.hinted || mode !== 'crop' ? ' is-off' : ''), 'aria-hidden': true }, h(Ico, { name: 'move', size: 18 }),
             // Two halves, so a narrow photo breaks the line after the comma.
             h('span', null, h('span', null, 'Drag a corner to resize,'), ' ', h('span', null, 'or inside to move'))),
           // In Edit, once a filter is on: how to compare, until it has been done once; then what shows while it is held.
@@ -1666,8 +1666,8 @@
           // level (turns and flips stay: a tap or three undoes each); and in Ratio, Reset crop. All stay, so a change of mode
           // or a tap fades one out and another in (the owner's choice, December 2026: Auto in Ratio, and it stays in Ratio).
           !preview && cropView && h('div', { className: 'crop-pills' },
-            h('button', { type: 'button', className: 'hint-pill crop-pill' + (warps && !aimed ? '' : ' is-off'), 'aria-label': 'Auto angles', onClick: autoAngles },
-              h(Ico, { name: 'wand', size: 18 }), 'Auto'),
+            h('button', { type: 'button', className: 'hint-pill crop-pill' + (warps && !aimed ? '' : ' is-off'), onClick: autoAngles },
+              h(Ico, { name: 'wand', size: 18 }), 'Auto angles'),
             h('button', { type: 'button', ref: unlevel, className: 'hint-pill crop-pill' + (!level ? '' : ' is-off'), onClick: () => { easeNext(); setPose((p) => Object.assign({}, p, { a: 0, v: 0, hz: 0 })); } },
               h(Ico, { name: 'angle', size: 18 }), 'Reset angle'),
             resetCrop)),
@@ -1710,7 +1710,8 @@
           mode === 'crop' ? h(Tiles, {
             label: 'Crop ratio', value: crop.ratio, onChange: (id) => setCropTo(Object.assign({ ratio: id }, centre())),
             items: [{ id: 'orig', label: 'Original', glyph: thumb('orig', 0, ratioName(pic.W, pic.H)) }]
-              .concat(presets.map((r) => ({ id: r.id, label: r.label, glyph: thumb(r.id, r.value) })),
+              // The preset that is the photo's own ratio is Original again, so it shows only while chosen.
+              .concat(presets.filter((r) => r.id === crop.ratio || r.label !== ratioName(pic.W, pic.H)).map((r) => ({ id: r.id, label: r.label, glyph: thumb(r.id, r.value) })),
                 [{ id: 'custom', label: 'Custom', glyph: customBad ? h('span', { className: 'thumb-box' }, h(Glyph, { ratio: 4 / 3, dashed: true })) : thumb('custom', cw / ch) }]),
           })
             : mode === 'a' ? ruler('Straighten')
@@ -1780,7 +1781,9 @@
               // puts the photo's back, as Place's names the place again; dimmed for a photo with neither a date nor a name.
               words('line', 'Byline', line, setLineEdit, lim.line, 'Date · name',
                 h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': lineOwn ? 'Use the photo’s date and credit' : 'No date or credit for this photo', title: lineOwn ? 'Use the photo’s date and credit' : 'No date or credit for this photo', disabled: !lineOwn, onClick: () => { easeNext(); setLineEdit(null); } },
-                  h(Ico, { name: 'sparkles', size: 22 }))))),
+                  h(Ico, { name: 'sparkles', size: 22 }))),
+              // A photo that names no one, with no Credit set: where a name comes from.
+              lineEdit == null && !(photo.artist || opts.artist).trim() && h('p', { className: 'gr-fineprint line__note' }, 'Add your name once in Settings, under Credit.'))),
           ] : look === 'slice' ? [
             // The photo alone, cut into columns side by side: a carousel's cut.
             h('div', { key: 'shape', className: 'line' }, title('Shape'), h(Tiles, {

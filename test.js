@@ -165,7 +165,6 @@ assert.equal(F.fmtArtist({ Copyright: 'Copyright (c) 2020-2026 Ana Lima, all rig
 assert.equal(F.fmtArtist({ Copyright: 'Copyright: Ana Lima' }), 'Ana Lima');
 assert.equal(F.fmtArtist({}), '');
 const d = new Date(2026, 11, 2, 16, 8);
-assert.equal(F.fmtDate(d), '2026-12-02');
 assert.equal(F.fmtTime(d), '16:08');
 assert.equal(F.fmtTime(new Date(2026, 0, 1, 0, 5)), '00:05');
 // When, in full: the date and its time; a file with no real time (00:00:00) gets the date alone
