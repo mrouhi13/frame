@@ -96,6 +96,7 @@
   const SHEETS = { export: 'Export', info: 'Photo info', settings: 'Settings' };
   const EXPOSURE_PROGRAMS = { 1: 'Manual', 2: 'Program', 3: 'Aperture priority', 4: 'Shutter priority', 5: 'Creative', 6: 'Action', 7: 'Portrait', 8: 'Landscape' };
   const METERING = { 1: 'Average', 2: 'Centre-weighted', 3: 'Spot', 4: 'Multi-spot', 5: 'Pattern', 6: 'Partial' };
+  const sideOf = (v) => Number(String(v).replace(',', '.')); // 1,85 as 1.85: iOS's decimal pad in Germany
   function loadSettings() {
     try {
       const s = JSON.parse(localStorage.getItem('frame:settings')) || {};
@@ -108,7 +109,7 @@
       // The frame's style carries over to the next photo, so what is stored must be one of its steps.
       for (const k of ['border', 'radius']) if (!steps(DEFAULTS[k], []).some((o) => o.id === String(s[k]))) delete s[k];
       if (!['auto', 'dark', 'light'].includes(s.appTheme)) delete s.appTheme;
-      if (!Array.isArray(s.custom) || s.custom.length !== 2) delete s.custom;
+      if (!Array.isArray(s.custom) || s.custom.length !== 2 || !s.custom.every((v) => sideOf(v) > 0)) delete s.custom;
       if (typeof s.show !== 'object') delete s.show;
       if (typeof s.counts !== 'boolean') delete s.counts;
       s.artist = String(s.artist || '').slice(0, ARTIST_MAX);
@@ -868,9 +869,13 @@
 
     // Crop ratio: Original, a preset in the chosen orientation, or the custom W:H.
     const presets = F.ratios(crop.portrait);
-    const [cw, ch] = opts.custom.map((v) => Number(String(v).replace(',', '.'))); // 1,85 as 1.85: iOS's decimal pad in Germany
+    const [cw, ch] = opts.custom.map(sideOf);
     const customBad = crop.ratio === 'custom' && !(cw > 0 && ch > 0);
     const bad = [cw, ch].map((n) => customBad && !(n > 0)); // only the field at fault is marked
+    // The last good custom ratio, but not a half-typed one: leaving Crop puts it back over one at fault, as Export waits
+    // for a good one and only Crop says why.
+    const lastCustom = useRef(DEFAULTS.custom);
+    if (!typing && cw > 0 && ch > 0) lastCustom.current = opts.custom;
     const ratio = crop.ratio === 'custom' ? (customBad ? 0 : cw / ch) : (presets.find((r) => r.id === crop.ratio) || { value: 0 }).value;
     // Straighten and Perspective draw through WebGL; where it can't be trusted (F.gl in frame.js) they are off.
     const warps = !!photo && !!F.gl(photo.colorSpace);
@@ -1359,7 +1364,7 @@
     // The tab asked for last, so a finger scrubbing across the tab bar asks for each tab once.
     const asked = useRef(tab);
     useLayoutEffect(() => { asked.current = tab; }, [tab]);
-    const toTab = (id) => { if (id !== asked.current) { asked.current = id; travel(() => setTab(id)); } };
+    const toTab = (id) => { if (id !== asked.current) { asked.current = id; travel(() => { setTab(id); setTyping(false); if (customBad) set('custom', lastCustom.current); }); } };
     // On the framed photo a tap, Enter or Space shows the output alone (a click with no pointer is a key's or VoiceOver's).
     const onTap = (e) => { if (tap.current || e.detail === 0) showPreview(true); tap.current = null; };
     const onFramedKey = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showPreview(true); } };
@@ -1532,6 +1537,7 @@
     const shows = !photo || look !== 'frame' ? [] : [place.trim() && 'place', line.trim() && 'byline',
       ((opts.show.camera && photo.camera) || (opts.show.settings && photo.settings)) && 'camera'].filter(Boolean);
     // Under the title, only what comes out: its size in pixels (each image's, sliced). Export's sheet says the rest.
+    const tooSmall = sliced && parts[0].w < 320; // Instagram enlarges a photo narrower than this
     const outSize = !photo ? '' : 'Output ' + (sliced ? parts[0].w + ' × ' + parts[0].h + ' each' : L.W + ' × ' + L.H);
     const face = photo ? sheetFor : 'settings', forExport = face === 'export'; // Export and Photo info need a photo
     const tool = (id, ...children) => h('section', { key: id, className: 'tool tool--' + id + (tab === id ? ' is-current' : '') + (id === 'frame' && look === 'none' ? ' is-bare' : ''), 'aria-label': TOOLS.find((t) => t.id === id).label }, ...children);
@@ -1545,6 +1551,9 @@
     // reader, where the title is shorter.
     const filter = (name, value, onChange, steps, label = name) => h('div', { className: 'line fitted' }, title(name),
       h(Seg, { label, value, onChange, options: steps.map(([id, t]) => ({ id, label: t })) }));
+    // What a filter named in film's own words does, under it while it is on.
+    const about = (value, words) => h('div', { className: 'fold' + (value === 'none' ? '' : ' is-open'), inert: value === 'none' ? '' : undefined },
+      h('div', null, h('p', { className: 'gr-fineprint line__note' }, words)));
     // Words to print (the place, the byline, the credit): typed, at most `max` characters, and empty prints nothing; Persian runs
     // right to left as it's typed. Clear sits in the field while it holds any; from the keyboard, focus goes back to it.
     const typed = (name, label, value, onChange, max, placeholder) => h('div', { className: 'line__field clearable' },
@@ -1600,6 +1609,10 @@
     // there did.
     const resetCrop = h('button', { type: 'button', className: 'hint-pill crop-pill' + (moved && !angling ? '' : ' is-off'), onClick: () => setCropTo(centre()) },
       h(Ico, { name: 'crop', size: 18 }), 'Reset crop');
+    // Edit's way back to the photo as shot, once two filters or more are on (one is a tap from off by itself).
+    const resetFilters = h('button', { type: 'button', className: 'hint-pill crop-pill' + (!before && [blur, hdf, halation, grain, bw].filter((v) => v !== 'none' && v !== 'off').length > 1 ? '' : ' is-off'),
+      onClick: () => { setBlur('none'); setArea('all'); setHdf('none'); setHalation('none'); setBw('off'); setGrain('none'); canvas.current.focus(); } }, // the pill leaves: focus goes to the photo
+      h(Ico, { name: 'adjustments', size: 18 }), 'Reset filters');
     // Scrubbing across the tab bar switches as the finger goes.
     const scrub = (e) => {
       if (e.type === 'pointermove' && !e.buttons) return;
@@ -1648,7 +1661,7 @@
           // In Edit, once a filter is on: how to compare, until it has been done once; then what shows while it is held.
           tab === 'edit' && !preview && h('div', { className: 'hint-pill compare-pill' + (before || (filtered && !opts.compared) ? '' : ' is-off'), 'aria-hidden': true }, before || opts.compared ? 'Before' : 'Hold to compare'),
           tab === 'frame' && look === 'frame' && !preview && h('div', { className: 'hint-pill' + (tapHint && !opts.tapped ? '' : ' is-off'), 'aria-hidden': true }, (matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click') + ' to see it full screen'),
-          !preview && !cropView && crop.framed && resetCrop,
+          !preview && !cropView && h('div', { className: 'crop-pills' }, tab === 'edit' && resetFilters, crop.framed && resetCrop),
           // In the crop view, in every mode, side by side: Auto, while it has an answer that isn't the pose; the way back to
           // level (turns and flips stay: a tap or three undoes each); and in Ratio, Reset crop. All stay, so a change of mode
           // or a tap fades one out and another in (the owner's choice, December 2026: Auto in Ratio, and it stays in Ratio).
@@ -1719,7 +1732,9 @@
             options: [['all', 'All'], ['back', 'Background'], ['subject', 'Subject']].map(([id, label]) => ({ id, label: finding && id === area ? 'Finding…' : label })),
           })))),
           filter('Diffusion', hdf, setHdf, HDFS, 'Highlight diffusion'),
+          about(hdf, 'Bright areas glow softly.'),
           filter('Halation', halation, setHalation, HALATIONS),
+          about(halation, 'A red-orange ring around bright lights.'),
           filter('Grain', grain, setGrain, GRAINS)),
 
         // What the post is: its Style (the frame with its caption, slices, or none); then, for a frame, two pages to swipe
@@ -1775,7 +1790,9 @@
             h('div', { key: 'cut', className: 'group' },
               h('div', { className: 'line' }, title('Slices'),
                 h(Ruler, { label: 'Slices', unit: '', min: 2, max: 20, step: 1, px: 28, home: SLICES.cols, value: slice.cols, onChange: (v) => setSlice((c) => Object.assign({}, c, { cols: v })) })),
-              h('p', { className: 'gr-fineprint line__note' }, slice.cols + ' images of the photo alone, left to right.' + (shape ? ' Drag the photo to choose what they show.' : ''))),
+              h('p', { className: 'gr-fineprint line__note' + (tooSmall ? ' line__note--warn' : '') }, tooSmall
+                ? 'Each image is only ' + parts[0].w + ' px wide, too small to post sharp.' + (slice.cols > 2 ? ' Use fewer slices.' : '')
+                : slice.cols + ' images of the photo alone, left to right.' + (shape ? ' Drag the photo to choose what they show.' : ''))),
           ] : [
             // Photo only: nothing to set, so the panel hugs its note and the photo takes the room. Whole and upright, a JPEG goes out as it came in, only its metadata as
             // Export says (the lossless path).
@@ -1805,7 +1822,7 @@
           ready && h('i', { className: 'lamp', 'aria-hidden': true }))),
 
       // Read out from the live regions below, which are always there; a region mounted with its words is often missed.
-      notice && h('div', { key: notice.id, className: 'notice float' + (notice.danger ? ' is-danger' : '') + (notice.undo || notice.invite ? ' is-long' : '') + (notice.gone ? ' is-gone' : ''),
+      notice && h('div', { key: notice.id, className: 'notice float' + (notice.danger ? ' is-danger' : '') + (notice.undo || notice.invite ? ' is-long' : '') + (notice.undo ? ' is-undo' : '') + (notice.gone ? ' is-gone' : ''),
         onClick: () => setNotice((n) => Object.assign({}, n, { gone: true })), ...swipeAway(notice.id),
         // A notice stays 3.2s, one with Undo or the invitation 10s: its way out (app.css) is the clock, so it waits while the
         // pointer or focus is on it. A failure stays until it is tapped away.
@@ -1818,7 +1835,7 @@
         notice.undo && h(G.Button, { className: 'notice__action', disabled: busy, onClick: (e) => { e.stopPropagation(); undo(); } }, 'Undo'),
         notice.action && h(G.Button, { className: 'notice__action', onClick: install }, notice.action),
         (notice.danger || notice.invite) && h('button', { type: 'button', className: 'gr-icon-btn notice__close', 'aria-label': 'Dismiss' }, h(Ico, { name: 'close', size: 18 }))),
-      h('p', { className: 'sr-only', 'aria-live': 'polite' }, busy ? 'Exporting' : finding ? 'Finding the subject' : notice && !notice.danger ? notice.title + ' ' + (notice.note || '').replace('•••', 'More') : ''),
+      h('p', { className: 'sr-only', 'aria-live': 'polite' }, busy ? 'Exporting' : finding ? 'Finding the subject' : tab === 'frame' && tooSmall ? 'Images too small to post sharp' : notice && !notice.danger ? notice.title + ' ' + (notice.note || '').replace('•••', 'More') : ''),
       // A failure interrupts. Blank while exporting, so the same failure again is read again.
       h('p', { className: 'sr-only', role: 'alert' }, !busy && notice && notice.danger ? notice.title + ' ' + (notice.note || '') : ''),
 

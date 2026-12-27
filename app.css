@@ -286,6 +286,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .line__title { flex: none; min-width: 4.5em; font: 400 13px/18px var(--font-sans); letter-spacing: .01em; }
 /* A note on a line's control starts where the control does: past the title (4.5em at 13px) and the line's gap. */
 .line__note { margin-left: calc(13px * 4.5 + var(--space-14)); }
+.line__note--warn { color: var(--ink); font-weight: 500; }
 .line > :is(.seg, .tiles) { flex: 1; min-width: 0; }
 /* A field is the line's 36px control and takes the room left; its button (Place's, Byline's) sits after it. */
 .line__field { flex: 1; min-width: 0; }
@@ -373,6 +374,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 /* Edit's titles are its filters' names: their column takes the longest (Black and white, 99px), and the steps share what is
    left by their words, 8px each side on a 375px phone. */
 .tool--edit .line__title { min-width: 7.65em; }
+.tool--edit .line__note { margin-left: calc(13px * 7.65 + var(--space-14)); }
 .tool--edit .line .gr-seg__opt { padding: 0; white-space: nowrap; }
 
 /* The tab bar: a floating 56px pill that hugs the tools, each its icon alone, the current one opened into
@@ -419,6 +421,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 /* A notice: one floating banner under the status bar, its icon, a title and a note. Absolute, not fixed
    (the document never scrolls), so iOS never colours the status bar from it. */
 .notice {
+  --notice-off: calc(-100% - var(--sa-t) - 16px); --notice-fade: 1;
   position: absolute; top: calc(var(--sa-t) + 8px); left: calc(16px + var(--sa-l)); right: calc(16px + var(--sa-r)); z-index: 45;
   display: flex; align-items: center; gap: var(--space-12); max-width: 536px; margin: 0 auto; box-sizing: border-box;
   padding: var(--space-12) var(--space-14); border-radius: var(--radius-lg); color: var(--ink); cursor: pointer;
@@ -432,6 +435,10 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .notice.is-danger { animation: notice-in var(--dur-panel) var(--ease-spring); }
 /* One to act on (Undo, or the invitation to the Home Screen) stays 10s, so it leaves later. */
 .notice.is-long { animation: notice-in var(--dur-panel) var(--ease-spring), notice-out 240ms var(--ease-out) 9760ms forwards; }
+/* Undo's, open 10s, lies under the top band, over the photo, so a tap meant for Photo info or Settings never brings the
+   old photo back; as narrow as its words, so it hides little of the photo, and it comes and goes in place, not across
+   the buttons. */
+.notice.is-undo { --notice-off: -16px; --notice-fade: 0; top: calc(var(--sa-t) + 80px); width: max-content; }
 /* Its way out waits while the pointer, a finger (.is-held) or keyboard focus is on it (Undo stays reachable); its way in
    never does. It takes the finger itself, for a swipe away (swipeAway in app.js). */
 .notice { touch-action: none; }
@@ -547,10 +554,10 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 @keyframes crop-pill-in { from { opacity: 0; translate: -50% 8px; scale: .9; } }
 @keyframes crop-pills-in { from { opacity: 0; translate: 0 8px; scale: .9; } }
 @keyframes pill-in { from { opacity: 0; translate: -50% calc(-50% + 8px); scale: .9; } }
-@keyframes notice-in { from { transform: translateY(calc(-100% - var(--sa-t) - 16px)); } }
-@keyframes notice-out { to { transform: translateY(calc(-100% - var(--sa-t) - 16px)); } }
+@keyframes notice-in { from { transform: translateY(var(--notice-off)); opacity: var(--notice-fade); } }
+@keyframes notice-out { to { transform: translateY(var(--notice-off)); opacity: var(--notice-fade); } }
 /* The same way out under its own name, so a tap starts it afresh: under notice-out's it would take over the timed one's clock, already past its 240ms, and snap. */
-@keyframes notice-gone { to { transform: translateY(calc(-100% - var(--sa-t) - 16px)); } }
+@keyframes notice-gone { to { transform: translateY(var(--notice-off)); opacity: var(--notice-fade); } }
 @keyframes sheet-in { from { transform: translateY(calc(100% + 16px)); } }
 @keyframes sheet-out { to { transform: translateY(calc(100% + 16px)); } }
 @keyframes panel-in { from { opacity: 0; translate: 40px 0; } }
@@ -578,6 +585,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 @media (min-width: 1180px) and (not (pointer: coarse)) {
   :root { --gutter: 64px; }
   .top { margin-top: var(--space-16); }
+  .notice.is-undo { top: 96px; }
 }
 /* A screen on its side (iPad, any phone in landscape, a desk, a small window): the photo on the left; the
    current tool on the right, the tab bar under it. Stacked, a short screen has no room left for the photo. An upright
@@ -590,6 +598,8 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
   }
   .app.is-empty { grid-template-areas: "top top" "meta meta" "stage stage" "stage stage"; }
   .stage { margin-right: 0; }
+  /* Over the photo, clear of the tool beside it. */
+  .notice.is-undo { left: calc(max(0px, 50vw - 720px) + var(--gutter) + var(--sa-l)); right: calc(max(0px, 50vw - 720px) + 360px + 2 * var(--gutter) + var(--sa-r)); }
   .is-empty .stage { margin-right: var(--gutter); }
   .panel { max-width: none; min-height: 0; padding: var(--space-16) var(--gutter) 0 0; }
   .tool { height: auto; max-height: 100%; margin: 0; padding: 0 0 var(--space-24); }
