@@ -345,12 +345,23 @@
     const all = [...e.currentTarget.querySelectorAll('[role=radio]')], to = all[(all.indexOf(e.target) + d + all.length) % all.length];
     to.focus(); to.click();
   };
+  // One Tab stop a radio group, its choice (the arrows move from there), as a native one's. `off`: none, and each radio
+  // reads as dimmed, where inert would hide the setting from a screen reader.
+  function useRadios(box, off) {
+    useLayoutEffect(() => {
+      for (const r of box.current.querySelectorAll('[role=radio]')) {
+        r.tabIndex = !off && r.getAttribute('aria-checked') === 'true' ? 0 : -1;
+        if (off) r.setAttribute('aria-disabled', 'true'); else r.removeAttribute('aria-disabled');
+      }
+    });
+  }
   // A GR III segmented control whose selected segment slides to the new choice; `off` dims it and takes no taps.
   function Seg(props) {
     const ref = useRef(null);
     useMarker(ref, props.value, '.gr-seg__opt.is-active');
-    return h('div', { ref, className: 'seg', inert: props.off ? '' : undefined, onKeyDown: arrows },
-      h('span', { className: 'marker seg-thumb', 'aria-hidden': true }), h(G.SegmentedControl, props));
+    useRadios(ref, props.off);
+    return h('div', { ref, className: 'seg' + (props.off ? ' is-off' : ''), onKeyDown: props.off ? undefined : arrows },
+      h('span', { className: 'marker seg-thumb', 'aria-hidden': true }), h(G.SegmentedControl, props.off ? Object.assign({}, props, { onChange: () => {} }) : props));
   }
   // Straighten's and Perspective's scale, as Photos' ruler: degrees on a strip that slides under a fixed mark, the value
   // over it. A drag moves it 8px a degree in tenths, holding at 0 as it passes; a double tap goes back to 0; the keys
@@ -363,6 +374,7 @@
     const drag = useRef(null), raf = useRef(0), next = useRef(value), tapped = useRef(0);
     const [held, setHeld] = useState(false);
     const send = (v) => {
+      if (off) return;
       next.current = Math.round(F.clamp(v, min, max) / step) / Math.round(1 / step) || 0; // || 0: no −0
       if (!raf.current) raf.current = requestAnimationFrame(() => { raf.current = 0; onChange(next.current); });
     };
@@ -370,12 +382,13 @@
     const hold = (on) => { setHeld(on); onHold(on); };
     const onPointer = (e) => {
       if (e.type === 'pointerdown') {
+        if (drag.current && !e.isPrimary) return; // a second finger: the first keeps the strip
         e.currentTarget.setPointerCapture(e.pointerId);
-        drag.current = { x: e.clientX, v: value, moved: false };
+        drag.current = { id: e.pointerId, x: e.clientX, v: value, moved: false };
         return hold(true);
       }
       const d = drag.current;
-      if (!d) return;
+      if (!d || e.pointerId !== d.id) return;
       if (e.type === 'pointermove') {
         if (Math.abs(e.clientX - d.x) >= 4) d.moved = true;
         if (!d.moved) return;
@@ -405,7 +418,7 @@
     }
     const shown = (value < 0 ? '−' : '') + Math.abs(value).toFixed(1).replace(/\.0$/, '') + unit;
     return h('div', {
-      className: 'ruler' + (held ? ' is-held' : ''), role: 'slider', tabIndex: off ? undefined : 0, inert: off ? '' : undefined,
+      className: 'ruler' + (held ? ' is-held' : ''), role: 'slider', tabIndex: off ? undefined : 0, 'aria-disabled': off || undefined,
       'aria-label': label, 'aria-valuemin': min, 'aria-valuemax': max, 'aria-valuenow': value, 'aria-valuetext': shown.replace('−', 'minus ').replace('°', ' degrees'),
       onPointerDown: onPointer, onPointerMove: onPointer, onPointerUp: onPointer, onPointerCancel: onPointer, onLostPointerCapture: onPointer, onKeyDown: onKey,
     },
@@ -433,6 +446,7 @@
   function Tiles({ label, value, onChange, items }) {
     const ref = useRef(null);
     useMarker(ref, value, '.tile.is-active');
+    useRadios(ref);
     return h('div', { ref, className: 'tiles', role: 'radiogroup', 'aria-label': label, onKeyDown: arrows },
       h('span', { className: 'marker tile-thumb', 'aria-hidden': true }),
       items.map((it) => h('button', {
@@ -566,6 +580,7 @@
       // Down moves the face; up, from the medium detent, raises its top edge.
       const drag = (y) => { d.style.setProperty('--drag', Math.max(0, y) + 'px'); d.style.setProperty('--lift', Math.min(0, y) + 'px'); };
       const start = (e) => {
+        if (y0 !== null && e.touches.length > 1) return; // a second finger: the first keeps the sheet
         y0 = matchMedia(PHONE).matches && e.touches.length === 1 && (e.target.closest('[data-grab]') || list.scrollTop <= 0) ? e.touches[0].clientY : null;
         tall = matchMedia(DETENTS).matches;
         t0 = e.timeStamp; dy = 0;
@@ -648,6 +663,9 @@
       setBlur(was.blur || 'none'); setArea(was.area || 'all'); setHdf(was.hdf || 'none'); setHalation(was.halation || 'none'); setBw(was.bw || 'off'); setGrain(was.grain || 'none');
     };
     // was: the edits kept with this photo at the last launch (kept, above), to open where it was left.
+    // The last photo and its edits go first: were this one refused (a full disk) or its edits not kept in time, the next
+    // launch would put one photo's crop and place on another.
+    const keep = (f) => kept.forget().then(() => kept.put('photo', { file: f, name: f.name, type: f.type }));
     async function open(file, was) {
       if (!file) return;
       shown.current = file;
@@ -664,13 +682,13 @@
           if (held.current && held.current.photo !== photo) free(held.current.photo); // one replaced just before it
           held.current = last;
           setNotice({ id: last.id, icon: 'photo', title: 'New photo opened.', undo: true });
-        } else setNotice((n) => (n && n.undo ? null : n)); // an earlier Undo would now replace this one
+        } else setNotice((n) => (n && (n.undo || n.danger) ? null : n)); // an earlier Undo would now replace this one, and an earlier failure is over
         if (was) {
           restore(was); setPlace(was.place); setLineEdit(was.lineEdit);
           looked.current = p; // its place as it was left, not named again
           return;
         }
-        kept.put('photo', { file, name: file.name, type: file.type });
+        keep(file);
         // A new photo starts whole and unedited in Crop, and keeps the frame's last style (its paper, border, corners and shape),
         // so a set of photos comes out alike. Camera and Format stay too.
         setCrop({ ratio: 'orig', portrait: p.H > p.W, zoom: 1, cx: p.W / 2, cy: p.H / 2 });
@@ -709,11 +727,12 @@
     // The photo a new one replaced comes back as it was left, while the notice offers Undo.
     function undo() {
       const k = held.current;
-      if (!k) return;
+      if (!k || running.current) return; // not during an export: it would finish on the photo let go of
+      shown.current = k.photo.original; setLoading(''); // a third photo still opening is dropped
       free(photo); restore(k.edits); setLocating(false);
       setPhoto(k.photo); setPlace(k.place); setLineEdit(k.lineEdit);
       looked.current = k.photo; // its place as it was, not named again
-      kept.put('photo', { file: k.photo.original, name: k.photo.original.name, type: k.photo.original.type });
+      keep(k.photo.original);
       setNotice(null);
     }
     // The held photo is freed once its notice goes (it expired, was tapped away or replaced), unless Undo brought it back.
@@ -1453,6 +1472,7 @@
     }
 
     const pick = () => input.current.click();
+    const noExport = busy || !!loading || customBad || finding; // loading: it would finish on the photo being replaced
     // The sheet holds Settings, Export or Photo info: its content switches before it shows, so it never opens on
     // another's. Export is short, so it fits its content ('fit' has no top in app.css) and drags only down, to close.
     const openSheet = (which) => {
@@ -1564,7 +1584,7 @@
 
     const exporting = preview === 'export';
     // In the preview a tap anywhere closes it, the margins and the hint included; an export has its Cancel.
-    return h('div', { className: 'app' + (photo ? '' : ' is-empty') + (preview ? ' is-preview' : '') + (exporting ? ' is-export' : ''), onClick: preview && !exporting ? () => showPreview(false) : undefined },
+    return h('main', { className: 'app' + (photo ? '' : ' is-empty') + (preview ? ' is-preview' : '') + (exporting ? ' is-export' : ''), onClick: preview && !exporting ? () => showPreview(false) : undefined },
       h('input', { ref: input, type: 'file', accept: 'image/jpeg,image/png,image/x-adobe-dng,.dng', hidden: true, onChange: choose }),
       // The top band: the photo's name, then, on the trailing edge, New photo and Photo info (what the original carries,
       // in the sheet) once one is open, and Settings at the end, where it is on the empty screen too.
@@ -1684,7 +1704,7 @@
           })),
           ...(look === 'frame' ? [h('div', { key: 'pages', ref: pages, className: 'pages', onScroll: onPages },
             h('div', { key: 'paper', className: 'group' },
-              h('h3', { className: 'gr-section-label' }, PAGES[0]),
+              h('h2', { className: 'gr-section-label' }, PAGES[0]),
               // Shape: what is posted. The paper grows to it, drawn as paper round the photo; Off follows the crop. Slices
               // have their own, each image drawn alone; Photo only is the crop itself, so it has none.
               h('div', { key: 'shape', className: 'line' }, title('Shape'), h(Tiles, {
@@ -1700,7 +1720,7 @@
               // Without a border the photo's corners stay square (layout() in frame.js), so Corners doesn't apply.
               stepLine('radius', 'Corners', steps(DEFAULTS.radius, ['Square', 'Small', 'Medium', 'Large']), !opts.border)),
             h('div', { key: 'print', className: 'group' },
-              h('h3', { className: 'gr-section-label' }, PAGES[1]),
+              h('h2', { className: 'gr-section-label' }, PAGES[1]),
               // The camera's name, then its exposure under it; a photo with neither can't print them, so it reads Off, dimmed
               // (the choice stays for the next photo).
               h('div', { className: 'line fitted' }, title('Camera'), h(Seg, {
@@ -1749,7 +1769,7 @@
           }, h(Ico, { name: t.icon }), h('span', { className: 'tab-name', 'aria-hidden': true }, h('span', null, t.label))))),
         h('button', {
           type: 'button', className: 'export-btn float' + (busy ? ' is-busy' : ''), 'aria-haspopup': ready ? undefined : 'dialog',
-          disabled: busy || customBad || finding, onClick: ready ? exportFrame : () => openSheet('export'),
+          disabled: noExport, onClick: ready ? exportFrame : () => openSheet('export'),
         },
           h(G.Icon, { name: 'share', size: 22 }),
           h('span', { key: ready ? 'share' : 'export' }, ready ? 'Share' : 'Export'),
@@ -1766,7 +1786,7 @@
           h('span', { className: 'notice__title' }, notice.title),
           // Safari's ••• button, read as More (VoiceOver would read three bullets).
           notice.note && h('span', { className: 'notice__note' }, notice.note.split('•••').flatMap((t, i) => i ? [h('span', { key: i, 'aria-hidden': true }, '•••'), h('span', { key: 'm' + i, className: 'sr-only' }, 'More'), t] : [t]))),
-        notice.undo && h(G.Button, { className: 'notice__action', onClick: (e) => { e.stopPropagation(); undo(); } }, 'Undo'),
+        notice.undo && h(G.Button, { className: 'notice__action', disabled: busy, onClick: (e) => { e.stopPropagation(); undo(); } }, 'Undo'),
         notice.action && h(G.Button, { className: 'notice__action', onClick: install }, notice.action),
         (notice.danger || notice.invite) && h('button', { type: 'button', className: 'gr-icon-btn notice__close', 'aria-label': 'Dismiss' }, h(Ico, { name: 'close', size: 18 }))),
       h('p', { className: 'sr-only', 'aria-live': 'polite' }, busy ? 'Exporting' : finding ? 'Finding the subject' : notice && !notice.danger ? notice.title + ' ' + (notice.note || '').replace('•••', 'More') : ''),
@@ -1779,6 +1799,7 @@
       h('dialog', {
         ref: sheet, className: 'sheet', 'aria-labelledby': 'sheet-title',
         onCancel: (e) => { e.preventDefault(); closeSheet(); },
+        onClose: () => setSheetOpen(false), // Android's back, pressed twice, closes it without asking
         // A tap on the backdrop closes it; a key's click (at 0, 0) on a control inside never does.
         onClick: (e) => { const r = sheet.current.getBoundingClientRect(); if (e.target === sheet.current && (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right)) closeSheet(); },
       },
@@ -1788,7 +1809,8 @@
           h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': 'Close', onClick: closeSheet }, h(Ico, { name: 'close' }))),
         // What Export will make, following the choices below: its format, size and metadata.
         forExport && h('p', { className: 's-meta', 'data-grab': '' }, readout),
-        h('div', { className: 's-body' }, h(React.Fragment, { key: face }, ...(forExport ? [
+        // Photo info holds no control: focusable, so Safari's keyboard can scroll it too.
+        h('div', { className: 's-body', tabIndex: face === 'info' ? 0 : undefined }, h(React.Fragment, { key: face }, ...(forExport ? [
           h('div', { key: 'proof', className: 'proof' }, h('canvas', { key: photo.id, ref: proof, role: 'img', 'aria-label': look === 'frame' ? 'The framed photo to export' : sliced ? 'The ' + parts.length + ' images to export' : 'The photo to export' })),
           // Private by default: what the file will carry comes first, in sight at the sheet's first height.
           h(G.SectionLabel, null, 'Metadata'),
@@ -1860,8 +1882,8 @@
         // Export's actions, pinned under the list so they stay in reach however far the list scrolls. iOS shares (to
         // Photos and anywhere else); elsewhere Save downloads, beside Share where the browser can share.
         forExport && h('div', { className: 's-action' },
-          navigator.canShare && h(G.Button, { variant: IOS ? 'primary' : 'secondary', size: 'lg', block: true, icon: 'share', disabled: busy || customBad || finding, onClick: () => { closeSheet(); exportFrame(); } }, 'Share'),
-          (!IOS || !navigator.canShare) && h(G.Button, { variant: 'primary', size: 'lg', block: true, disabled: busy || customBad || finding, onClick: () => { closeSheet(); exportFrame(true); } }, h(Ico, { name: 'download', size: 18 }), 'Save'))));
+          navigator.canShare && h(G.Button, { variant: IOS ? 'primary' : 'secondary', size: 'lg', block: true, icon: 'share', disabled: noExport, onClick: () => { closeSheet(); exportFrame(); } }, 'Share'),
+          (!IOS || !navigator.canShare) && h(G.Button, { variant: 'primary', size: 'lg', block: true, disabled: noExport, onClick: () => { closeSheet(); exportFrame(true); } }, h(Ico, { name: 'download', size: 18 }), 'Save'))));
   }
 
   // A drawing that fails (iOS can refuse a canvas when memory runs short) would leave a blank screen, and a Home Screen
@@ -1872,7 +1894,7 @@
     componentDidCatch(err) { console.error(err); }
     render() {
       if (!this.state.failed) return h(App, { key: this.state.n });
-      return h('div', { className: 'app is-empty' }, h('div', { className: 'stage' }, h('div', { className: 'empty', role: 'alert' },
+      return h('main', { className: 'app is-empty' }, h('div', { className: 'stage' }, h('div', { className: 'empty', role: 'alert' },
         h(Mark), h(Mark),
         h('p', { className: 'empty__title' }, 'Couldn’t show this photo.'),
         h('p', { className: 'empty__sub' }, 'Start over, then open it again or another.'),
