@@ -1,5 +1,5 @@
 // Frame: the app screen, built from the GR III components (window.GR3) and its own shell (dock, sheet, notice).
-(globalThis.BUILD ||= []).push(88);
+(globalThis.BUILD ||= []).push(89);
 (function () {
   'use strict';
   // For a minute after a deploy the host can answer with files of two (seen twice, December 2026: a new app.js over the old
@@ -490,6 +490,24 @@
         key: it.id, type: 'button', role: 'radio', 'aria-checked': it.id === value, className: 'tile' + (it.id === value ? ' is-active' : ''), 'aria-label': it.label, title: it.label, onClick: () => onChange(it.id),
       }, it.glyph)));
   }
+  // Edit's filters by name, on a row that swipes: the chosen one on a marker that springs to it and brought to the middle, a
+  // dot under each that is on. shown: whether its tab is; a hidden row loses its place.
+  function Strip({ label, value, onChange, items, shown }) {
+    const ref = useRef(null), was = useRef(false);
+    useMarker(ref, value, '.strip__name.is-active');
+    useRadios(ref);
+    useLayoutEffect(() => {
+      const box = ref.current, on = box.querySelector('.is-active');
+      if (shown) box.scrollTo({ left: on.offsetLeft - (box.clientWidth - on.offsetWidth) / 2, behavior: was.current && !still() ? 'smooth' : 'instant' });
+      was.current = shown;
+    }, [value, shown]);
+    return h('div', { ref, className: 'strip', role: 'radiogroup', 'aria-label': label, onKeyDown: arrows },
+      h('span', { className: 'marker strip-thumb', 'aria-hidden': true }),
+      items.map((it) => h('button', {
+        key: it.id, type: 'button', role: 'radio', 'aria-checked': it.id === value, 'aria-label': it.name + ', ' + it.step,
+        className: 'strip__name' + (it.id === value ? ' is-active' : '') + (it.on ? ' is-on' : ''), onClick: () => onChange(it.id),
+      }, it.label)));
+  }
   // The box's way round: upright or lying, drawn as the shape.
   const Way = ({ tall }) => h('svg', { width: 20, height: 20, viewBox: '0 0 20 20', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, role: 'img', 'aria-label': tall ? 'Portrait' : 'Landscape' },
     h('rect', tall ? { x: 5.75, y: 2.75, width: 8.5, height: 14.5, rx: 1.5 } : { x: 2.75, y: 5.75, width: 14.5, height: 8.5, rx: 1.5 }));
@@ -669,6 +687,7 @@
     const streakCache = useRef({ key: '', cv: null }); // the blurred preview (streaked, below)
     const glowCache = useRef({}); // the photo's glow and halation (glows, below)
     if (!shotCache.current) shotCache.current = { key: '', cv: document.createElement('canvas') };
+    const [picked, setPicked] = useState('blur'); // Edit's filter in hand, not kept: a photo opens on the first
     const [mode, setMode] = useState('crop'); // Crop's: the box's ratio (crop), or the angle the ruler sets (a, v, hz)
     const [levelling, setLevelling] = useState(false); // a ruler held: the crop view's finer grid
     const easeNext = () => { ease.current = true; requestAnimationFrame(() => { ease.current = false; }); };
@@ -693,7 +712,7 @@
     latest.current = filtersOf(edits);
     const wear = (f) => { setBlur(f.blur); setArea(f.area); setHdf(f.hdf); setHalation(f.halation); setBw(f.bw); setGrain(f.grain); };
     const restore = (was) => {
-      setCrop(was.crop); setPose(Object.assign({}, UPRIGHT, was.pose)); setLook(was.look); setSlice(Object.assign({}, SLICES, was.slice)); setTab(was.tab); setMode('crop');
+      setCrop(was.crop); setPose(Object.assign({}, UPRIGHT, was.pose)); setLook(was.look); setSlice(Object.assign({}, SLICES, was.slice)); setTab(was.tab); setMode('crop'); setPicked('blur');
       setPrior(filtersOf(was.prior));
       setBlur(was.blur || 'none'); setArea(was.area || 'all'); setHdf(was.hdf || 'none'); setHalation(was.halation || 'none'); setBw(was.bw || 'off'); setGrain(was.grain || 'none');
     };
@@ -726,7 +745,7 @@
         // so a set of photos comes out alike. Camera and Format stay too.
         setCrop({ ratio: 'orig', portrait: p.H > p.W, zoom: 1, cx: p.W / 2, cy: p.H / 2 });
         setPose(UPRIGHT);
-        setLook('frame'); setSlice(SLICES); setBlur('none'); setArea('all'); setHdf('none'); setHalation('none'); setBw('off'); setGrain('none'); setTab('crop'); setMode('crop'); setPlaceEdit(null); setSpot(null); setLineEdit(null); setNameEdit(null); setExposureEdit(null);
+        setLook('frame'); setSlice(SLICES); setBlur('none'); setArea('all'); setHdf('none'); setHalation('none'); setBw('off'); setGrain('none'); setTab('crop'); setMode('crop'); setPicked('blur'); setPlaceEdit(null); setSpot(null); setLineEdit(null); setNameEdit(null); setExposureEdit(null);
         // Remove goes back to All: changed for one photo, it must not quietly keep the next one's location.
         set('remove', DEFAULTS.remove);
         looked.current = null; // even if this photo is never looked up (no GPS), the last one's answer can't land
@@ -1635,10 +1654,16 @@
     // A setting in steps, after its title; the print eases into its new shape. `off` dims it and takes no taps.
     const stepLine = (k, t, options, off) => h('div', { key: k, className: 'line' }, title(t),
       h(Seg, { label: t, off, value: String(opts[k]), onChange: (v) => { easeNext(); set(k, +v); }, options }));
-    // A filter of Edit's: its name, then its steps, the first of them none of it. label: its whole name to a screen
-    // reader, where the title is shorter.
-    const filter = (name, value, onChange, steps, label = name) => h('div', { className: 'line fitted' }, title(name),
-      h(Seg, { label, value, onChange, options: steps.map(([id, t]) => ({ id, label: t })) }));
+    // Edit's filters, in the owner's order: id, name, step, its setter, its steps (the first of them none of it), and its
+    // whole name for a screen reader where that is longer. A new one is a line here.
+    const looks = [
+      ['blur', 'Motion blur', blur, setBlur, BLURS],
+      ['hdf', 'Diffusion', hdf, setHdf, HDFS, 'Highlight diffusion'],
+      ['halation', 'Halation', halation, setHalation, HALATIONS],
+      ['grain', 'Grain', grain, setGrain, GRAINS],
+      ['bw', 'Black and white', bw, setBw, BWS],
+    ].map(([id, label, value, onChange, steps, name = label]) => ({ id, label, name, value, onChange, options: steps.map(([k, t]) => ({ id: k, label: t })), step: steps.find(([k]) => k === value)[1], on: value !== steps[0][0] }));
+    const inHand = looks.find((f) => f.id === picked);
     // Words to print (Settings' credit): typed, at most `max` characters, and empty prints nothing; Persian runs
     // right to left as it's typed. Clear sits in the field while it holds any; from the keyboard, focus goes back to it.
     // Credit's words, for a network (social) or none: empty is "@" for one, and a lone "@" is empty for none.
@@ -1857,20 +1882,17 @@
               h(Seg, { label: 'Perspective', off: !warps, value: mode, onChange: setMode, options: [{ id: 'v', label: h(Lean, { up: true }) }, { id: 'hz', label: h(Lean, {}) }] })),
           customBad && !typing && h('p', { id: 'ratio-error', className: 'gr-fineprint error', role: 'alert' }, 'Use two numbers above 0, like 4 and 3.')),
 
-        // The photo's own look, whatever its Style: a line for each filter, so all show at once and the first step of each
-        // turns it off. In the owner's order: Motion blur, level streaks, and what it blurs; Diffusion, the glow of Ricoh's HDF;
-        // Halation, film's red ring round a light; Grain, film's; and last Black and white, Soft or Hard (the owner's references). They are drawn in their own order, whatever this one.
+        // The photo's own look, whatever its Style: every filter's name on a row that swipes, over the tab bar, and above it the
+        // steps of the one in hand, so any number of filters takes the same room (the owner's choice of three, December 2026).
+        // Motion blur has one more line, what it blurs, on top, so the others hold their places; dimmed while there is no
+        // blur. They are drawn in their own order, whatever this one.
         tool('edit',
-          filter('Motion blur', blur, setBlur, BLURS),
-          // Always there, dimmed while there is no blur, so no line moves (the owner's choice, December 2026).
-          h('div', { className: 'line' }, title('Blur area'), h(Seg, {
+          picked === 'blur' && h('div', { key: 'area', className: 'line' }, title('Blur area'), h(Seg, {
             label: 'Blur area', off: blur === 'none', value: area, onChange: setArea,
             options: [['all', 'All'], ['back', 'Background'], ['subject', 'Subject']].map(([id, label]) => ({ id, label: finding && id === area ? 'Finding…' : label })),
           })),
-          filter('Diffusion', hdf, setHdf, HDFS, 'Highlight diffusion'),
-          filter('Halation', halation, setHalation, HALATIONS),
-          filter('Grain', grain, setGrain, GRAINS),
-          filter('Black and white', bw, setBw, BWS)),
+          h('div', { key: picked, className: 'line' }, h(Seg, { label: inHand.name, value: inHand.value, onChange: inHand.onChange, options: inHand.options })),
+          h(Strip, { key: 'strip', label: 'Filter', value: picked, items: looks, shown: tab === 'edit' && !preview, onChange: (id) => { if (id !== picked) { ReactDOM.flushSync(() => setPicked(id)); enter('.tool--edit > .line'); } } })),
 
         // What the post is: its Style (the frame with its caption, slices, or none); then, for a frame, its paper: Shape, Border,
         // Colour, Corners. Its caption is typed on the print (typeLayer).

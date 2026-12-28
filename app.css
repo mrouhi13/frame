@@ -25,7 +25,7 @@
   --font-mono: "JetBrains Mono", Vazirmatn, "SF Mono", ui-monospace, Menlo, monospace;
   /* The floating side panels: one gap above and below, clear of the status bar and home indicator. */
   --float-y: calc(16px + max(var(--sa-t), var(--sa-b)));
-  /* The controls' height on a phone, one for Layout's frame and Edit, so the print holds still between them. */
+  /* The height of Layout's controls for a frame, on a phone. */
   --controls: min(292px, 40dvh + 24px);
 }
 /* The print's edge: Line on Dark, where the print is its own contrast; Control on Light, so a white paper's border can be
@@ -239,7 +239,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 /* Every tool ends at one place, 20px over the tab bar (8px, until thumbs met the wrong one; the owner's asks, December
    2026): a card's edge, or a bare line's control, whose line reaches 4px past it; 12 of it is the panel's, so a list
    that scrolls stops there too. Room to spare is above the first line. */
-.tool--crop, .tool--edit { padding-bottom: var(--space-4); }
+.tool--crop { padding-bottom: var(--space-4); }
 /* Perspective's ruler, with which way it leans beside it. */
 .lean { display: flex; align-items: center; gap: var(--space-8); }
 .lean > .ruler { flex: 1; min-width: 0; }
@@ -247,11 +247,12 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .lean .gr-seg { height: var(--size-control); }
 .lean .gr-seg__opt svg { display: block; margin: auto; }
 .ruler__name { margin-right: 1ch; color: var(--ink-muted); }
-/* Edit on a phone is as tall as Layout with a frame, so the print holds still between the two; on a small phone its list scrolls. */
-.tool--edit { box-sizing: border-box; height: var(--controls); gap: var(--space-4); }
+/* Edit on a phone is as tall as Crop, whichever filter is in hand (Blur area's line comes and goes on top), so its print
+   holds still. Its foot is 4px deeper than Crop's, as a name fills its 44px line: the same 20px over the tab bar. */
+.tool--edit { box-sizing: border-box; height: 168px; gap: var(--space-8); padding-bottom: var(--space-8); }
 .tool--edit > :first-child { margin-top: auto; }
-/* Layout with a frame is as tall as Edit, so the print holds still between the two; slices and Photo only hug their lines, so
-   the photo takes the room (toLook in app.js slides the change). */
+/* A frame's lines in Layout; slices and Photo only hug theirs, so the photo takes the room (toLook in app.js slides the
+   change). */
 .tool--frame { gap: var(--space-4); }
 .tool--frame.is-frame { box-sizing: border-box; height: var(--controls); padding-bottom: var(--space-4); }
 .tool--frame.is-frame > :first-child { margin-top: auto; }
@@ -259,8 +260,8 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 /* Slice's card (GR III's group, 14px inside), as tall as its lines. */
 .cut { margin-top: var(--space-8); padding: 10px 13px; }
 .tool--frame:has(> .cut) { -webkit-mask-image: none; mask-image: none; }
-/* Style's names stay on one line at 375px. */
-.tool--frame > .line .gr-seg__opt { padding: 0 var(--space-4); white-space: nowrap; }
+/* Style's names, and Blur area's, stay on one line at 375px. */
+:is(.tool--frame, .tool--edit) > .line .gr-seg__opt { padding: 0 var(--space-4); white-space: nowrap; }
 /* On an iPad and a desk Slice's lines stand bare. */
 @media (min-width: 740px) and (min-height: 700px) {
   .group { margin-top: var(--space-12); }
@@ -371,10 +372,24 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .fitted .gr-seg__opt:first-child { padding: 0 var(--space-12); }
 /* Slices' ruler, in its line. */
 .line > .ruler { flex: 1; min-width: 0; padding-block: var(--space-4); }
-/* Edit's titles are its filters' names: their column takes the longest (Black and white, 99px), and the steps share what is
-   left by their words, 8px each side on a 375px phone. */
-.tool--edit .line__title { min-width: 7.65em; }
-.tool--edit .line .gr-seg__opt { padding: 0; white-space: nowrap; }
+/* Edit's filters, by name on one row to the screen's edges. More to either side fades out there, as a list does (edge,
+   edge-end); it swipes sideways alone. */
+.strip { position: relative; isolation: isolate; display: flex; gap: var(--space-4); margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter);
+  overflow: auto hidden; overscroll-behavior: contain; touch-action: pan-x pan-y;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--fade), #000 calc(100% - var(--fade-end)), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 var(--fade), #000 calc(100% - var(--fade-end)), transparent); }
+@supports (animation-timeline: scroll()) {
+  .strip { animation: edge linear both, edge-end linear both; animation-timeline: scroll(self inline), scroll(self inline);
+    animation-range: 0px var(--space-24), calc(100% - var(--space-24)) 100%; }
+}
+.strip__name { appearance: none; position: relative; z-index: 2; flex: none; height: 44px; margin: 0; padding: 0 var(--space-12); border: 0; border-radius: var(--radius-md); background: none;
+  color: var(--ink-muted); font: 500 13px/18px var(--font-sans); letter-spacing: .01em; white-space: nowrap; cursor: pointer; }
+.strip__name:is(.is-active, .is-on) { color: var(--ink); }
+.strip__name:focus-visible { outline-offset: -2px; } /* the row would clip it */
+.strip__name::after { content: ""; position: absolute; left: 50%; bottom: 6px; width: 4px; height: 4px; margin-left: -2px; border-radius: var(--radius-full); background: currentColor; opacity: 0; transition: opacity 150ms var(--ease-out); }
+.strip__name.is-on::after { opacity: 1; }
+.strip-thumb { position: absolute; top: 0; left: 0; z-index: 1; pointer-events: none; border-radius: var(--radius-md); background: var(--control);
+  transition: transform 420ms var(--ease-spring), width 420ms var(--ease-spring); }
 
 /* The tab bar: a floating 56px pill that hugs the tools, each its icon alone, the current one opened into
    an inverse pill with its name; then Export, a labelled pill as tall as the bar, at the trailing edge. It never moves. */
@@ -510,18 +525,18 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .s-foot a { color: inherit; }
 
 /* Pressed: a control presses in to 0.97 and its fill darkens a step. */
-.gr-btn, .gr-icon-btn, .tile, .gr-seg__opt, .export-btn {
+.gr-btn, .gr-icon-btn, .tile, .strip__name, .gr-seg__opt, .export-btn {
   transition: scale 150ms var(--ease-out), background-color 150ms var(--ease-out), border-color 150ms var(--ease-out),
     color 150ms var(--ease-out), opacity 150ms var(--ease-out);
 }
 .gr-btn:active:not(:disabled), .gr-icon-btn:active:not(:disabled), .export-btn:active:not(:disabled) { scale: .97; background-image: linear-gradient(var(--press), var(--press)); }
 .field-clear:active { scale: .97; }
 /* A tile has no fill of its own to darken: it presses in. */
-.tile:active:not(:disabled) { scale: .97; }
+:is(.tile, .strip__name):active:not(:disabled) { scale: .97; }
 /* Under a pointer that hovers (a mouse, a trackpad), a muted choice comes up to Ink, as Clear does; a chosen one is Ink
    already, and a dimmed one takes no hover. */
 @media (hover: hover) {
-  :is(.tabbar > button:not([data-on]), .tile, .seg .gr-seg__opt, .field-clear):hover { color: var(--ink); }
+  :is(.tabbar > button:not([data-on]), .tile, .strip__name, .seg .gr-seg__opt, .field-clear):hover { color: var(--ink); }
 }
 
 /* Segmented control: equal segments, the selected one a marker that springs to the new choice. */
@@ -600,6 +615,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
   .panel { max-width: none; min-height: 0; grid-template-rows: minmax(0, 1fr); padding: var(--space-16) var(--gutter) var(--space-12) 0; }
   .tool { align-self: end; height: auto; max-height: 100%; margin: 0; padding-inline: 0; }
   .tool--frame.is-frame { height: auto; }
+  .strip { margin: 0; padding: 0; }
   .dock { max-width: none; padding-left: 0; }
 }
 /* Preview: the output alone, as large as the screen allows inside the safe areas. A tap anywhere (its hint line too) or Esc leaves it.
