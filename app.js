@@ -1,5 +1,5 @@
 // Frame: the app screen, built from the GR III components (window.GR3) and its own shell (dock, sheet, notice).
-(globalThis.BUILD ||= []).push(90);
+(globalThis.BUILD ||= []).push(91);
 (function () {
   'use strict';
   // For a minute after a deploy the host can answer with files of two (seen twice, December 2026: a new app.js over the old
@@ -1465,8 +1465,16 @@
     }, [photo, key, size]);
     // What a choice brings into its tool (a Style's groups, a mode's control) fades in where it stands; nothing moves.
     const enter = (sel) => still() || document.querySelectorAll(sel).forEach((n) => n.animate([{ opacity: 0, offset: 0 }], { duration: dur('base'), easing: curve('out') }));
-    // Another Style: its settings come in over Style's own line, which stays where it is, by the tab bar.
-    const toLook = (v) => { if (v !== look) { travel(() => setLook(v)); enter('.tool--frame > :not(:last-child)'); } };
+    // Another Style. Photo only has nothing to set, so its panel is short and Export as moves down to the tab bar (app.css):
+    // it slides there and back beside the photo's own travel, rather than jumping from under the finger.
+    const toLook = (v) => {
+      if (v === look) return;
+      const el = document.querySelector('.tool--frame'), top = el.firstChild.getBoundingClientRect().top;
+      travel(() => setLook(v));
+      enter('.tool--frame > .card');
+      const dy = top - el.firstChild.getBoundingClientRect().top;
+      if (dy && !still()) el.animate([{ transform: 'translateY(' + dy + 'px)' }, { transform: 'none' }], { duration: dur('push'), easing: curve('ios') });
+    };
     // The tab asked for last, so a finger scrubbing across the tab bar asks for each tab once.
     const asked = useRef(tab);
     useLayoutEffect(() => { asked.current = tab; }, [tab]);
@@ -1644,7 +1652,7 @@
     const tool = (id, ...children) => h('section', { key: id, className: 'tool tool--' + id + (tab === id ? ' is-current' : '') + (id === 'frame' && look === 'none' ? ' is-bare' : ''), 'aria-label': TOOLS.find((t) => t.id === id).label }, ...children);
     // The tools are bare lines on the canvas: a title, then its control.
     const title = (t) => h('span', { className: 'line__title' }, t);
-    // Layout's settings for the Style in hand, by name, each with its step and its control; Photo only has none.
+    // Layout's settings for the Style in hand, by name, each with its control (a frame's with its step); Photo only has none.
     const stepped = (id, name, k, names, off) => {
       const options = steps(DEFAULTS[k], names), value = off ? options[0].id : String(opts[k]);
       return { id, name, step: options.find((o) => o.id === value).label, control: h(Seg, { label: name, off, value, onChange: (v) => { easeNext(); set(k, +v); }, options }) };
@@ -1666,15 +1674,15 @@
       stepped('corners', 'Corners', 'radius', ['Square', 'Small', 'Medium', 'Large'], !opts.border),
     ] : [
       // The photo alone, cut into columns side by side: a carousel's cut.
-      { id: 'shape', name: 'Shape', step: shape || 'Off', control: h(Tiles, {
+      { id: 'shape', name: 'Shape', control: h(Tiles, {
         label: 'Shape of each image', value: shape || 'off', onChange: (id) => { easeNext(); setSlice((c) => Object.assign({}, c, { shape: id === 'off' ? '' : id, at: 0.5 })); },
         items: [{ id: 'off', label: 'Off', glyph: h(Glyph, { ratio: cropped.w / cols / cropped.h }) }].concat(SHAPES.filter((x) => offered(x.join(':'))).map(([w, ht]) => ({ id: w + ':' + ht, label: w + ':' + ht, glyph: h(Glyph, { ratio: w / ht }) }))),
       }) },
-      { id: 'slices', name: 'Slices', step: String(cols), control: h(Ruler, {
+      { id: 'slices', name: 'Slices', control: h(Ruler, {
         label: 'Slices', unit: '', min: 2, max: 20, step: 1, px: 28, home: F.slicesFor(cropped.w / cropped.h), value: cols, onChange: (v) => setSlice((c) => Object.assign({}, c, { cols: v })),
       }) },
     ];
-    const inSet = settings.find((x) => x.id === setting) || settings[0]; // Slice has no Border, a frame no Slices: the first
+    const inSet = settings.find((x) => x.id === setting); // a frame's setting in hand
     // Edit's filters, in the owner's order: id, name, step, its setter, its steps (the first of them none of it), and its
     // whole name for a screen reader where that is longer. A new one is a line here.
     const looks = [
@@ -1903,31 +1911,33 @@
               h(Seg, { label: 'Perspective', off: !warps, value: mode, onChange: setMode, options: [{ id: 'v', label: h(Lean, { up: true }) }, { id: 'hz', label: h(Lean, {}) }] })),
           customBad && !typing && h('p', { id: 'ratio-error', className: 'gr-fineprint error', role: 'alert' }, 'Use two numbers above 0, like 4 and 3.')),
 
-        // The photo's own look, whatever its Style: every filter's name on a row that swipes, over the tab bar, and above it the
-        // steps of the one in hand, so any number of filters takes the same room (the owner's choice of three, December 2026).
-        // Motion blur has one more line, what it blurs, on top, so the others hold their places; dimmed while there is no
-        // blur. They are drawn in their own order, whatever this one.
+        // The photo's own look, whatever its Style: every filter's name on a row that swipes, and under it the steps of the one in
+        // hand, so any number of filters takes the same room (the owner's choices, December 2026). Motion blur has one more
+        // line, what it blurs, dimmed while there is no blur. They are drawn in their own order, whatever this one.
         tool('edit',
+          h(Strip, { key: 'strip', label: 'Filter', value: picked, items: looks, shown: tab === 'edit' && !preview, onChange: (id) => { if (id !== picked) { ReactDOM.flushSync(() => setPicked(id)); enter('.tool--edit > .line'); } } }),
+          h('div', { key: picked, className: 'line' }, h(Seg, { label: inHand.name, value: inHand.value, onChange: inHand.onChange, options: inHand.options })),
           picked === 'blur' && h('div', { key: 'area', className: 'line' }, title('Blur area'), h(Seg, {
             label: 'Blur area', off: blur === 'none', value: area, onChange: setArea,
             options: [['all', 'All'], ['back', 'Background'], ['subject', 'Subject']].map(([id, label]) => ({ id, label: finding && id === area ? 'Finding…' : label })),
-          })),
-          h('div', { key: picked, className: 'line' }, h(Seg, { label: inHand.name, value: inHand.value, onChange: inHand.onChange, options: inHand.options })),
-          h(Strip, { key: 'strip', label: 'Filter', value: picked, items: looks, shown: tab === 'edit' && !preview, onChange: (id) => { if (id !== picked) { ReactDOM.flushSync(() => setPicked(id)); enter('.tool--edit > .line'); } } })),
+          }))),
 
-        // What the post is: its Style (the frame with its caption, slices, or none) on the last line, by the tab bar, and over it
-        // that Style's settings as Edit's filters are: their names, and above them the control of the one in hand (the owner's
-        // choice of three, December 2026). A frame's caption is typed on the print (typeLayer).
+        // What the post is, its Style (the frame with its caption, slices, or none), called Export as, so it says what the choice
+        // does; under it, in a card, that Style's settings (the owner's choice of three, December 2026): a frame's by name, each
+        // with its step, over the control of the one in hand; slices' two on a line each. A frame's caption is typed on the
+        // print (typeLayer).
         tool('frame',
-          inSet && h('div', { key: look + inSet.id, className: 'line' }, inSet.control),
-          inSet && h(Strip, { key: 'strip-' + look, label: 'Setting', value: inSet.id, items: settings.map((x) => Object.assign({ label: x.name }, x)), shown: tab === 'frame' && !preview, onChange: (id) => { if (id !== inSet.id) { ReactDOM.flushSync(() => setSetting(id)); enter('.tool--frame > .line:first-child'); } } }),
-          // Photo only: nothing to set, so the panel hugs Style and the photo takes the room. Whole and upright, a JPEG goes out
-          // as it came in, only its metadata as Export says (the lossless path).
-          h('div', { key: 'style', className: 'line' }, h(Seg, {
-            label: 'Style', value: look, onChange: toLook,
+          h('div', { key: 'style', className: 'line' }, title('Export as'), h(Seg, {
+            label: 'Export as', value: look, onChange: toLook,
             // Photo only ('none'): no style, the photo alone, for whoever only wants its metadata out.
             options: [{ id: 'frame', label: 'Frame' }, { id: 'slice', label: 'Slice' }, { id: 'none', label: 'Photo only' }],
-          })))),
+          })),
+          // Photo only: nothing to set, so the panel hugs Export as and the photo takes the room. Whole and upright, a JPEG goes
+          // out as it came in, only its metadata as Export says (the lossless path).
+          look === 'frame' ? h('div', { key: 'frame', className: 'gr-group card' },
+            h(Strip, { label: 'Setting', value: inSet.id, items: settings.map((x) => Object.assign({ label: x.name }, x)), shown: tab === 'frame' && !preview, onChange: (id) => { if (id !== inSet.id) { ReactDOM.flushSync(() => setSetting(id)); enter('.card > .line'); } } }),
+            h('div', { key: inSet.id, className: 'line' }, inSet.control))
+            : look === 'slice' && h('div', { key: 'slice', className: 'gr-group card card--rows' }, settings.map((x) => h('div', { key: x.id, className: 'line' }, title(x.name), x.control))))),
 
       // The tab bar: the tools in a floating pill, the current one an inverse pill with its name; then
       // Export, the one way out: it opens the Export sheet; once iOS wants a fresh tap, it shares the files waiting at once.

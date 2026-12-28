@@ -245,16 +245,22 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .lean .gr-seg { height: var(--size-control); }
 .lean .gr-seg__opt svg { display: block; margin: auto; }
 .ruler__name { margin-right: 1ch; color: var(--ink-muted); }
-/* Layout and Edit on a phone are as tall as Crop, whichever setting or filter is in hand (Blur area's line comes and goes on
-   top), so the print holds still in each and between them. Edit's foot is 4px deeper, as a name fills its 44px line: the
-   same 20px over the tab bar. */
+/* Layout and Edit on a phone are as tall as Crop, whichever setting or filter is in hand, so the print holds still in each and
+   between them. */
 :is(.tool--frame, .tool--edit) { box-sizing: border-box; height: 168px; gap: var(--space-8); padding-bottom: var(--space-4); }
-.tool--edit { padding-bottom: var(--space-8); }
-:is(.tool--frame, .tool--edit) > :first-child { margin-top: auto; }
-/* Photo only has nothing to set: its panel hugs Style, so the photo takes the room. */
-.tool--frame.is-bare { height: auto; }
+.tool--frame { gap: var(--space-6); padding-bottom: var(--space-8); }
+/* Edit's lines stand from its top, at every size, so the filters' names never move; room is left under them for Blur area. */
+.tool--edit { min-height: 168px; padding-top: var(--space-16); }
+/* Photo only has nothing to set: its panel hugs Export as, so the photo takes the room. */
+.tool--frame.is-bare { height: auto; padding-bottom: var(--space-4); }
+/* A Style's settings in GR III's group: two lines, the second as tall as the slices' ruler (54px), so each Style's card is one
+   height. A frame's four names share its width, so nothing swipes. */
+.card { box-sizing: border-box; display: grid; grid-template-rows: 44px 54px; align-items: center; height: 110px; padding: 5px 7px; }
+.card--rows { padding-inline: 13px; }
+.card > .strip { margin: 0; padding: 0; -webkit-mask-image: none; mask-image: none; }
+.card .strip__name { flex: 1; padding: 0; }
 /* Style's names, and Blur area's, stay on one line at 375px. */
-:is(.tool--frame, .tool--edit) > .line .gr-seg__opt { padding: 0 var(--space-4); white-space: nowrap; }
+:is(.tool--frame, .tool--edit) .line .gr-seg__opt { padding: 0 var(--space-4); white-space: nowrap; }
 .tool:not(.is-current) { display: none; }
 .tool.is-current { animation: tool-in var(--dur-base) var(--ease-out); }
 /* The top edge's fade, tied to the scroll: none at the top, 24px once a row has gone under it, so the edge shows there is
