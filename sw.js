@@ -1,5 +1,5 @@
-// Offline: the app's own files are cached on install. Bump VERSION on every deploy.
-const VERSION = 'frame-v87';
+// Offline: the app's own files are cached on install. Bump VERSION on every deploy, and BUILD in the five files beside it.
+const VERSION = 'frame-v88';
 // Not here: what finds a photo's subject (vendor/ort, vendor/u2netp.onnx), as most never need its 19 MB; the first use caches it.
 const FILES = [
   './', 'index.html', 'app.css', 'app.js', 'frame.js', 'jpeg.js', 'subject.js', 'manifest.webmanifest',
@@ -14,7 +14,13 @@ const FILES = [
 // deploy answered instead, so a new version showed late, and an install could cache old files under the new VERSION.
 // An unchanged file comes back as a 304, headers only.
 const fresh = (r) => new Request(r, { cache: 'no-cache' });
-self.addEventListener('install', (e) => e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES.map(fresh))).then(() => self.skipWaiting())));
+// Just after a deploy the host can answer with files of two: such a set is dropped and the install fails, so the last version's
+// cache stays, and the next launch tries again. Each of ours says which deploy it came with (BUILD).
+const whole = (c) => Promise.all(['index.html', 'app.js', 'frame.js', 'jpeg.js', 'subject.js'].map((f) => c.match(f).then((r) => r.text()).then((t) => {
+  if (!t.includes('.push(' + VERSION.slice(7) + ')')) throw new Error(f + ' is not ' + VERSION);
+})));
+self.addEventListener('install', (e) => e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES.map(fresh)).then(() => whole(c)))
+  .then(() => self.skipWaiting(), (err) => caches.delete(VERSION).then(() => { throw err; }))));
 self.addEventListener('activate', (e) => e.waitUntil(
   caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim())
 ));

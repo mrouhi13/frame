@@ -44,7 +44,7 @@ node test-jpeg.js                              # checks jpeg.js
 node test-count.js                             # checks functions/, the usage counter
 ```
 
-A push to `main` deploys to Cloudflare Pages. Bump `VERSION` in `sw.js` with every change, or installed copies keep the old files. [AGENTS.md](AGENTS.md) explains how the code is laid out and the rules it keeps. [DESIGN.md](DESIGN.md) is the design system, and [PRODUCT.md](PRODUCT.md) says what Frame is for.
+A push to `main` deploys to Cloudflare Pages. Bump the version with every change (`VERSION` in `sw.js` and `BUILD` in five files, one command in AGENTS.md), or installed copies keep the old files. [AGENTS.md](AGENTS.md) explains how the code is laid out and the rules it keeps. [DESIGN.md](DESIGN.md) is the design system, and [PRODUCT.md](PRODUCT.md) says what Frame is for.
 
 ## Credits
 

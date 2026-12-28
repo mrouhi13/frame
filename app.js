@@ -1,6 +1,20 @@
 // Frame: the app screen, built from the GR III components (window.GR3) and its own shell (dock, sheet, notice).
+(globalThis.BUILD ||= []).push(88);
 (function () {
   'use strict';
+  // For a minute after a deploy the host can answer with files of two (seen twice, December 2026: a new app.js over the old
+  // frame.js broke the screen). Each says which it came with; while they differ, or one is missing, nothing starts: the page
+  // asks for them again, past the browser's own cache, and reloads, waiting longer each time, for half a minute at most.
+  const MIXED = 'frame:mixed', OURS = ['index.html', 'frame.js', 'jpeg.js', 'subject.js', 'app.js'];
+  try {
+    const n = +sessionStorage.getItem(MIXED) || 0;
+    if (BUILD.length === OURS.length && BUILD.every((b) => b === BUILD[0])) sessionStorage.removeItem(MIXED);
+    else if (n < 6) {
+      sessionStorage.setItem(MIXED, n + 1);
+      setTimeout(() => Promise.allSettled(['./'].concat(OURS, 'app.css').map((f) => fetch(f, { cache: 'reload' }))).then(() => location.reload()), Math.min(1000 * 2 ** n, 8000));
+      return;
+    }
+  } catch (e) {} // no storage to count the tries in: start as it is
   const { useState, useEffect, useLayoutEffect, useRef } = React;
   const h = React.createElement, G = window.GR3, F = window.Frame;
 
@@ -699,8 +713,10 @@
         setNotice(null); // it was the last photo's
         if (was) {
           restore(was); setPlaceEdit(was.placeEdit ?? null); setLineEdit(was.lineEdit); setNameEdit(was.nameEdit ?? null); setExposureEdit(was.exposureEdit ?? null);
-          // Edits kept before December 2026's change hold the place's name alone.
-          setSpot('placeEdit' in was ? was.spot : was.place ? { road: '', town: was.place } : null);
+          // Edits kept before v87 hold the place as one text, "Kreuzstraße, Leipzig", and v87 kept that as the town: of a photo
+          // with GPS, it is OpenStreetMap's street and town.
+          const at = 'placeEdit' in was ? was.spot : was.place ? { road: '', town: was.place } : null, cut = at && !at.road && p.gps ? at.town.lastIndexOf(', ') : -1;
+          setSpot(cut > 0 ? { road: at.town.slice(0, cut), town: at.town.slice(cut + 2) } : at);
           looked.current = was.unnamed ? null : p; // its place as it was left, not named again unless Back cut that short
           return;
         }

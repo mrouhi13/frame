@@ -6,6 +6,12 @@ require('./subject.js');
 require('./jpeg.js'); // frame.js reads JPEG segments with JPEG.segments
 const F = globalThis.Frame;
 
+// Every file says the deploy sw.js names, or the app would wait for the rest and no service worker would install.
+{
+  const read = (f) => require('node:fs').readFileSync(__dirname + '/' + f, 'utf8'), v = read('sw.js').match(/'frame-v(\d+)'/)[1];
+  for (const f of ['index.html', 'app.js', 'frame.js', 'jpeg.js', 'subject.js']) assert.equal((read(f).match(/BUILD \|\|= \[\]\)\.push\((\d+)\)/) || [])[1], v, f + "'s BUILD is not sw.js's VERSION");
+}
+
 // A line too wide for the print ends in an ellipsis, cut between characters, never inside an emoji's two halves.
 {
   const ctx = { measureText: (t) => ({ width: t.length * 10 }) };
