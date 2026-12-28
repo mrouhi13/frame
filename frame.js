@@ -45,6 +45,12 @@
   const fmtTime = (d) => p2(d.getHours()) + ':' + p2(d.getMinutes());
   // The day it was taken, as the print says it: "December 2, 2026" (the Date field's first words, which it can change).
   const fmtWhen = (d) => MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear();
+  // The byline of a day and a name, either of them missing, in `max` letters: whole, else with the short month and year
+  // alone, "Dec 2026", else the name alone, as the credit is what must stay (the owner's asks, December 2026), else the day.
+  const fmtByline = (d, name, max) => {
+    const all = (when) => [when, name].filter(Boolean).join(' · ');
+    return (d ? [all(fmtWhen(d)), all(MONTHS[d.getMonth()].slice(0, 3) + ' ' + d.getFullYear()), name, fmtWhen(d)] : [name]).find((t) => t && Array.from(t).length <= max) || '';
+  };
   // When the photo was taken (exifr's Date), or null. A camera whose clock was never set writes 0000:00:00 (or blanks),
   // which exifr reads as November 30, 1899: no date at all.
   const taken = (e) => [e.DateTimeOriginal, e.CreateDate].find((d) => d instanceof Date && d.getFullYear() >= 1900) || null;
@@ -57,6 +63,16 @@
       const [x, y] = portrait ? [b, a] : [a, b];
       return { id: a + ':' + b, label: x + ':' + y, value: x / y };
     });
+  }
+
+  // A size's ratio in simple numbers, width first: exact within a pixel or two in a thousand ("3:2", at most 21:10), else the simplest within 2% (5% past 5:1), marked as near ("≈5:4").
+  function ratioName(w, h) {
+    const r = Math.max(w, h) / Math.min(w, h);
+    const near = (tol, most, long = Infinity) => {
+      for (let n = 1, m; n <= most && (m = Math.round(n * r)) <= long; n++) if (Math.abs(m / n / r - 1) <= tol) return w < h ? n + ':' + m : m + ':' + n;
+      return '';
+    };
+    return near(0.001, 10, 21) || '≈' + near(r > 5 ? 0.05 : 0.02, 50);
   }
 
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -432,14 +448,15 @@
   // JetBrains Mono advances every character 0.6 of its size, so a mono line's width is known without a canvas.
   const ADVANCE = 0.6;
 
-  // The most letters the two typed lines can hold and still print whole, each on its one line, at any border (Border
-  // None leaves the least room): the place, beside the camera's name, and the byline (date · credit), beside the
-  // exposure. d: { camera, settings }, the photo's own, shown or not, so a later choice never pushes a line out.
-  function limits(d) {
+  // The most letters each part can hold and still print whole, on its one line, at any border (Border None leaves the least
+  // room). The right side's: the place, beside the camera's name, and the byline (date · credit), beside the exposure.
+  // `left`: the left side's, beside the place and the byline there are, or room kept for a date.
+  // d: { camera, settings, location, line }.
+  function limits(d, left) {
     const room = 100 - 2 * K.gap, n = (t) => Array.from(t || '').length;
-    const beside = (t, k) => (t ? n(t) * ADVANCE * K[k] + K.side : 0);
-    const fits = (left, lk) => Math.max(0, Math.floor((room - beside(left, lk)) / (ADVANCE * K.foot)));
-    return { place: fits(d.camera, 'name'), line: fits(d.settings, 'foot') };
+    const fits = (other, size) => Math.max(0, Math.floor((room - (other ? other + K.side : 0)) / (ADVANCE * size)));
+    if (left) return { camera: fits(Math.max(16, n(d.location)) * ADVANCE * K.foot, K.name), settings: fits(Math.max(16, n(d.line)) * ADVANCE * K.foot, K.foot) };
+    return { place: fits(n(d.camera) * ADVANCE * K.name, K.foot), line: fits(n(d.settings) * ADVANCE * K.foot, K.foot) };
   }
 
   // Words too long for their line (a paste, say) cut at their last whole word, never inside a word or an emoji: Kreuzstraße,
@@ -451,12 +468,28 @@
     return at > 0 ? head.slice(0, at) : a.slice(0, max).join('');
   }
 
+  // The logos that can stand in place of a handle's @ (Settings' Social), on a 24 × 24 box: Font Awesome Free 7's brand icons
+  // (fontawesome.com, CC BY 4.0), scaled to it.
+  const LOGOS = {
+    instagram: 'M11.97 5.87C8.61 5.87 5.84 8.59 5.84 12C5.84 15.36 8.56 18.13 11.97 18.13C15.33 18.13 18.11 15.41 18.11 12C18.11 8.64 15.39 5.87 11.97 5.87ZM11.97 8C14.16 8 15.92 9.76 15.97 12C15.97 14.19 14.21 15.95 11.97 16C9.79 16 8.03 14.24 7.97 12C7.97 9.81 9.73 8.05 11.97 8ZM16.93 5.6C16.93 4.8 17.57 4.21 18.37 4.21C19.17 4.21 19.81 4.8 19.81 5.6C19.81 6.4 19.17 7.04 18.37 7.04C17.57 7.04 16.93 6.4 16.93 5.6ZM23.87 7.09C23.76 5.17 23.33 3.47 21.95 2.08C20.51 0.64 18.85 0.21 16.93 0.11C14.96 0 9.04 0 7.07 0.11C5.15 0.21 3.44 0.64 2.05 2.08C0.67 3.47 0.24 5.17 0.13 7.04C0.03 9.01 0.03 14.93 0.13 16.91C0.19 18.83 0.67 20.53 2.05 21.92C3.44 23.31 5.15 23.79 7.07 23.84C9.04 24 14.96 24 16.93 23.84C18.85 23.79 20.51 23.36 21.95 21.92C23.33 20.53 23.76 18.83 23.87 16.91C23.97 14.93 23.97 9.07 23.87 7.09ZM21.31 19.04C20.88 20.11 20.08 20.91 19.01 21.33C17.47 21.92 13.73 21.81 11.97 21.81C10.27 21.81 6.53 21.92 4.93 21.33C3.92 20.91 3.12 20.11 2.69 19.04C2.05 17.49 2.21 13.76 2.21 12C2.21 10.24 2.05 6.51 2.69 4.96C3.07 3.89 3.92 3.09 4.93 2.67C6.53 2.08 10.27 2.19 11.97 2.19C13.73 2.19 17.47 2.08 19.01 2.67C20.08 3.09 20.88 3.89 21.31 4.96C21.95 6.51 21.79 10.24 21.79 12C21.79 13.76 21.95 17.49 21.31 19.04Z',
+    x: 'M18.89 1.15L22.59 1.15L14.56 10.33L24 22.85L16.59 22.85L10.8 15.29L4.17 22.85L0.47 22.85L9.08 13.04L0 1.15L7.57 1.15L12.83 8.09ZM17.58 20.66L19.67 20.66L6.47 3.23L4.28 3.23Z',
+    unsplash: 'M22.5 10.79l0 11.71l-21 0l0 -11.71l6.61 0l0 5.85l7.77 0l0 -5.85l6.61 0zM15.89 1.5l-7.77 0l0 5.85l7.77 0l0 -5.85z',
+    vsco: 'M16.76 12c0 -1.27 -.5 -2.46 -1.39 -3.36s-2.09 -1.39 -3.36 -1.39l0 0c-1.27 0 -2.47 .5 -3.36 1.39s-1.39 2.09 -1.39 3.36c0 1.27 .5 2.46 1.39 3.36c.9 .9 2.09 1.39 3.36 1.39l0 0c1.27 0 2.47 -.5 3.36 -1.39c.9 -.9 1.39 -2.09 1.39 -3.36zM8.26 22.6c1.08 .38 2.2 .59 3.36 .63l0 -2.77c-.8 -.03 -1.57 -.18 -2.3 -.42l-1.06 2.56zm6.42 -2.56c-.73 .24 -1.5 .38 -2.3 .42l0 2.77c1.15 -.04 2.28 -.25 3.36 -.63l-1.06 -2.56zM4.34 20.21c.95 .89 2.03 1.59 3.22 2.11l1.05 -2.55c-.86 -.37 -1.65 -.88 -2.33 -1.5L4.34 20.21zm13.4 -1.94c-.68 .62 -1.47 1.12 -2.33 1.5l1.05 2.55c1.19 -.52 2.27 -1.22 3.22 -2.11l-1.94 -1.94zM6.82 17.73c.64 .57 1.36 1.03 2.15 1.36c.84 .36 1.74 .56 2.66 .6l0 -2.19c-1.24 -.08 -2.36 -.58 -3.24 -1.34l-1.57 1.57zm8.81 -1.57c-.88 .76 -2 1.26 -3.24 1.34l0 2.19c.92 -.04 1.81 -.25 2.66 -.6c.79 -.33 1.51 -.79 2.15 -1.36l-1.57 -1.57zM1.8 16.72c.5 1.09 1.17 2.08 1.99 2.96l1.94 -1.94c-.58 -.63 -1.07 -1.34 -1.45 -2.12L1.8 16.72zm17.92 -1.1c-.38 .78 -.87 1.5 -1.45 2.12l1.94 1.94c.82 -.88 1.49 -1.87 1.99 -2.96l-2.48 -1.1zm-15.52 -3.23c.05 .88 .25 1.74 .6 2.55c.35 .83 .84 1.59 1.46 2.26l1.57 -1.57c-.77 -.88 -1.26 -2.01 -1.35 -3.24l-2.29 0zm13.3 0c-.08 1.24 -.58 2.36 -1.35 3.24l1.57 1.57c.61 -.67 1.11 -1.42 1.46 -2.26c.34 -.82 .54 -1.67 .6 -2.55l-2.28 0zm-16.74 0c.04 1.25 .29 2.47 .73 3.63L3.98 14.92c-.3 -.8 -.48 -1.65 -.53 -2.53l-2.68 0zm19.79 0c-.05 .89 -.23 1.74 -.53 2.53l2.47 1.1c.45 -1.16 .69 -2.38 .73 -3.63l-2.68 0zM1.5 7.99c-.45 1.16 -.69 2.38 -.73 3.63l2.68 0c.05 -.89 .23 -1.74 .53 -2.53L1.5 7.99zm4.77 -1.18c-.61 .67 -1.11 1.42 -1.46 2.26c-.34 .82 -.54 1.67 -.6 2.55l2.29 0c.08 -1.24 .58 -2.36 1.35 -3.24l-1.57 -1.57zm9.9 1.57c.77 .88 1.26 2.01 1.35 3.24l2.28 0c-.05 -.88 -.25 -1.74 -.6 -2.55c-.35 -.83 -.84 -1.59 -1.46 -2.26l-1.57 1.57zm3.86 .71c.3 .8 .48 1.65 .53 2.53l2.68 0c-.04 -1.25 -.29 -2.47 -.73 -3.63l-2.47 1.1zM3.8 4.33C2.97 5.2 2.31 6.2 1.8 7.28l2.48 1.1c.38 -.78 .87 -1.5 1.45 -2.12L3.8 4.33zm14.48 1.94c.58 .63 1.07 1.34 1.45 2.12l2.48 -1.1c-.5 -1.09 -1.17 -2.08 -1.99 -2.96L18.28 6.27zM11.62 4.3c-.92 .04 -1.81 .25 -2.66 .6c-.79 .33 -1.51 .79 -2.15 1.36l1.57 1.57c.88 -.76 2 -1.26 3.24 -1.34l0 -2.19zm.76 2.19c1.24 .08 2.36 .58 3.24 1.34l1.57 -1.57c-.64 -.57 -1.36 -1.03 -2.15 -1.36c-.84 -.36 -1.74 -.56 -2.66 -.6l0 2.19zM7.56 1.68c-1.19 .52 -2.27 1.22 -3.22 2.11l1.94 1.94c.69 -.62 1.47 -1.12 2.33 -1.5L7.56 1.68zM15.4 4.23c.86 .37 1.65 .88 2.33 1.5l1.94 -1.94c-.95 -.89 -2.03 -1.59 -3.22 -2.11L15.4 4.23zM11.62 .77c-1.15 .04 -2.28 .25 -3.36 .63l1.06 2.56c.73 -.24 1.5 -.38 2.3 -.42l0 -2.77zm.76 2.77c.8 .03 1.57 .18 2.3 .42l1.06 -2.56c-1.08 -.38 -2.2 -.59 -3.36 -.63l0 2.77zM24.01 12.38l-.01 0C23.8 18.7 18.71 23.8 12.39 24l0 0l-.76 0l0 0C5.3 23.8 .21 18.7 .01 12.38l-.01 0l0 -.76l.01 0C.21 5.3 5.3 .2 11.62 0l0 0l.76 0l0 0C18.71 .2 23.8 5.3 24 11.62l.01 0l0 .76z',
+  };
+  // The byline as its line: with a logo ({ name, handle }), the handle's @ gives way to two letters' room, where draw() puts it
+  // (`logo`, at: the letters before it). None where the handle isn't in it, or in a line written right to left.
+  function byline(text, logo) {
+    const at = logo ? (' ' + text + ' ').indexOf(' ' + logo.handle + ' ') : -1;
+    if (at < 0 || RTL.test(text)) return { kind: 'foot', text };
+    return { kind: 'foot', text: text.slice(0, at) + '  ' + text.slice(at + 1), logo: { name: logo.name, at } };
+  }
+
   // Two rows at most, each a left and a right side (`row`, dropped once placed).
   function rowsOf(d, room, u) {
     const wide = (ln) => Array.from(ln.text).length * ADVANCE * K[ln.kind] * u, gap = K.side * u;
     const alone = !d.camera && !d.settings, lines = [];
     [[d.camera && { kind: 'name', text: d.camera }, d.location && { kind: 'foot', text: d.location }],
-      [d.settings && { kind: 'foot', text: d.settings }, d.line && { kind: 'foot', text: d.line }]]
+      [d.settings && { kind: 'foot', text: d.settings }, d.line && byline(d.line, d.logo)]]
       .filter(([l, r]) => l || r)
       .forEach(([l, r], row) => {
         [[l, 'left'], [r, alone ? 'left' : 'right']].forEach(([ln, align]) => { if (ln) lines.push(Object.assign(ln, { align, row, max: room })); });
@@ -471,7 +504,7 @@
     return lines;
   }
 
-  // d: { camera, settings, location, line }; empty strings are hidden and leave no gap. Each line comes out as
+  // d: { camera, settings, location, line, logo }; empty strings are hidden and leave no gap. Each line comes out as
   // { kind, text, y, x, align, max }: its type (K[kind]), its baseline and edge, and its widest.
   // Every line stays one line: the app keeps the typed ones within limits() above.
   // The caption is the owner's Rows (P): all mono, two rows on the line's edges: the camera's name (500, larger, in ink)
@@ -581,6 +614,14 @@
       const t = fit(ctx, ln.text, ln.max);
       ctx.direction = RTL.test(t) ? 'rtl' : 'ltr';
       ctx.fillText(t, ln.x, ln.y);
+      if (ln.logo && t === ln.text) { // as tall as the type, centred on its capitals
+        const size = 0.95 * K[ln.kind] * u, w = (s) => ctx.measureText(s).width;
+        ctx.save();
+        ctx.translate(ln.x - (ln.align === 'right' ? w(t) : 0) + w(t.slice(0, ln.logo.at)), ln.y - (K.cap * K[ln.kind] * u + size) / 2);
+        ctx.scale(size / 24, size / 24);
+        ctx.fill(new Path2D(LOGOS[ln.logo.name]));
+        ctx.restore();
+      }
     });
     ctx.restore();
   }
@@ -1047,13 +1088,38 @@
   const unturnM = ([a, b, c, d, e, f]) => [a, b, -(a * e + b * f), c, d, -(c * e + d * f), 0, 0, 1];
   // The whole turned photo corrected (pic: turn()'s { W, H, m } with h, warp()'s), drawn from src (the photo, W × H,
   // unturned, at any size) into out, a 2D canvas at src's scale times `scale`: what the previews draw, as they draw an
-  // upright photo. Straight into out, with no copy in between (one less photo-sized canvas held on iOS).
-  function correct(out, src, W, H, pic, colorSpace, scale = 1) {
+  // upright photo. Straight into out, with no copy in between (one less photo-sized canvas held on iOS). part: only this
+  // rect of it, out then as large as that.
+  function correct(out, src, W, H, pic, colorSpace, scale = 1, part = { x: 0, y: 0, w: pic.W, h: pic.H }) {
     const r = gl(colorSpace);
     if (!r) throw new Error('No WebGL');
-    const sf = src.width / W * scale, ow = Math.max(1, Math.round(pic.W * sf)), oh = Math.max(1, Math.round(pic.H * sf));
-    const M = mul(mul(mul([1 / W, 0, 0, 0, 1 / H, 0, 0, 0, 1], unturnM(pic.m)), invert(pic.h)), [pic.W / ow, 0, 0, 0, pic.H / oh, 0, 0, 0, 1]);
+    const sf = src.width / W * scale, ow = Math.max(1, Math.round(part.w * sf)), oh = Math.max(1, Math.round(part.h * sf));
+    const M = mul(mul(mul([1 / W, 0, 0, 0, 1 / H, 0, 0, 0, 1], unturnM(pic.m)), invert(pic.h)), [part.w / ow, 0, part.x, 0, part.h / oh, part.y, 0, 0, 1]);
     return r.render(src, M, ow, oh, true, out, scale < 1); // shrunk only while a ruler is held: bilinear, as FRAG says
+  }
+  // A close look at rect of the turned (and corrected) photo, w pixels wide, from img, the photo itself: the crop view's,
+  // where the preview's copy is too coarse. Only the photo's pixels under rect are drawn, at about the size they show at.
+  function closeUp(img, pic, rect, w, colorSpace) {
+    const k = w / rect.w, out = document.createElement('canvas'), h = Math.max(1, Math.round(rect.h * k));
+    const on = (cv, r, cw, ch) => {
+      cv.width = cw; cv.height = ch;
+      const c = cv.getContext('2d', { colorSpace });
+      c.imageSmoothingQuality = 'high';
+      c.scale(cw / r.w, ch / r.h); c.translate(-r.x, -r.y);
+      plain(c, img, 1, r, pic.m);
+      return cv;
+    };
+    if (!pic.h) return on(out, rect, w, h);
+    const r = gl(colorSpace), back = invert(pic.h);
+    if (!r) throw new Error('No WebGL');
+    const c = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([u, v]) => project(back, rect.x + u * rect.w, rect.y + v * rect.h)), pad = 2 + 2 / k;
+    const [x0, x1] = [0, 1].map((i) => clamp(i ? Math.ceil(Math.max(...c.map((p) => p[0])) + pad) : Math.floor(Math.min(...c.map((p) => p[0])) - pad), 0, pic.W));
+    const [y0, y1] = [0, 1].map((i) => clamp(i ? Math.ceil(Math.max(...c.map((p) => p[1])) + pad) : Math.floor(Math.min(...c.map((p) => p[1])) - pad), 0, pic.H));
+    const s = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, z = Math.min(1, k), src = on(document.createElement('canvas'), s, Math.ceil(s.w * z), Math.ceil(s.h * z));
+    const M = mul(mul([1 / s.w, 0, -s.x / s.w, 0, 1 / s.h, -s.y / s.h, 0, 0, 1], back), [rect.w / w, 0, rect.x, 0, rect.h / h, rect.y, 0, 0, 1]);
+    r.render(src, M, w, h, false, out);
+    src.width = 0; // freed at once, as iOS frees late
+    return out;
   }
   // The part of rect on ctx's canvas, ctx moved there by whole pixels.
   function onCanvas(ctx, rect) {
@@ -1313,18 +1379,38 @@
     }
   }
 
-  // What an export carries and what it is called: the one place Remove metadata (clean) applies. src: the original file;
+  // What an export carries and what it is called: the one place Remove (remove: 'all', 'location' or 'none' of the photo's metadata)
+  // applies. src: the original file;
   // jpeg: its bytes when the export reuses them (the lossless path), else null and the export is drawn; framed: paper
   // around the photo; n: how many images (slices). Gives the lossless path's bytes, or the EXIF a drawn export embeds,
-  // either way with the app's mark (MARK, below) and, when clean, nothing else; and one name per image, without its
-  // extension: "-clean" only on a file that carries none of the photo's metadata.
-  function output({ name, src, jpeg, clean, framed, n }) {
-    const exif = root.JPEG.exifFrom(clean ? null : src, MARK);
-    if (jpeg) return { bytes: withExif(clean ? cleanJPEG(jpeg) : jpeg, exif), names: [name + (clean ? '-clean' : '')] };
+  // either way with the app's mark (MARK, below) and, with 'all', nothing else; with 'location', its EXIF but the GPS (XMP and
+  // IPTC can name the place too, so the bytes lose them); and one name per image, without its extension: "-clean" only on
+  // a file that carries none of the photo's metadata.
+  function output({ name, src, jpeg, remove, framed, n }) {
+    const clean = remove === 'all', exif = root.JPEG.exifFrom(clean ? null : src, MARK, remove !== 'location');
+    if (jpeg) return { bytes: withExif(remove === 'none' ? jpeg : cleanJPEG(jpeg), exif), names: [name + (clean ? '-clean' : '')] };
     return { exif, names: Array.from({ length: n }, (_, i) => name + (n > 1 ? '-' + String(i + 1).padStart(String(n).length, '0') + 'of' + n : framed ? '-frame' : clean ? '-clean' : '')) };
   }
   // The app's mark, every export's EXIF Software: its name and address. A clean file carries it and nothing of the photo.
   const MARK = 'Frame (https://aefmr.app)';
+
+  // How many slices, 2 to 20, bring each nearest to 3:4, a carousel's tallest, of a crop `ratio` wide to its height: a 3:2 is
+  // two of exactly that.
+  function slicesFor(ratio) {
+    const off = (n) => Math.abs(Math.log(ratio / n / 0.75));
+    let n = 2;
+    while (n < 20 && off(n + 1) < off(n)) n++;
+    return n;
+  }
+
+  // A shape drawn by hand (Custom's corner), as the two sides its field shows: a whole-number ratio within 1.5% (4:3, 16:9),
+  // else to two places against 1 (1.37:1), and never past 10:1.
+  function sidesOf(w, h) {
+    const wide = w >= h, r = clamp(wide ? w / h : h / w, 1, 10);
+    const whole = [[1, 1], [5, 4], [4, 3], [3, 2], [16, 9], [2, 1], [3, 1]].find(([a, b]) => Math.abs(a / b / r - 1) <= 0.015);
+    const [a, b] = (whole || [Math.round(r * 100) / 100, 1]).map(String);
+    return wide ? [a, b] : [b, a];
+  }
 
   // Slices: the crop cut into cols x rows equal parts, in reading order, edges on whole pixels.
   function sliceRects(rect, cols, rows) {
@@ -1339,5 +1425,5 @@
     return out;
   }
 
-  root.Frame = { MONO, smoothRect, str, fmtCamera, fmtArtist, fmtSettings, fmtDate, fmtTime, fmtWhen, taken, ratios, cropRect, clamp, turn, unturn, warp, rotation, angles, repose, project, invert, lines, level, layout, limits, wordsTo, draw, BLUR, blurFor, streak, streakAll, HDF, glowOf, diffusion, HALATION, halationOf, halation, BW, bwTone, bwOver, GRAIN, grainFor, grainNoise, gl, correct, jpegICC, pngICC, iccName, cleanJPEG, withExif, rawPreview, withOrientation, crc32, encodePNG, exportImage, output, MARK, sliceRects, fit, K, PAPERS };
+  root.Frame = { MONO, smoothRect, str, fmtCamera, fmtArtist, fmtSettings, fmtDate, fmtTime, fmtWhen, fmtByline, taken, ratios, ratioName, cropRect, clamp, turn, unturn, warp, rotation, angles, repose, project, invert, lines, level, layout, limits, LOGOS, wordsTo, draw, BLUR, blurFor, streak, streakAll, HDF, glowOf, diffusion, HALATION, halationOf, halation, BW, bwTone, bwOver, GRAIN, grainFor, grainNoise, gl, correct, closeUp, jpegICC, pngICC, iccName, cleanJPEG, withExif, rawPreview, withOrientation, crc32, encodePNG, exportImage, output, MARK, slicesFor, sidesOf, sliceRects, fit, K, PAPERS };
 })(typeof window !== 'undefined' ? window : globalThis);

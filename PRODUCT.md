@@ -36,14 +36,14 @@ Three things together set Frame apart:
 ## Capabilities and Constraints
 
 **Tools:**
-- **Crop:** to the photo's own ratio, a fixed one (1:1, 4:5, 2:3, 9:16, or turned), or a custom W:H; turned a quarter at a time, mirrored, straightened (±45°), and its perspective corrected (vertical and horizontal, ±30°).
+- **Crop:** to the photo's own ratio, a fixed one (1:1, 4:5, 2:3, 9:16, or turned), or a custom W:H, typed or drawn by hand; turned a quarter at a time, mirrored, straightened (±45°), and its perspective corrected (vertical and horizontal, ±30°).
 - **Frame:** the photo alone, or the print in its frame with its caption in two mono rows on the edges (Rows) on one of four papers (White, Slate, Sky, Mist), with four border widths and four corner sizes.
-- **Shape:** what is posted, asked once, in Layout. The frame's paper grows to exactly 1:1, 4:5, 2:3 or 9:16, with the print centred on it. It adds paper only and never crops the photo.
-- **Details:** camera (alone, or with its settings), place, and a byline, each of which can be left off. The place, the photo's street and town, is looked up from its GPS as it opens, and can be edited. The byline starts as "{date} · {credit}": the photo's day ("December 2, 2026") and its own Artist or Copyright, else the name set once in Settings; its field takes any words, with a button that puts the photo's back. Every printed line stays one line: each field stops at what its line holds.
+- **Shape:** what is posted, asked once, in Layout. The frame's paper grows to exactly 1:1, 4:5, 3:4, 2:3 or 9:16, with the print centred on it. It adds paper only and never crops the photo.
+- **Details:** camera (alone, or with its settings), place, and a byline, each of which can be left off. The place, the photo's street and town, is looked up from its GPS as it opens, and can be edited. The byline starts as "{date} · {credit}": the photo's day ("December 2, 2026") and the name set once in Settings, else its own Artist or Copyright; its field takes any words, with a button that puts the photo's back. Every printed line stays one line: each field stops at what its line holds.
 - **Slices:** the photo alone cut into up to 20 columns, each a carousel's shape if chosen (1:1, 4:5, 3:4), a Style beside the caption's two.
 - **Photo only:** a Style too, the photo alone: whole and upright, it goes out as it came in, only its metadata removed (and with Edit's filters, when chosen).
 - **Edit:** the photo's own look, whatever its Style: Motion blur (None, Light, Medium, Heavy; Medium matched to the owner's reference; Blur area: All, Background, the subject found on the device and kept sharp, or Subject, it alone blurred), Diffusion (None, Light, Medium, Heavy: bright areas glow, Light as Ricoh's HDF filter), Halation (None, Light, Medium, Heavy: film's red-orange ring round bright lights), Black and white (Off, Soft, Hard, matched to the owner's references) and Grain (None, Light, Medium, Heavy: film's, one control), over the photo alone.
-- **Metadata:** remove it (on by default), in the Export sheet beside Format and Quality, since it is about the file that leaves. What the original carries has its own sheet, from the top band.
+- **Metadata:** remove all of it (the default), its location alone, or none, in the Export sheet beside Format and Quality, since it is about the file that leaves. What the original carries has its own sheet, from the top band.
 
 **Export:** JPEG by default, at High or Medium quality (High unless changed), with PNG as an option. When nothing drawn changes and quality is High (or PNG is chosen), the original JPEG data is kept byte for byte.
 
@@ -57,7 +57,7 @@ Three things together set Frame apart:
 - iOS caps a canvas near 16.7 MP, while exports reach about 35 MP, so exports are rendered and encoded in strips.
 - Frame is a static site, its only backend two small functions for the usage counts, open source under the MIT licence. It is served from Cloudflare Pages, at https://aefmr.app/.
 
-**Network:** when a photo with GPS opens, and when its locate button is tapped, its coordinates are sent to OpenStreetMap Nominatim to look up a place name. Anonymous usage counts go to Frame's own server unless Settings › Privacy turns them off (on by default, the owner's choice, December 2026): opens, people per day, week and month, the kind of device, Home Screen or browser, and each export's Style and filters. Nothing else leaves the device. The open photo and its edits are kept on the device (IndexedDB) so a relaunch opens where it was left; opening another replaces them.
+**Network:** when a photo with GPS opens, and when a place it has no name for is reset, its coordinates are sent to OpenStreetMap Nominatim to look up a place name. Anonymous usage counts go to Frame's own server unless Settings › Privacy turns them off (on by default, the owner's choice, December 2026): opens, people per day, week and month, the kind of device, Home Screen or browser, and each export's Style and filters. Cloudflare's own Web Analytics, which the host adds to the live page, counts visits too (page, country, browser, system, kind of device, referrer, loading times; no cookies), and that setting doesn't stop it (kept on, the owner's choice, December 2026). Nothing else leaves the device. The open photo and its edits are kept on the device (IndexedDB) so a relaunch opens where it was left; opening another replaces them.
 
 **Undecided:**
 - Batch framing of several photos at once.

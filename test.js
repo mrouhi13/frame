@@ -169,6 +169,10 @@ assert.equal(F.fmtDate(d), '2026-12-02');
 assert.equal(F.fmtTime(d), '16:08');
 assert.equal(F.fmtTime(new Date(2026, 0, 1, 0, 5)), '00:05');
 // When, in full: the date and its time; a file with no real time (00:00:00) gets the date alone
+assert.deepEqual([31, 30, 22, 21].map((n) => F.fmtByline(new Date(2026, 11, 28), 'Majid Rouhi', n)),
+  ['December 28, 2026 · Majid Rouhi', 'Dec 2026 · Majid Rouhi', 'Dec 2026 · Majid Rouhi', 'Majid Rouhi']); // the credit stays
+assert.deepEqual([F.fmtByline(new Date(2026, 11, 2), '', 29), F.fmtByline(null, 'Majid', 29), F.fmtByline(null, '', 29), F.fmtByline(new Date(2026, 11, 2), 'M'.repeat(30), 29)],
+  ['December 2, 2026', 'Majid', '', 'December 2, 2026']);
 assert.deepEqual([d, new Date(2027, 0, 1, 0, 30), new Date(2026, 8, 30)].map((t) => F.fmtWhen(t)),
   ['December 2, 2026', 'January 1, 2027', 'September 30, 2026']);
 // Taken: DateTimeOriginal, else CreateDate; an unset clock (0000:00:00, which exifr reads as 1899) or a date exifr
@@ -510,8 +514,15 @@ assert.deepEqual([none.ox, none.oy, none.pw], [0, 0, none.W]);
 // Limits: the most letters the place and the byline hold and still print whole on their line at any border: the row
 // (62 at Border None), less what sits beside them
 {
+  // A logo takes two letters' room in place of the handle's @, only where the byline holds that handle whole, and never right to left.
+  const foot = (line, handle = '@majid') => F.layout({ x: 0, y: 0, w: 3000, h: 2000 }, 6, { line, logo: { name: 'x', handle } }).lines[0];
+  assert.deepEqual([foot('December 2, 2026 · @majid').text, foot('December 2, 2026 · @majid').logo], ['December 2, 2026 ·   majid', { name: 'x', at: 19 }]);
+  assert.deepEqual([foot('@majid').text, foot('@majid').logo.at], ['  majid', 0]);
+  for (const t of ['December 2, 2026 · @majidr', 'December 2, 2026', 'عکس @majid']) assert.deepEqual([foot(t).text, foot(t).logo], [t, undefined]);
   const lim = F.limits({ camera: 'RICOH GR III', settings: EXP });
   assert.deepEqual([F.limits({}), lim], [{ place: 62, line: 62 }, { place: 44, line: 29 }]);
+  // The camera's side, beside the right side's words, or at least a date's room; both sides at their most still fit their row
+  assert.deepEqual([F.limits({}, true), F.limits({ location: 'M'.repeat(44), line: 'M'.repeat(29) }, true)], [{ camera: 34, settings: 43 }, { camera: 12, settings: 30 }]);
   // Too long for its line, the words are cut at the last whole one
   assert.equal(F.wordsTo('Kreuzstraße, Leipzig', 20), 'Kreuzstraße, Leipzig');
   assert.equal(F.wordsTo('Kreuzstraße, Leipzig', 17), 'Kreuzstraße');
@@ -541,6 +552,10 @@ assert.deepEqual([0, 3, 6].map((b) => F.layout(crop, b, { camera: 'GR' }).inset)
   assert.deepEqual([parts[3].y, parts[3].h, parts[0].h], [220, 200, 200]);
   assert.equal(parts.slice(0, 3).reduce((n, r) => n + r.w, 0), 1000);
   assert.deepEqual(F.sliceRects({ x: 0, y: 0, w: 5, h: 5 }, 1, 1), [{ x: 0, y: 0, w: 5, h: 5 }]);
+  // As many slices as come nearest to 3:4 each; never one, nor past 20.
+  assert.deepEqual([3 / 2, 3, 16 / 9, 2 / 3, 1, 90].map(F.slicesFor), [2, 4, 2, 2, 2, 20]);
+  // A corner drawn by hand reads as a whole ratio when near one, else against 1, its way round kept, within 10:1.
+  assert.deepEqual([[400, 300], [300, 403], [137, 100], [100, 137], [100, 100], [1, 900]].map(([w, h]) => F.sidesOf(w, h)), [['4', '3'], ['3', '4'], ['1.37', '1'], ['1', '1.37'], ['1', '1'], ['1', '10']]);
 }
 
 // JPEG ICC: APP2 segments are joined in sequence order, even when stored out of order
@@ -559,6 +574,10 @@ assert.deepEqual([...F.jpegICC(Uint8Array.from([0xff, 0xd8, 0xff, ...seg(1, [5])
   assert.deepEqual([F.iccName(profile(v2)), F.iccName(profile(v4)), F.iccName(Uint8Array.of(1, 2))], ['sRGB', 'Display P3', '']);
 }
 
+// A size's ratio: exact when it is one to a pixel or two (a camera's 3:2 seldom is, quite), else the nearest simple one
+assert.deepEqual([[1080, 1080], [4480, 5600], [3012, 2007], [2007, 3012], [1920, 1080], [3374, 2691], [2691, 3374], [1004, 2007], [3000, 2540], [9000, 700]].map(([w, h]) => F.ratioName(w, h)),
+  ['1:1', '4:5', '3:2', '2:3', '16:9', '≈5:4', '≈4:5', '1:2', '≈6:5', '≈13:1']);
+
 // JPEG cleaning: drops EXIF, XMP, comments and what follows the image; keeps tables, ICC, Adobe and the data
 {
   const seg = (m, text, extra = []) => { const body = [...Buffer.from(text, 'latin1'), ...extra]; return [0xff, m, (body.length + 2) >> 8, (body.length + 2) & 255, ...body]; };
@@ -570,26 +589,31 @@ assert.deepEqual([...F.jpegICC(Uint8Array.from([0xff, 0xd8, 0xff, ...seg(1, [5])
   assert.equal(F.cleanJPEG(Uint8Array.from([0x89, 0x50])), null);
   assert.equal(F.cleanJPEG(Uint8Array.from([0xff, 0xd8, ...seg(0xe1, 'Exif'), 0xff, 0xda, 0, 2, 1])), null); // no end: refuse, don't guess
 
-  // What leaves: every export names the app in its EXIF Software (F.MARK); with Remove metadata on, nothing else (the
-  // original's bytes lose theirs), off, the photo's too (the bytes get it rebuilt, their image data untouched). Only a
+  // What leaves: every export names the app in its EXIF Software (F.MARK); with Remove at All, nothing else (the
+  // original's bytes lose theirs), at None, the photo's too (the bytes get it rebuilt, their image data untouched), at
+  // Location, the photo's EXIF but its GPS, and no XMP or IPTC, which can name the place too. Only a
   // file without the photo's metadata is named -clean.
   const tiff = [0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1, 0x01, 0x0f, 0, 2, 0, 0, 0, 3, 0x47, 0x52, 0, 0, 0, 0, 0, 0]; // Make: GR
   const src = Uint8Array.from([0xff, 0xd8, ...seg(0xe1, 'Exif\0\0', tiff), ...scan]);
-  const out = (clean, framed = false, n = 1, jpeg = null) => F.output({ name: 'p', src, jpeg, clean, framed, n });
+  const out = (remove, framed = false, n = 1, jpeg = null) => F.output({ name: 'p', src, jpeg, remove, framed, n });
   const mark = JPEG.exifFrom(null, F.MARK), carried = JPEG.exifFrom(src, F.MARK);
   assert.ok(Buffer.from(mark).includes('Frame (https://aefmr.app)\0') && Buffer.from(carried).includes('GR\0') && Buffer.from(carried).includes(F.MARK));
   assert.equal(JPEG.exifFrom(null), null);
-  for (const [clean, exif, name] of [[true, mark, 'p-clean'], [false, carried, 'p']]) {
-    const o = out(clean, false, 1, src);
+  for (const [remove, exif, name] of [['all', mark, 'p-clean'], ['location', carried, 'p'], ['none', carried, 'p']]) {
+    const o = out(remove, false, 1, src);
     assert.deepEqual([JPEG.exifFrom(o.bytes), F.cleanJPEG(o.bytes), o.names], [exif, F.cleanJPEG(src), [name]]);
   }
-  assert.deepEqual([out(true).exif, out(true).names, out(true, true).names], [mark, ['p-clean'], ['p-frame']]);
-  assert.deepEqual([out(false).exif, out(false).names, out(false, true).names], [carried, ['p'], ['p-frame']]);
+  assert.deepEqual([out('all').exif, out('all').names, out('all', true).names], [mark, ['p-clean'], ['p-frame']]);
+  assert.deepEqual([out('none').exif, out('none').names, out('none', true).names], [carried, ['p'], ['p-frame']]);
   // A JFIF header keeps the lead; the new EXIF follows it, before the rest, and the old leaves.
   const markers = (b) => [...JPEG.segments(b)].map(([m]) => m);
   assert.deepEqual(markers(F.withExif(jpeg, mark)), [0xe0, 0xe1, 0xdb, 0xfe, 0xe1, 0xe2, 0xee, 0xc0, 0xc4, 0xe2, 0xda]);
   assert.deepEqual(JPEG.exifFrom(F.withExif(jpeg, mark)), mark);
-  assert.deepEqual([out(true, false, 3).names, out(false, false, 2).names], [['p-1of3', 'p-2of3', 'p-3of3'], ['p-1of2', 'p-2of2']]);
+  assert.deepEqual([out('all', false, 3).names, out('none', false, 2).names], [['p-1of3', 'p-2of3', 'p-3of3'], ['p-1of2', 'p-2of2']]);
+  // The original's bytes: None keeps XMP and IPTC, Location drops them with the GPS.
+  const named = Uint8Array.from([...src.subarray(0, 2), ...seg(0xe1, 'http://ns.adobe.com/xap/1.0/\0City'), ...seg(0xed, 'Photoshop 3.0\0City'), ...src.subarray(2)]);
+  const holds = (remove) => Buffer.from(F.output({ name: 'p', src: named, jpeg: named, remove, framed: false, n: 1 }).bytes).includes('City');
+  assert.deepEqual([holds('none'), holds('location'), holds('all')], [true, false, false]);
 }
 
 // DNG: picks the embedded JPEG preview (not the CFA raw data) and the RAW's orientation

@@ -26,13 +26,8 @@
   /* The floating side panels: one gap above and below, clear of the status bar and home indicator. */
   --float-y: calc(16px + max(var(--sa-t), var(--sa-b)));
   /* The controls' height on a phone, one for Layout's frame and Edit, so the print holds still between them. */
-  --controls: min(324px, 40dvh + 24px);
+  --controls: min(292px, 40dvh + 24px);
 }
-/* The edge a white knob needs to be found on a white surface (3:1, WCAG 1.4.11): Faint Ink on Light. On Dark the white
-   knob is its own contrast, so the edge stays Control Grey there. Follows the theme as tokens.css does. */
-:root { --knob-edge: var(--control); }
-@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --knob-edge: var(--ink-faint); } }
-:root[data-theme="light"] { --knob-edge: var(--ink-faint); }
 /* The print's edge: Line on Dark, where the print is its own contrast; Control on Light, so a white paper's border can be
    judged against the white canvas. */
 :root { --print-edge: var(--line); }
@@ -92,13 +87,9 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .gr-icon-btn { position: relative; }
 .gr-icon-btn::after { content: ""; position: absolute; inset: -5px; }
 .gr-icon-btn:disabled { opacity: .4; cursor: default; }
-/* The other controls under 44px get the same: a small button (34px) reaches 44px; a switch reaches its 56px row
-   (::before, as its knob is ::after). */
+/* The other controls under 44px get the same: a small button (34px) reaches 44px. */
 .gr-btn--sm { position: relative; }
 .gr-btn--sm::after { content: ""; position: absolute; inset: -6px -1px; }
-.gr-toggle::before { content: ""; position: absolute; inset: -12px -8px; }
-/* An off switch is a light pill holding a white knob: on Light it takes the knob's edge, so it can be found on a white row. */
-.gr-toggle[aria-checked="false"] { box-shadow: inset 0 0 0 1px var(--knob-edge); }
 
 /* Clipped, so a drawing dissolving as Style or the tab changes (travel() in app.js) never shows under the panel or the title. */
 .stage { grid-area: stage; position: relative; display: grid; place-items: center; min-height: 0; margin: var(--space-16) var(--gutter); overflow: hidden; overflow: clip; }
@@ -159,14 +150,11 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
      curve, not the ease-out, whose first frame alone would take most of a fade. */
   transition: opacity 200ms var(--ease-ios), scale 200ms var(--ease-ios), display 200ms; transition-behavior: allow-discrete;
 }
-/* Layout's, beside the dots it speaks of: on the canvas, not a photo, so in the interface's own colours. */
-.dots > .hint-pill { position: static; translate: none; align-self: center; margin-right: -25px; padding: 3px var(--space-12); background: var(--surface-3); color: var(--ink); font-size: 11px; }
 .hint-pill.is-off { display: none; opacity: 0; scale: .9; pointer-events: none; }
 .hint-pill .gr-icon { flex: none; animation: nudge 1.6s var(--ease-out) 700ms infinite; }
 .hint-pill span > span { display: inline-block; }
-/* The box moved in the crop view, or a pinch or a drag on the framed print changed the crop: the way back, at once, at
-   the photo's bottom edge, in a thumb's reach (on the print above its caption: --below, the print under the photo, set
-   as it paints). */
+/* A button on the photo (Reset crop; Edit's Same as last photo), at its bottom edge, in a thumb's reach (on the print
+   above its caption: --below, the print under the photo, set as it paints). */
 .crop-pill { appearance: none; top: auto; bottom: calc(var(--below, 0%) + var(--space-12)); translate: -50% 0; gap: var(--space-6); margin: 0; border: 0; pointer-events: auto; cursor: pointer;
   animation: crop-pill-in var(--dur-push) var(--ease-spring); }
 .crop-pill::before { content: ""; position: absolute; inset: -6px; } /* its tap reaches 44px */
@@ -179,6 +167,41 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .crop-pills > .crop-pill { position: relative; inset: auto; translate: none; max-width: none; animation-name: crop-pills-in; }
 .crop-pills > .crop-pill.is-off { position: absolute; bottom: 0; }
 .crop-pills:not(:has(> .crop-pill:not(.is-off))) > .crop-pill { position: relative; }
+
+/* Layout's: the caption can be tapped (onTap in app.js). A field's quiet fill over its rows (--cap-*, set as it paints), a pencil on its
+   corner in the paper's own ink. */
+.caption-cue { appearance: none; margin: 0; padding: 0; border: 0; position: absolute; left: var(--cap-x, 0); right: var(--cap-x, 0); top: var(--cap-y, 0); height: var(--cap-h, 0); border-radius: var(--radius-sm, 8px);
+  background: rgba(128,128,128,.12); pointer-events: none; animation: fade-in var(--dur-base) var(--ease-out) var(--dur-push) backwards; }
+.caption-cue > .gr-icon { position: absolute; top: -9px; right: -9px; box-sizing: border-box; width: 18px; height: 18px; padding: 3px; border-radius: var(--radius-full); background: var(--pencil-on); color: var(--pencil); }
+/* The caption typed in: the print grows and moves over the panel (the layout effect in app.js places all of it), under the top band. */
+.shot { transform-origin: 0 0; }
+.shot, .type__print { transition: transform var(--dur-push) var(--ease-ios), opacity var(--dur-base) var(--ease-out); }
+.is-typing .stage { overflow: visible; clip-path: inset(-8px -100vw -100vh); }
+.is-typing > :is(.panel, .dock) { opacity: 0; }
+.is-typing .stage canvas { cursor: default; }
+.type { position: fixed; inset: 0; z-index: 5; }
+.type__print { position: absolute; width: 0; height: 0; }
+.type__part { position: absolute; box-sizing: content-box; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; outline: none; color: var(--paper-muted); caret-color: var(--paper-ink); font-family: var(--font-mono); font-weight: 400; letter-spacing: 0;
+  text-align: right; animation: fade-in 160ms var(--ease-out) 200ms backwards; }
+/* An empty part with no room beside the other's words. */
+.type__part.is-tight::placeholder { color: transparent; }
+/* 18px of tap past the caption's rows, above the first and below the second. */
+:is(.type__part--camera, .type__part--place) { padding-top: 18px; }
+:is(.type__part--settings, .type__part--line) { padding-bottom: 18px; }
+:is(.type__part--camera, .type__part--settings) { text-align: left; }
+.type__part--camera { font-weight: 500; }
+:is(.type__part--camera, .type__part:focus) { color: var(--paper-ink); }
+.type__part::placeholder { color: var(--paper-muted); font-weight: 400; opacity: 1; }
+.type-tools { position: absolute; display: flex; align-items: center; gap: var(--space-8); }
+.type-tools .gr-fineprint { flex: none; width: 136px; min-width: 0; margin: 0; }
+.type-tools:has(> .type-tools__side:not([hidden])) .gr-fineprint { flex-shrink: 1; }
+.type-tools [aria-disabled] { opacity: .4; }
+/* The other side, out of view: a chevron at the screen's edge there. */
+.type-tools > .gr-btn { flex: none; }
+.type-tools__side { width: var(--size-button-sm); height: var(--size-button-sm); margin-left: auto; }
+.type-tools__side::after { inset: -6px; }
+.type-tools__side.is-left { order: -1; margin: 0 auto 0 0; }
+.type-tools__side[hidden] { display: none; }
 
 /* Edit's: how to compare, then what is held, at the photo's top edge, clear of the finger. */
 .compare-pill { top: calc(var(--above, 0%) + var(--space-12)); translate: -50% 0; padding: var(--space-6) var(--space-12); animation: fade-in var(--dur-base) var(--ease-out); }
@@ -197,22 +220,26 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 
 /* The tool, under the photo: at most a phone's column (560px), so an upright iPad's photo grows but its
    controls don't stretch. Bare lines on the canvas, no cards: each a title and its control, or a control alone. */
-.panel { grid-area: panel; display: grid; width: 100%; max-width: calc(528px + 2 * var(--gutter)); justify-self: center; box-sizing: border-box; padding: 0 var(--gutter); }
+.panel { grid-area: panel; display: grid; width: 100%; max-width: calc(528px + 2 * var(--gutter)); justify-self: center; box-sizing: border-box; padding: 0 var(--gutter) var(--space-12); }
 .tool {
   display: flex; flex-direction: column; min-width: 0;
   overflow-y: auto; overscroll-behavior: contain;
-  margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter) var(--space-24);
-  /* With more below, the rows fade out at the tool's foot instead of stopping at a hard edge; scrolled to the end, only
-     this padding is under the fade. Scrolled down, the rows above fade in under the top edge too (--fade, below). */
-  -webkit-mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - var(--space-24)), transparent);
-  mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - var(--space-24)), transparent);
+  margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter) var(--space-8);
+  /* While more lies below, the rows fade out at the tool's foot instead of stopping at a hard edge; scrolled down, the rows
+     above fade in under the top edge too (--fade-end, --fade, below). */
+  -webkit-mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - var(--fade-end)), transparent);
+  mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - var(--fade-end)), transparent);
 }
 /* Crop's lines need less, so the panel hugs them and the photo takes the room. Its height changes only between tabs,
-   where the drawing changes anyway: its modes' controls are one height (74px, the ruler's),
+   where the drawing changes anyway: its modes' controls are one height (60px, the ruler's),
    so a mode moves nothing above it and the crop view holds still. */
 .tool--crop { height: auto; gap: var(--space-8); }
-.tool--crop .ruler { box-sizing: border-box; min-height: 74px; align-content: center; }
-.tool--crop .ratios { margin-bottom: 30px; } /* its 44px line, in the same 74px */
+.tool--crop .ruler { box-sizing: border-box; min-height: 60px; align-content: end; }
+.tool--crop .ratios { margin-top: 16px; } /* its 44px line at the foot of the same 60px */
+/* Every tool ends at one place, 20px over the tab bar (8px, until thumbs met the wrong one; the owner's asks, December
+   2026): a card's edge, or a bare line's control, whose line reaches 4px past it; 12 of it is the panel's, so a list
+   that scrolls stops there too. Room to spare is above the first line. */
+.tool--crop, .tool--edit { padding-bottom: var(--space-4); }
 /* Perspective's ruler, with which way it leans beside it. */
 .lean { display: flex; align-items: center; gap: var(--space-8); }
 .lean > .ruler { flex: 1; min-width: 0; }
@@ -220,44 +247,24 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .lean .gr-seg { height: var(--size-control); }
 .lean .gr-seg__opt svg { display: block; margin: auto; }
 .ruler__name { margin-right: 1ch; color: var(--ink-muted); }
-/* Edit on a phone is as tall as Layout with a frame, Blur area open or folded, so the print holds still between the two and
-   as Motion blur goes on or off; on a small phone its list scrolls. */
+/* Edit on a phone is as tall as Layout with a frame, so the print holds still between the two; on a small phone its list scrolls. */
 .tool--edit { box-sizing: border-box; height: var(--controls); gap: var(--space-4); }
-/* Layout: for a frame, Style and the card of its two pages; slices and Photo only hug their lines, so the photo takes the
-   room (toLook in app.js slides the change). */
+.tool--edit > :first-child { margin-top: auto; }
+/* Layout with a frame is as tall as Edit, so the print holds still between the two; slices and Photo only hug their lines, so
+   the photo takes the room (toLook in app.js slides the change). */
 .tool--frame { gap: var(--space-4); }
-.tool--frame .tile { gap: 2px; padding: var(--space-4) 0; }
+.tool--frame.is-frame { box-sizing: border-box; height: var(--controls); padding-bottom: var(--space-4); }
+.tool--frame.is-frame > :first-child { margin-top: auto; }
 .group { display: flex; flex-direction: column; gap: var(--space-4); }
-/* The card (GR III's group, at the gutter with 14px inside; its label, the page's name, 12px above) says what a swipe
-   moves: the pages slide inside it, over their dots. It holds still; a page too tall for it, on a small phone, scrolls
-   in it. */
-.tool--frame:has(.pager) { box-sizing: border-box; height: var(--controls); padding-bottom: var(--space-8); min-height: 0; overflow: visible; -webkit-mask-image: none; mask-image: none; }
-.tool > .pager { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
-.tool--frame > .gr-section-label { margin: var(--space-4) 0 var(--space-8); animation: fade-in 150ms var(--ease-out); }
-/* The two pages side by side, a swipe apart. */
-.pages { flex: 0 1 auto; min-height: 0; display: flex; overflow: auto hidden; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; touch-action: pan-x pan-y; scrollbar-width: none; }
-.pages::-webkit-scrollbar { display: none; }
-.pages > .group { flex: 0 0 100%; min-width: 0; box-sizing: border-box; padding: 10px 13px 0; overflow: hidden auto; touch-action: pan-x pan-y; scroll-snap-align: start; scroll-snap-stop: always; }
-.pages > .group > * { flex: none; }
-/* Their dots, at the card's foot. */
-.dots { flex: none; display: flex; align-items: center; justify-content: center; height: 28px; pointer-events: none; }
-.dots button { position: relative; display: grid; align-items: center; width: 44px; height: 20px; margin: 0; padding: 0 3px; border: 0; background: none; cursor: pointer; pointer-events: auto; }
-.dots button:first-of-type { justify-items: end; }
-.dots button::before { content: ""; width: 7px; height: 7px; border-radius: var(--radius-full); background: var(--ink); opacity: .5; transition: opacity var(--dur-base) var(--ease-out); }
-.dots button[aria-current]::before { opacity: 1; }
-/* 44px of tap, more of it upward: under them is the tab bar. */
-.dots button::after { content: ""; position: absolute; inset: -12px 0 -12px; }
+/* Slice's card (GR III's group, 14px inside), as tall as its lines. */
+.cut { margin-top: var(--space-8); padding: 10px 13px; }
+.tool--frame:has(> .cut) { -webkit-mask-image: none; mask-image: none; }
 /* Style's names stay on one line at 375px. */
 .tool--frame > .line .gr-seg__opt { padding: 0 var(--space-4); white-space: nowrap; }
-/* An iPad and a desk have the room for both pages: one list, 12px more between them, with no card and nothing to swipe. */
+/* On an iPad and a desk Slice's lines stand bare. */
 @media (min-width: 740px) and (min-height: 700px) {
-  .tool--edit { height: auto; } /* Layout is taller here, so Edit hugs its lines */
   .group { margin-top: var(--space-12); }
-  .tool--frame:has(.pager) { height: 440px; padding-bottom: var(--space-24); }
-  .tool > .pager { display: contents; }
-  .pages { display: block; flex: none; overflow: visible; }
-  .pages > .group { padding: 0; overflow: visible; }
-  .tool--frame > .gr-section-label, .dots { display: none; }
+  .cut { padding: 0; border: 0; border-radius: 0; background: none; }
 }
 .tool:not(.is-current) { display: none; }
 .tool.is-current { animation: tool-in var(--dur-base) var(--ease-out); }
@@ -269,14 +276,15 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 @property --fade-end { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @keyframes edge-end { from { --fade-end: var(--space-24); } to { --fade-end: 0px; } }
 @supports (animation-timeline: scroll()) {
-  .tool.is-current { animation: tool-in var(--dur-base) var(--ease-out), edge linear both; animation-timeline: auto, scroll(self); animation-range: normal, 0px var(--space-24); }
-  .s-body, .pages > .group { animation: edge linear both, edge-end linear both; animation-timeline: scroll(self), scroll(self);
+  .tool.is-current { animation: tool-in var(--dur-base) var(--ease-out), edge linear both, edge-end linear both; animation-timeline: auto, scroll(self), scroll(self);
+    animation-range: normal, 0px var(--space-24), calc(100% - var(--space-24)) 100%; }
+  .s-body { animation: edge linear both, edge-end linear both; animation-timeline: scroll(self), scroll(self);
     animation-range: 0px var(--space-24), calc(100% - var(--space-24)) 100%;
     -webkit-mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - var(--fade-end)), transparent);
     mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - var(--fade-end)), transparent); }
 }
 .tool > * { flex: none; }
-/* A footnote under its control, from the tool's edge (a line's note, .line__note, starts where its control does). */
+/* A footnote under its control, from the tool's edge. */
 .tool .gr-fineprint { padding: 0; }
 .error { color: var(--danger); animation: fade-in var(--dur-base) var(--ease-out); }
 
@@ -292,8 +300,6 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
    the lines sit on the canvas. */
 .line { display: flex; align-items: center; gap: var(--space-14); min-height: 44px; }
 .line__title { flex: none; min-width: 4.5em; font: 400 13px/18px var(--font-sans); letter-spacing: .01em; }
-/* A note on a line's control starts where the control does: past the title (4.5em at 13px) and the line's gap. */
-.line__note { margin-left: calc(13px * 4.5 + var(--space-14)); }
 .line > :is(.seg, .tiles) { flex: 1; min-width: 0; }
 /* A field is the line's 36px control and takes the room left; its button (Place's, Byline's) sits after it. */
 .line__field { flex: 1; min-width: 0; }
@@ -314,32 +320,31 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 :is(.gr-row, .line) .gr-field { min-height: var(--size-control); padding: 0; }
 /* It takes taps past the field's 36px, over its line's 44. */
 :is(.gr-row, .line) .gr-field__input { min-height: 44px; margin: -5px 0; padding: 13px var(--space-12); }
-.ratio { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--space-8); }
+/* Custom's ratio: one field, a side each half of its fixed colon, centred in the room between the bar's buttons. */
+.crop-bar > .ratio { flex: 0 1 112px; margin: 0 auto; align-items: center; gap: 0; }
 .ratio__colon { font: 400 13px/1 var(--font-mono); color: var(--ink-muted); }
-.ratio .gr-field__input { font-family: var(--font-mono); text-align: center; }
+.ratio > .gr-field__input { padding-inline: var(--space-4); font-family: var(--font-mono); text-align: center; }
+.ratio > [aria-invalid], .ratio > [aria-invalid]::placeholder { color: var(--danger); }
 /* Custom's two sides take the size's place as Custom is chosen. */
 .crop-bar > .ratio { animation: fade-in var(--dur-base) var(--ease-out); }
-.is-bad .gr-field { border-color: var(--danger); }
 .found .gr-row__sub { overflow-wrap: anywhere; }
 
-/* Shapes to choose from (Layout's Shape): equal columns, each its picture over its name, in Muted Ink; the
+/* Shapes to choose from (Layout's Shape): equal columns, each its picture alone, in Muted Ink; the
    chosen one in Ink on a control-grey marker that springs to it, as a segment's does. No track. */
 .tiles { position: relative; isolation: isolate; min-width: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .tile {
-  appearance: none; position: relative; z-index: 2; display: grid; justify-items: center; gap: var(--space-4); min-width: 0; margin: 0;
-  padding: var(--space-6) 0 var(--space-8); border: 0; border-radius: var(--radius-md); background: none; color: var(--ink-muted);
-  font: 500 12px/16px var(--font-sans); letter-spacing: .01em; white-space: nowrap; cursor: pointer;
+  appearance: none; position: relative; z-index: 2; display: grid; place-items: center; min-width: 0; height: 44px; margin: 0; padding: 0;
+  border: 0; border-radius: var(--radius-md); background: none; color: var(--ink-muted); cursor: pointer;
 }
 .tile svg { display: block; }
-.tile.is-active { color: var(--ink); font-weight: 600; }
+.tile.is-active { color: var(--ink); }
 .tile-thumb { position: absolute; top: 0; left: 0; z-index: 1; pointer-events: none; border-radius: var(--radius-md); background: var(--control);
   transition: transform 420ms var(--ease-spring), width 420ms var(--ease-spring); }
 
 /* Crop's bar, in every mode: Rotate and Flip at the start, the box's way round (Portrait, Landscape) at the end, and
    between them the box's size in pixels, or Custom's two sides. */
 .crop-bar { gap: var(--space-8); }
-.crop-bar__size, .crop-bar > .ratio { flex: 1; min-width: 0; }
-.crop-bar__size { color: var(--ink-muted); text-align: center; font-variant-numeric: tabular-nums; }
+.crop-bar__gap { flex: 1; }
 .crop-bar > .seg { flex: none; width: 96px; }
 .crop-bar .gr-seg__opt svg { display: block; margin: auto; }
 
@@ -364,12 +369,6 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 /* Cut short inside the segment, not at its edge, so its tap still reaches past the track (::after, below). */
 .seg-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .fitted .gr-seg__opt:first-child { padding: 0 var(--space-12); }
-/* Blur area's line: opens to its height under Motion blur and folds back to nothing, fading as it goes; folded, it takes
-   back the 4px gap its place in the list would leave. */
-.fold { display: grid; grid-template-rows: 0fr; margin-top: calc(-1 * var(--space-4)); opacity: 0;
-  transition: grid-template-rows var(--dur-panel) var(--ease-out), margin var(--dur-panel) var(--ease-out), opacity var(--dur-base) var(--ease-out); }
-.fold > div { min-height: 0; overflow: hidden; }
-.fold.is-open { grid-template-rows: 1fr; margin-top: 0; opacity: 1; }
 /* Slices' ruler, in its line. */
 .line > .ruler { flex: 1; min-width: 0; padding-block: var(--space-4); }
 /* Edit's titles are its filters' names: their column takes the longest (Black and white, 99px), and the steps share what is
@@ -383,7 +382,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
   grid-area: dock; display: flex; justify-content: space-between; align-items: center; gap: var(--space-8);
   /* The tool's column, so on an upright iPad the tab bar and Export line up with the groups above. */
   width: 100%; max-width: calc(528px + 2 * var(--gutter)); justify-self: center; box-sizing: border-box;
-  /* No top padding: the tool's own 24px foot is the gap above the tab bar. */
+  /* No top padding: the tool's foot and the panel's are the gap above the tab bar. */
   padding: 0 var(--gutter) var(--dock-y);
 }
 /* Floating chrome: opaque surface-float edged with the firmer control line; no blur and no shadow. */
@@ -404,19 +403,21 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
   transition: grid-template-columns var(--dur-panel) var(--ease-out), margin var(--dur-panel) var(--ease-out), opacity 120ms var(--ease-out); }
 .tab-name > span { min-width: 0; overflow: hidden; white-space: nowrap; }
 [data-on] > .tab-name { grid-template-columns: 1fr; margin-left: var(--space-8); opacity: 1; transition-duration: var(--dur-panel), var(--dur-panel), var(--dur-base); }
-/* Export, the one way out: a pill as tall as the bar, its icon and its name, so it reads as an action and not a tab.
+/* Export, the one way out: a filled pill, as GR III's primary button, its icon and its name. As tall as the current tab's
+   pill (40px, centred on the bar: filled to the bar's 56px it outweighed it, the owner's note, December 2026); its tap
+   reaches the bar's height.
    It keeps one width whatever its name, so the dock never moves. */
 .export-btn {
   appearance: none; position: relative; display: flex; align-items: center; justify-content: center; gap: var(--space-8); flex: none;
-  min-width: 112px; height: var(--size-row); box-sizing: border-box; padding: 0 var(--space-20) 0 var(--space-16);
-  border-radius: var(--radius-full); color: var(--ink); font: 600 12px/16px var(--font-sans); letter-spacing: .01em; cursor: pointer;
-  isolation: isolate; overflow: hidden;
+  min-width: 100px; height: 40px; box-sizing: border-box; padding: 0 var(--space-16) 0 var(--space-14);
+  border: 0; border-radius: var(--radius-full); background-color: var(--inverse); color: var(--on-inverse); font: 600 12px/16px var(--font-sans); letter-spacing: .01em; cursor: pointer;
 }
+.export-btn::after { content: ""; position: absolute; inset: -8px -4px; }
 .export-btn:disabled:not(.is-busy) { opacity: .4; cursor: default; }
 .export-btn.is-busy { cursor: default; }
 /* Its word changes as a press does: Export, Share. */
 .export-btn > span { animation: fade-in 150ms var(--ease-out); }
-.lamp { position: absolute; top: 8px; right: 12px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: pulse 1.6s ease-in-out infinite; }
+.lamp { position: absolute; top: 4px; right: 10px; width: 6px; height: 6px; border-radius: 50%; background: var(--on-inverse); animation: pulse 1.6s ease-in-out infinite; }
 
 /* A notice: one floating banner under the status bar, its icon, a title and a note. Absolute, not fixed
    (the document never scrolls), so iOS never colours the status bar from it. */
@@ -483,6 +484,10 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .s-body .gr-section-label:first-child { margin-top: 0; }
 /* A row's title before a choice keeps one width, so the controls in a group start in line (4.5em). */
 .s-body .gr-row > .gr-row__title { width: 4.5em; }
+/* Remove metadata: its title and what it leaves over its choice, which takes a line of its own. */
+.gr-row--tall { flex-wrap: wrap; }
+.gr-row--tall > .gr-row__text { flex: 1; }
+.gr-row.gr-row--tall > .seg { flex: 1 0 100%; }
 .s-body .gr-row__value { flex: none; margin-left: auto; font: 400 11px/16px var(--font-mono); letter-spacing: 0; color: var(--ink-muted); }
 .s-body a.gr-row { text-decoration: none; cursor: pointer; }
 .s-body a.gr-row:active { background: var(--press); }
@@ -494,8 +499,10 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 /* Export's head: what it will make, in mono under the title, as the top band's meta line. */
 .s-meta { flex: none; margin: calc(-1 * var(--space-8)) 0 0; padding: 0 var(--space-20) var(--space-12); font: 400 11px/16px var(--font-mono); letter-spacing: 0; color: var(--ink-muted); text-wrap: balance; }
 /* What comes out, at the head of Export's list. */
-.proof { display: grid; justify-items: center; padding: 1px 0 0; }
+.proof { display: grid; justify-items: center; padding: 1px 0 var(--space-16); }
 .proof canvas { display: block; box-shadow: 0 0 0 1px var(--print-edge); }
+/* Slices lie apart, each with an edge of its own (drawCuts in app.js). */
+:is(.stage, .proof) canvas.is-cut { box-shadow: none; }
 /* Export's actions, pinned under the list, clear of the home indicator; the list above keeps 16px. */
 .s-action { flex: none; display: flex; gap: var(--space-12); padding: var(--space-12) var(--space-16) max(16px, var(--sa-b)); }
 .s-action > * { flex: 1 1 0; } /* Share and Save as wide as each other, or one alone across */
@@ -531,6 +538,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .seg .gr-seg__opt.is-active { background: none; }
 /* A choice fills the rest of its row after the title, in the tools as in Settings. */
 .gr-row > .seg { flex: 1; }
+.gr-row .gr-seg__opt svg { flex: none; }
 /* A segment takes taps across its track's padding and, in a row, out to the row's edges: a 26px segment, a 56px target. */
 .seg .gr-seg__opt::after { content: ""; position: absolute; inset: -5px -2px; }
 .gr-row .seg .gr-seg__opt::after { inset: -15px -2px; }
@@ -589,9 +597,9 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
   .app.is-empty { grid-template-areas: "top top" "meta meta" "stage stage" "stage stage"; }
   .stage { margin-right: 0; }
   .is-empty .stage { margin-right: var(--gutter); }
-  .panel { max-width: none; min-height: 0; padding: var(--space-16) var(--gutter) 0 0; }
-  .tool { height: auto; max-height: 100%; margin: 0; padding: 0 0 var(--space-24); }
-  .tool--frame:has(.pager) { height: auto; }
+  .panel { max-width: none; min-height: 0; grid-template-rows: minmax(0, 1fr); padding: var(--space-16) var(--gutter) var(--space-12) 0; }
+  .tool { align-self: end; height: auto; max-height: 100%; margin: 0; padding-inline: 0; }
+  .tool--frame.is-frame { height: auto; }
   .dock { max-width: none; padding-left: 0; }
 }
 /* Preview: the output alone, as large as the screen allows inside the safe areas. A tap anywhere (its hint line too) or Esc leaves it.
@@ -614,7 +622,9 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
    app.js). Over the photo, so the media set. */
 .app.is-export { cursor: default; }
 .shades { position: absolute; inset: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); pointer-events: none; animation: fade-in var(--dur-base) var(--ease-out) var(--dur-push) both; }
-.shade { position: relative; overflow: hidden; }
+.shade { position: relative; overflow: hidden; margin: 0 calc(var(--gap, 0px) / 2); }
+.shade:first-child { margin-left: 0; }
+.shade:last-child { margin-right: 0; }
 .shade > i { position: absolute; inset: 0; box-sizing: border-box; background: var(--media-scrim); border-top: 1px solid var(--on-media); }
 .export-line { grid-area: hint; justify-self: center; display: flex; align-items: center; height: 44px; font: 500 12px/16px var(--font-sans); letter-spacing: .01em; color: var(--ink-muted); animation: fade-in var(--dur-base) var(--ease-out) var(--dur-push) both; }
 /* As wide at 0% as at 100%, so nothing beside it moves. */

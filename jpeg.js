@@ -387,9 +387,11 @@
   // with software (the app's mark, in place of the camera's firmware) as its Software when given; null when it has
   // nothing. Rebuilt, not copied: IFD0 keeps the description, camera, software, date and author tags and gets Orientation
   // 1 (our pixels are upright), the Exif IFD loses the MakerNote, large UNDEFINED blobs and the Interop pointer (its
-  // offset would dangle), GPS is kept whole, and there is no thumbnail IFD.
-  function exifFrom(buf, software = '') {
+  // offset would dangle), GPS is kept whole (or left out, with
+  // located false), and there is no thumbnail IFD.
+  function exifFrom(buf, software = '', located = true) {
     let [ifd0, exif, gps] = buf ? read(buf) : [[], [], []];
+    if (!located) gps = [];
     if (software) ifd0 = ifd0.filter((e) => e.tag !== 0x0131).concat({ tag: 0x0131, type: 2, count: software.length + 1, data: bytes(software + '\0') });
     if (!ifd0.length && !exif.length && !gps.length) return null;
 

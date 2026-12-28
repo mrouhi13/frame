@@ -12,26 +12,26 @@ It is made for an iPhone or iPad. In Safari, use Share → Add to Home Screen to
 
 - **Crop:** to the photo's own ratio, 1:1, 4:5, 2:3, 9:16 (or the other way round) or your own; turn it a quarter at a time, mirror it, straighten it, and correct its perspective, vertical and horizontal. Straightening and correcting resample the photo; turns and flips move whole pixels.
 - **Frame:** the print on White, Slate, Sky or Mist paper, with four border widths and four corner sizes.
-- **Shape:** the frame's paper grows to 1:1, 4:5, 2:3 or 9:16, so the whole print shows. The photo is never cropped.
-- **Details:** camera (alone, or with its exposure), place, and a byline under the photo. The place is the street and town the photo was taken in, from its location, and can be edited. The byline, "December 2, 2026 · @you", is the photo's date and the photographer named in it, or the name you set once in Settings, and can be retyped. Each detail can be left off, and none ever runs onto a second line.
-- **Caption:** Rows, two mono rows on the frame's edges: the camera and the place, then the exposure and the byline.
+- **Shape:** the frame's paper grows to 1:1, 4:5, 3:4, 2:3 or 9:16, so the whole print shows. The photo is never cropped.
+- **Details:** camera (alone, or with its exposure), place, and a byline under the photo. The place is the street and town the photo was taken in, from its location, and can be edited. The byline, "December 2, 2026 · @you", is the photo's date and the name you set once in Settings, or the photographer named in the photo, and can be retyped. Each detail can be left off, and none ever runs onto a second line.
+- **Caption:** Rows, two mono rows on the frame's edges: the camera and the place, then the exposure and the byline. Tap one on the frame to change it, reset it or remove it.
 - **Slices:** the photo alone, cut into 2 to 20 equal columns for a carousel, each 1:1, 4:5 or 3:4 if you choose.
 - **Photo only:** no frame and no slices: the photo alone, as cropped and edited; untouched, only its metadata is removed.
 - **Edit:** motion blur (Light, Medium or Heavy; of the whole photo, or of the background with the subject sharp), highlight diffusion (Light, Medium or Heavy: bright areas glow, as with Ricoh's HDF filter), halation (Light, Medium or Heavy: film's red-orange ring around bright lights), the photo in black and white (Soft or Hard contrast), and film grain (Light, Medium or Heavy), over the photo alone.
-- **Metadata:** see what the original carries, and remove it when you export.
+- **Metadata:** see what the original carries, and remove all of it, or only its location, when you export.
 
 It opens JPEG, PNG and DNG. For a DNG it uses the full-size JPEG the camera stored inside it.
 
 ## Your photo stays as it is
 
 - The photo's pixels and colours are never changed, unless you choose Motion blur, Highlight diffusion, Halation, Black and white or Grain. The export is full resolution and keeps the photo's colour profile.
-- Exports carry no metadata (EXIF, GPS, XMP) unless you turn Remove metadata off.
+- Exports carry no metadata (EXIF, GPS, XMP) unless you set Remove to Location, which keeps the EXIF without its GPS, or to None.
 - If you don't crop, rotate, flip, straighten, correct, add a frame or slice, or choose Motion blur, Highlight diffusion, Halation, Black and white or Grain, and quality is High (or PNG is chosen), the export keeps the original JPEG data byte for byte.
 - Export is JPEG at High or Medium quality, or PNG.
 
 ## Privacy
 
-Your photos are edited in your browser: no account, no photo upload, no tracking of you. The photo you have open is kept on your device, so it is still there when you come back; opening another photo replaces it. Two things leave it. When you open a photo with a GPS position, Frame sends that position to [OpenStreetMap Nominatim](https://nominatim.org) to look up the place name, and again if you tap the locate button beside Place. And Frame sends anonymous usage counts to its own server on Cloudflare, so its maker can see how many people use it and what for: that it was opened, for the first time that day, week or month, on which kind of device (iPhone, Mac…), from the Home Screen or a browser; and with each export, its Style and filters. They are only added to daily totals, with no cookie, no ID and no IP address stored, and never hold anything of your photos. To tell a new day, Frame keeps the last date it was counted on your device. Turn them off in Settings › Privacy, which deletes that date too.
+Your photos are edited in your browser: no account, no photo upload. The photo you have open is kept on your device, so it is still there when you come back; opening another photo replaces it. Two things leave it, besides Cloudflare's own visit counts below. When you open a photo with a GPS position, Frame sends that position to [OpenStreetMap Nominatim](https://nominatim.org) to look up the place name, and again if you reset a place that has no name yet. And Frame sends anonymous usage counts to its own server on Cloudflare, so its maker can see how many people use it and what for: that it was opened, for the first time that day, week or month, on which kind of device (iPhone, Mac…), from the Home Screen or a browser; and with each export, its Style and filters. They are only added to daily totals, with no cookie, no ID and no IP address stored, and never hold anything of your photos. To tell a new day, Frame keeps the last date it was counted on your device. Turn them off in Settings › Privacy, which deletes that date too. Separately, Cloudflare, which hosts Frame, counts visits with its own [Web Analytics](https://developers.cloudflare.com/web-analytics/about/): the page, country, browser, system, kind of device, the site that linked here and loading times, with no cookies. The Settings switch doesn't turn that off; a content blocker does.
 
 ## Development
 
@@ -53,7 +53,9 @@ A push to `main` deploys to Cloudflare Pages. Bump `VERSION` in `sw.js` with eve
 - Set in [Inter](https://rsms.me/inter/), [JetBrains Mono](https://www.jetbrains.com/lp/mono/) and [Vazirmatn](https://github.com/rastikerdar/vazirmatn) (SIL Open Font License 1.1).
 - Place names © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 
-Camera names are trademarks of their owners.
+Social logos from [Font Awesome Free](https://fontawesome.com) (CC BY 4.0).
+
+Camera names and logos are trademarks of their owners.
 
 ## License
 

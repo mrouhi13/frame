@@ -260,6 +260,12 @@ async function checkExifr(src, icc) {
   const bare = await exifr.parse(await bytesOf(J.encode(16, 16, grey(16, 16), { exif: J.exifFrom(null, SW), icc })), { translateValues: false });
   assert.deepEqual([marked.Software, marked.Make, bare.Software, bare.Make, bare.latitude], [SW, 'RICOH IMAGING COMPANY, LTD.', SW, undefined, undefined]);
 
+  // Remove at Location: the GPS leaves, whole, and nothing else does.
+  const placeless = await exifr.parse(await bytesOf(J.encode(16, 16, grey(16, 16), { exif: J.exifFrom(le, SW, false), icc })), { translateValues: false });
+  const { latitude, longitude, ...rest } = marked;
+  assert.ok(latitude && longitude);
+  assert.deepEqual(placeless, Object.fromEntries(Object.entries(rest).filter(([k]) => !k.startsWith('GPS'))));
+
   // Real files, when present
   if (!REAL.length) console.log('jpeg.js: skipped the real-photo checks, no files in samples/');
   for (const f of REAL) {
