@@ -296,7 +296,7 @@
   }
 
   // The open photo (its file) and its edits, kept on this device so a relaunch opens where it was left: iOS ends a Home
-  // Screen app put away for long. Close forgets both. Storage can refuse (private browsing, a full disk): then nothing is kept.
+  // Screen app put away for long. Back keeps both. Storage can refuse (private browsing, a full disk): then nothing is kept.
   const kept = (() => {
     let db = null;
     const done = (r) => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
@@ -546,6 +546,8 @@
     const tap = useRef(null); // where a lone finger went down on the framed photo: lifted there, it opens the preview
     const shown = useRef(null); // the latest file picked: an earlier pick that answers later is dropped
     const looked = useRef(null); // the photo whose place is being looked up: an answer for any other is dropped
+    const opened = useRef(null); // the open photo's file
+    const [left, setLeft] = useState(null); // the photo Back left ({ file, was: its edits }), for Continue
     const [auto, setAuto] = useState(null); // Auto's answer ({ key: the photo and its turn, got: { a, v, hz } or null })
 
     // Storage can refuse (Safari blocking all cookies, a full disk): the choices then last until the page closes.
@@ -656,11 +658,11 @@
         const p = await readPhoto(file);
         if (shown.current !== file) return URL.revokeObjectURL(p.url);
         if (!was) holdIn(); // a photo reopened at launch comes back as it was left, at once
-        setPhoto(p);
+        setPhoto(p); opened.current = file; setLeft(null);
         setNotice(null); // it was the last photo's
         if (was) {
           restore(was); setPlace(was.place); setLineEdit(was.lineEdit);
-          looked.current = p; // its place as it was left, not named again
+          looked.current = was.unnamed ? null : p; // its place as it was left, not named again unless Back cut that short
           return;
         }
         keep(file);
@@ -673,7 +675,7 @@
         set('clean', DEFAULTS.clean);
         looked.current = null; // even if this photo is never looked up (no GPS), the last one's answer can't land
       } catch (err) {
-        if (was) return kept.forget(); // a kept photo that no longer opens is dropped quietly
+        if (was && !left) return kept.forget(); // a kept photo that no longer opens at launch is dropped quietly
         // The browser's own words, so a failure on a phone can be told apart from a file Frame doesn't open.
         const why = err && err.message ? ' The browser said: ' + String(err.message).slice(0, 140) : '';
         if (shown.current === file) fail('Couldn’t open this photo.', 'Frame opens JPEG, PNG and DNG.' + why);
@@ -681,6 +683,17 @@
         if (shown.current === file) setLoading('');
       }
     }
+    // Back to the start screen. The photo and its edits stay, for Continue there and for the next launch, until another
+    // photo opens. The edits are kept now, as the effect below that keeps them is dropped with the photo.
+    const back = () => {
+      const was = Object.assign({ place, lineEdit, unnamed: locating && !place }, edits);
+      kept.put('edits', was);
+      setLeft({ file: opened.current, was });
+      shown.current = looked.current = null; // a photo still opening, or a place on its way, is dropped
+      setLoading(''); setLocating(false); setNotice(null);
+      setLook('frame'); setSlice(SLICES); // a slice's shape is worked out from the photo
+      setPhoto(null);
+    };
     // A photo with GPS has its place named as it opens (OpenStreetMap's name, which the field can change), and again from
     // the locate button: its GPS position leaves the device for nothing else. The name replaces what the field held when
     // it was asked for (empty, as a photo opens); words typed while it was on its way stay.
@@ -1278,7 +1291,7 @@
       if (v === look) return;
       const el = document.querySelector('.tool--frame'), top = el.getBoundingClientRect().top;
       travel(() => setLook(v));
-      enter('.tool--frame > :is(.group, .pages)');
+      enter('.tool--frame > :is(.group, .gr-section-label, .pager)');
       const dy = top - el.getBoundingClientRect().top;
       if (dy && !still()) el.animate([{ transform: 'translateY(' + dy + 'px)' }, { transform: 'none' }], { duration: dur('push'), easing: curve('ios') });
     };
@@ -1450,7 +1463,7 @@
     // Under the title, only what comes out: its size in pixels (each image's, sliced). Export's sheet says the rest.
     const outSize = !photo ? '' : 'Output ' + (sliced ? parts[0].w + ' × ' + parts[0].h + ' each' : L.W + ' × ' + L.H);
     const face = photo ? sheetFor : 'settings', forExport = face === 'export'; // Export and Photo info need a photo
-    const tool = (id, ...children) => h('section', { key: id, className: 'tool tool--' + id + (tab === id ? ' is-current' : '') + (id === 'frame' && look === 'none' ? ' is-bare' : ''), 'aria-label': TOOLS.find((t) => t.id === id).label }, ...children);
+    const tool = (id, ...children) => h('section', { key: id, className: 'tool tool--' + id + (tab === id ? ' is-current' : ''), 'aria-label': TOOLS.find((t) => t.id === id).label }, ...children);
     const toggle = (label, checked, onChange) => h(G.Toggle, { label, checked, onChange });
     // The tools are bare lines on the canvas: a title, then its control.
     const title = (t) => h('span', { className: 'line__title' }, t);
@@ -1529,15 +1542,17 @@
     // In the preview a tap anywhere closes it, the margins and the hint included; an export has its Cancel.
     return h('main', { className: 'app' + (photo ? '' : ' is-empty') + (preview ? ' is-preview' : '') + (exporting ? ' is-export' : ''), onClick: preview && !exporting ? () => showPreview(false) : undefined },
       h('input', { ref: input, type: 'file', accept: 'image/jpeg,image/png,image/x-adobe-dng,.dng', hidden: true, onChange: choose }),
-      // The top band: the photo's name, then, on the trailing edge, New photo and Photo info (what the original carries,
-      // in the sheet) once one is open, and Settings at the end, where it is on the empty screen too.
-      h('header', { className: 'top' },
-        h('h1', { key: photo ? photo.id : '' }, photo ? photo.name : 'Frame'), // a new name fades in
+      // The top band. With a photo, a bar as GR III's NavBar: Back, the photo's name over the output's size, and Photo
+      // info (what the original carries, in the sheet). On the start screen, the app's name and Settings.
+      photo ? h('header', { className: 'top top--photo' },
+        h(G.IconButton, { icon: 'chevron-left', label: 'Back', title: 'Back', variant: 'plain', disabled: busy, onClick: back }),
+        h('div', { key: photo.id, className: 'top__name' }, h('h1', null, photo.name), h('p', null, outSize)), // a new name fades in
+        h('button', { type: 'button', className: 'gr-icon-btn gr-icon-btn--plain', 'aria-label': 'Photo info', title: 'Photo info', 'aria-haspopup': 'dialog', onClick: () => openSheet('info') }, h(Ico, { name: 'info' })))
+      : h('header', { className: 'top' },
+        h('h1', null, 'Frame'),
         h('div', { className: 'top__actions' },
-          photo && h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': 'New photo', title: 'New photo', disabled: busy, onClick: pick }, h(Ico, { name: 'open' })),
-          photo && h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': 'Photo info', title: 'Photo info', 'aria-haspopup': 'dialog', onClick: () => openSheet('info') }, h(Ico, { name: 'info' })),
           h(G.IconButton, { icon: 'settings', label: 'Settings', 'aria-haspopup': 'dialog', onClick: () => openSheet('settings') }))),
-      h('p', { className: 'meta' }, outSize || ' '),
+      !photo && h('p', { className: 'meta' }, ' '),
 
       // In the preview the photo takes no drags.
       h('div', { className: 'stage', ref: stage },
@@ -1578,7 +1593,8 @@
           h('p', { className: 'empty__title' }, 'No photo yet'),
           // A phone has nothing to drag: it says where a photo comes from instead.
           h('p', { className: 'empty__sub' }, matchMedia(PHONE).matches ? 'A JPEG, PNG or DNG, from Photos or Files.' : 'Drag a JPEG, PNG or DNG here.'),
-          h(G.Button, { variant: 'primary', onClick: pick }, 'Choose a photo')),
+          h(G.Button, { variant: 'primary', onClick: pick }, 'Choose a photo'),
+          left && h(G.Button, { className: 'empty__continue', autoFocus: true, onClick: () => open(left.file, left.was) }, h('span', null, 'Continue with ' + left.file.name.replace(/\.[^.]+$/, '')))),
         loading && h('div', { className: 'loading', role: 'status' }, h(G.Spinner, { size: 28, label: 'Opening' }), h('span', null, 'Opening ' + loading + '…')),
         h('div', { className: 'drop' + (dragging ? '' : ' is-off') }, h(Ico, { name: 'open', size: 28 }), 'Drop to open')),
       // Under the print, a quiet line says how out; it is a button, so a keyboard and VoiceOver have a way out too.
@@ -1636,16 +1652,15 @@
 
         // What the post is: its Style (the frame with its caption, slices, or none); then, for a frame, two pages to swipe
         // between, Paper (Shape, Border, Colour, Corners) and Caption (Camera, Place, Byline), with a dot for each under them; both
-        // in one list, with no dots, where there is room (app.css).
+        // in one list, with no card or dots, where there is room (app.css).
         tool('frame',
           h('div', { key: 'style', className: 'line' }, title('Style'), h(Seg, {
             label: 'Style', value: look, onChange: toLook,
             // Photo only ('none'): no style, the photo alone, for whoever only wants its metadata out.
             options: [{ id: 'frame', label: 'Frame' }, { id: 'slice', label: 'Slice' }, { id: 'none', label: 'Photo only' }],
           })),
-          ...(look === 'frame' ? [h('div', { key: 'pages', ref: pages, className: 'pages', onScroll: onPages },
-            h('div', { key: 'paper', className: 'group' },
-              h('h2', { className: 'gr-section-label' }, PAGES[0]),
+          ...(look === 'frame' ? [h('h2', { key: 'page' + page, className: 'gr-section-label' }, PAGES[page]), h('div', { key: 'pages', className: 'pager gr-group' }, h('div', { ref: pages, className: 'pages', onScroll: onPages },
+            h('div', { key: 'paper', className: 'group', role: 'group', 'aria-label': PAGES[0] },
               // Shape: what is posted. The paper grows to it, drawn as paper round the photo; Off follows the crop. Slices
               // have their own, each image drawn alone; Photo only is the crop itself, so it has none.
               h('div', { key: 'shape', className: 'line' }, title('Shape'), h(Tiles, {
@@ -1660,8 +1675,7 @@
               })),
               // Without a border the photo's corners stay square (layout() in frame.js), so Corners doesn't apply.
               stepLine('radius', 'Corners', steps(DEFAULTS.radius, ['Square', 'Small', 'Medium', 'Large']), !opts.border)),
-            h('div', { key: 'print', className: 'group' },
-              h('h2', { className: 'gr-section-label' }, PAGES[1]),
+            h('div', { key: 'print', className: 'group', role: 'group', 'aria-label': PAGES[1] },
               // The camera's name, then its exposure under it; a photo with neither can't print them, so it reads Off, dimmed
               // (the choice stays for the next photo).
               h('div', { className: 'line fitted' }, title('Camera'), h(Seg, {
@@ -1678,6 +1692,10 @@
               words('line', 'Byline', line, setLineEdit, lim.line, 'Date · name',
                 h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': lineOwn ? 'Use the photo’s date and credit' : 'No date or credit for this photo', title: lineOwn ? 'Use the photo’s date and credit' : 'No date or credit for this photo', disabled: !lineOwn, onClick: () => { easeNext(); setLineEdit(null); } },
                   h(Ico, { name: 'sparkles', size: 22 }))))),
+            // The pages' dots, as the Home Screen's: a tap on one goes to its page, for a mouse and the keyboard too.
+            h('div', { className: 'dots', role: 'group', 'aria-label': 'Frame settings' },
+              h('span', { className: 'hint-pill' + (opts.swiped ? ' is-off' : ''), 'aria-hidden': true }, matchMedia('(pointer: coarse)').matches ? 'Swipe for the caption' : 'Click a dot for the caption'),
+              PAGES.map((name, i) => h('button', { key: name, type: 'button', 'aria-label': name, title: name, 'aria-current': page === i ? 'page' : undefined, onClick: () => toPage(i) })))),
           ] : look === 'slice' ? [
             // The photo alone, cut into columns side by side: a carousel's cut.
             h('div', { key: 'shape', className: 'line' }, title('Shape'), h(Tiles, {
@@ -1693,11 +1711,7 @@
             // Export says (the lossless path).
             h('div', { key: 'none', className: 'group' },
               h('p', { className: 'gr-fineprint line__note' }, 'Exports the photo alone, with no frame.')),
-          ])),
-        // The pages' dots, as the Home Screen's: a tap on one goes to its page, for a mouse and the keyboard too.
-        tab === 'frame' && look === 'frame' && h('div', { className: 'dots', role: 'group', 'aria-label': 'Frame settings' },
-          h('span', { className: 'hint-pill' + (opts.swiped ? ' is-off' : ''), 'aria-hidden': true }, matchMedia('(pointer: coarse)').matches ? 'Swipe for the caption' : 'Click a dot for the caption'),
-          PAGES.map((name, i) => h('button', { key: name, type: 'button', 'aria-label': name, title: name, 'aria-current': page === i ? 'page' : undefined, onClick: () => toPage(i) })))),
+          ]))),
 
       // The tab bar: the tools in a floating pill, the current one an inverse pill with its name; then
       // Export, the one way out: it opens the Export sheet; once iOS wants a fresh tap, it shares the files waiting at once.

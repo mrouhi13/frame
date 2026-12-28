@@ -25,8 +25,8 @@
   --font-mono: "JetBrains Mono", Vazirmatn, "SF Mono", ui-monospace, Menlo, monospace;
   /* The floating side panels: one gap above and below, clear of the status bar and home indicator. */
   --float-y: calc(16px + max(var(--sa-t), var(--sa-b)));
-  /* A tool's height where it scrolls, on a small phone. */
-  --tool-h: clamp(181px, 30dvh, 247px);
+  /* The controls' height on a phone, one for Layout's frame and Edit, so the print holds still between them. */
+  --controls: min(324px, 40dvh + 24px);
 }
 /* The edge a white knob needs to be found on a white surface (3:1, WCAG 1.4.11): Faint Ink on Light. On Dark the white
    knob is its own contrast, so the edge stays Control Grey there. Follows the theme as tokens.css does. */
@@ -61,7 +61,7 @@ body { -webkit-font-smoothing: antialiased; font-synthesis: none; text-wrap: pre
 body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 :is(input, textarea) { -webkit-user-select: text; user-select: text; }
 
-/* An editor: the top band (the photo's name, New photo, Photo info, Settings), the output's size, the photo as
+/* An editor: the top band (Back, the photo's name over the output's size, Photo info), the photo as
    large as the room allows, the current tool, then the tab bar. Nothing scrolls but the tool. */
 .app {
   display: grid; height: 100%; max-width: 760px; margin: 0 auto; box-sizing: border-box;
@@ -72,15 +72,22 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
   grid-template-areas: "top" "meta" "stage" "panel" "dock";
 }
 
-/* The top band, as a top-level page's: the display title 4px inside the gutter (20px from the edge on a phone, 36px wide), centred on the 52px band,
-   and the icon buttons on the trailing edge: New photo and Photo info once a photo is open, then Settings, always at the end. */
+/* The start screen's top band, as a top-level page's: the display title 4px inside the gutter (20px from the edge on a phone, 36px wide), centred on the 52px band,
+   and Settings on the trailing edge. */
 .top { grid-area: top; display: flex; align-items: center; gap: var(--space-12); height: 52px; padding: 0 var(--gutter) 0 calc(var(--gutter) + var(--space-4)); }
 .top h1 { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 28px/34px var(--font-sans); letter-spacing: -.02em; }
 .top__actions { display: flex; gap: var(--space-8); }
-/* What comes and goes with a photo fades in as it does: its name (Frame without one), New photo and Photo info, the dock. */
-.top h1, .top__actions > *, .dock { animation: fade-in var(--dur-base) var(--ease-out); }
-/* The meta line under the title: the output's size in mono (Export's sheet has the full readout). */
-.meta { grid-area: meta; min-height: 16px; margin: var(--space-4) 0 0; padding: 0 calc(var(--gutter) + var(--space-4)); overflow: hidden; font: 400 11px/16px var(--font-mono); letter-spacing: 0; color: var(--ink-muted); text-overflow: ellipsis; white-space: nowrap; }
+/* With a photo, a 44px bar, as GR III's NavBar: Back, the name over the output's size, centred, and Photo info. The bare
+   glyphs hang 8px into the gutter, so they, not their 36px boxes, line up with what is under them. */
+.top--photo { gap: var(--space-8); height: 44px; padding: 0 calc(var(--gutter) - var(--space-8)); }
+.top__name { flex: 1; min-width: 0; text-align: center; }
+.top__name > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top--photo h1 { font: 600 14px/18px var(--font-sans); letter-spacing: 0; }
+.top__name p { margin: 0; font: 400 11px/16px var(--font-mono); letter-spacing: 0; color: var(--ink-muted); }
+/* What comes and goes with a photo fades in as it does: the top band's words and buttons, the dock. */
+.top > *, .dock { animation: fade-in var(--dur-base) var(--ease-out); }
+/* The empty line under the start screen's title, which keeps the empty frame where it was. */
+.meta { grid-area: meta; height: 16px; margin: var(--space-4) 0 0; }
 /* Icon buttons are 36px; their taps are 44px. */
 .gr-icon-btn { position: relative; }
 .gr-icon-btn::after { content: ""; position: absolute; inset: -5px; }
@@ -129,6 +136,9 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 @media (orientation: landscape) and (max-height: 400px) { .empty { width: min(100%, 280px); } }
 .empty__title { margin: 0; font: 600 13px/18px var(--font-sans); letter-spacing: 0; }
 .empty__sub { margin: 0 0 var(--space-12); font: 400 12px/16px var(--font-sans); letter-spacing: .01em; color: var(--ink-muted); text-wrap: balance; }
+/* The way back to the photo Back left, its name cut to the frame's width. */
+.empty__continue { max-width: 100%; margin-top: var(--space-8); }
+.empty__continue > span { overflow: hidden; text-overflow: ellipsis; }
 .loading { display: grid; justify-items: center; gap: var(--space-12); font: 400 12px/16px var(--font-sans); letter-spacing: .01em; color: var(--ink-muted); animation: fade-in var(--dur-base) var(--ease-out) 120ms backwards; }
 .loading span { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -190,7 +200,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .panel { grid-area: panel; display: grid; width: 100%; max-width: calc(528px + 2 * var(--gutter)); justify-self: center; box-sizing: border-box; padding: 0 var(--gutter); }
 .tool {
   display: flex; flex-direction: column; min-width: 0;
-  height: var(--tool-h); overflow-y: auto; overscroll-behavior: contain;
+  overflow-y: auto; overscroll-behavior: contain;
   margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter) var(--space-24);
   /* With more below, the rows fade out at the tool's foot instead of stopping at a hard edge; scrolled to the end, only
      this padding is under the fade. Scrolled down, the rows above fade in under the top edge too (--fade, below). */
@@ -210,50 +220,44 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .lean .gr-seg { height: var(--size-control); }
 .lean .gr-seg__opt svg { display: block; margin: auto; }
 .ruler__name { margin-right: 1ch; color: var(--ink-muted); }
-/* Edit on a phone is as tall as Layout (312px), Blur area open or folded, so the print holds still between the two and as
-   Motion blur goes on or off. On a small phone the list scrolls past 36% of the screen, so the photo stays large enough to
-   judge. */
-.tool--edit { height: min(288px, max(var(--tool-h), 36dvh)); gap: var(--space-4); }
-/* The Layout tool holds one height for a frame and for slices, so its controls never move under the finger: a frame's list
-   (Style, and the taller page's Shape tiles and three lines), scrolling on a small phone. Photo only has
-   nothing to set, so there it hugs Style and its note and the photo takes the room (toLook in app.js slides it). */
-.tool--frame { gap: var(--space-4); height: min(288px, 40dvh); }
-.tool--frame.is-bare { height: auto; }
+/* Edit on a phone is as tall as Layout with a frame, Blur area open or folded, so the print holds still between the two and
+   as Motion blur goes on or off; on a small phone its list scrolls. */
+.tool--edit { box-sizing: border-box; height: var(--controls); gap: var(--space-4); }
+/* Layout: for a frame, Style and the card of its two pages; slices and Photo only hug their lines, so the photo takes the
+   room (toLook in app.js slides the change). */
+.tool--frame { gap: var(--space-4); }
 .tool--frame .tile { gap: 2px; padding: var(--space-4) 0; }
 .group { display: flex; flex-direction: column; gap: var(--space-4); }
-/* A frame's two pages side by side, a swipe apart, each under its name. They run to the screen's edges, as the tool does. */
-.pages { display: flex; align-items: flex-start; margin: 0 calc(-1 * var(--gutter)); overflow: auto hidden; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; touch-action: pan-x pan-y; scrollbar-width: none; }
+/* The card (GR III's group, at the gutter with 14px inside; its label, the page's name, 12px above) says what a swipe
+   moves: the pages slide inside it, over their dots. It holds still; a page too tall for it, on a small phone, scrolls
+   in it. */
+.tool--frame:has(.pager) { box-sizing: border-box; height: var(--controls); padding-bottom: var(--space-8); min-height: 0; overflow: visible; -webkit-mask-image: none; mask-image: none; }
+.tool > .pager { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.tool--frame > .gr-section-label { margin: var(--space-4) 0 var(--space-8); animation: fade-in 150ms var(--ease-out); }
+/* The two pages side by side, a swipe apart. */
+.pages { flex: 0 1 auto; min-height: 0; display: flex; overflow: auto hidden; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; touch-action: pan-x pan-y; scrollbar-width: none; }
 .pages::-webkit-scrollbar { display: none; }
-.pages > .group { flex: 0 0 100%; min-width: 0; box-sizing: border-box; padding: 0 var(--gutter); scroll-snap-align: start; scroll-snap-stop: always; }
-.pages .gr-section-label { margin: var(--space-8) 0 0; padding: 0; }
-/* Their dots hold still at the tool's foot, 28px of it kept clear of the lines (the mask ends above it); the tool is as
-   tall in all as with slices. */
-.panel { position: relative; }
-.dots { position: absolute; inset: auto 0 8px; display: flex; justify-content: center; height: 20px; pointer-events: none; }
+.pages > .group { flex: 0 0 100%; min-width: 0; box-sizing: border-box; padding: 10px 13px 0; overflow: hidden auto; touch-action: pan-x pan-y; scroll-snap-align: start; scroll-snap-stop: always; }
+.pages > .group > * { flex: none; }
+/* Their dots, at the card's foot. */
+.dots { flex: none; display: flex; align-items: center; justify-content: center; height: 28px; pointer-events: none; }
 .dots button { position: relative; display: grid; align-items: center; width: 44px; height: 20px; margin: 0; padding: 0 3px; border: 0; background: none; cursor: pointer; pointer-events: auto; }
 .dots button:first-of-type { justify-items: end; }
 .dots button::before { content: ""; width: 7px; height: 7px; border-radius: var(--radius-full); background: var(--ink); opacity: .5; transition: opacity var(--dur-base) var(--ease-out); }
 .dots button[aria-current]::before { opacity: 1; }
-/* 44px of tap, upward: under them is the tab bar. */
-.dots button::after { content: ""; position: absolute; inset: -16px 0 -8px; }
-.tool--frame:has(.pages) {
-  height: min(272px, 40dvh - 16px); padding-bottom: 40px;
-  -webkit-mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - 44px), transparent calc(100% - 28px));
-  mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - 44px), transparent calc(100% - 28px));
-}
+/* 44px of tap, more of it upward: under them is the tab bar. */
+.dots button::after { content: ""; position: absolute; inset: -12px 0 -12px; }
 /* Style's names stay on one line at 375px. */
 .tool--frame > .line .gr-seg__opt { padding: 0 var(--space-4); white-space: nowrap; }
-/* An iPad and a desk have the room for both pages: one list, 12px more between them, and nothing to swipe. */
+/* An iPad and a desk have the room for both pages: one list, 12px more between them, with no card and nothing to swipe. */
 @media (min-width: 740px) and (min-height: 700px) {
-  .tool--frame:not(.is-bare) { height: 416px; }
   .tool--edit { height: auto; } /* Layout is taller here, so Edit hugs its lines */
   .group { margin-top: var(--space-12); }
-  .pages { display: block; margin: 0; overflow: visible; }
-  .pages > .group { padding: 0; }
-  .pages .gr-section-label, .dots { display: none; }
-  .tool--frame:has(.pages) { height: 416px; padding-bottom: var(--space-24);
-    -webkit-mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - var(--space-24)), transparent);
-    mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - var(--space-24)), transparent); }
+  .tool--frame:has(.pager) { height: 440px; padding-bottom: var(--space-24); }
+  .tool > .pager { display: contents; }
+  .pages { display: block; flex: none; overflow: visible; }
+  .pages > .group { padding: 0; overflow: visible; }
+  .tool--frame > .gr-section-label, .dots { display: none; }
 }
 .tool:not(.is-current) { display: none; }
 .tool.is-current { animation: tool-in var(--dur-base) var(--ease-out); }
@@ -266,7 +270,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 @keyframes edge-end { from { --fade-end: var(--space-24); } to { --fade-end: 0px; } }
 @supports (animation-timeline: scroll()) {
   .tool.is-current { animation: tool-in var(--dur-base) var(--ease-out), edge linear both; animation-timeline: auto, scroll(self); animation-range: normal, 0px var(--space-24); }
-  .s-body { animation: edge linear both, edge-end linear both; animation-timeline: scroll(self), scroll(self);
+  .s-body, .pages > .group { animation: edge linear both, edge-end linear both; animation-timeline: scroll(self), scroll(self);
     animation-range: 0px var(--space-24), calc(100% - var(--space-24)) 100%;
     -webkit-mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - var(--fade-end)), transparent);
     mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - var(--fade-end)), transparent); }
@@ -587,9 +591,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
   .is-empty .stage { margin-right: var(--gutter); }
   .panel { max-width: none; min-height: 0; padding: var(--space-16) var(--gutter) 0 0; }
   .tool { height: auto; max-height: 100%; margin: 0; padding: 0 0 var(--space-24); }
-  .pages { margin: 0 -4px; }
-  .pages > .group { padding: 0 4px; }
-  .tool--frame:has(.pages) { height: auto; }
+  .tool--frame:has(.pager) { height: auto; }
   .dock { max-width: none; padding-left: 0; }
 }
 /* Preview: the output alone, as large as the screen allows inside the safe areas. A tap anywhere (its hint line too) or Esc leaves it.
