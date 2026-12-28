@@ -169,10 +169,14 @@ assert.equal(F.fmtDate(d), '2026-12-02');
 assert.equal(F.fmtTime(d), '16:08');
 assert.equal(F.fmtTime(new Date(2026, 0, 1, 0, 5)), '00:05');
 // When, in full: the date and its time; a file with no real time (00:00:00) gets the date alone
-assert.deepEqual([31, 30, 22, 21].map((n) => F.fmtByline(new Date(2026, 11, 28), 'Majid Rouhi', n)),
-  ['December 28, 2026 · Majid Rouhi', 'Dec 2026 · Majid Rouhi', 'Dec 2026 · Majid Rouhi', 'Majid Rouhi']); // the credit stays
-assert.deepEqual([F.fmtByline(new Date(2026, 11, 2), '', 29), F.fmtByline(null, 'Majid', 29), F.fmtByline(null, '', 29), F.fmtByline(new Date(2026, 11, 2), 'M'.repeat(30), 29)],
-  ['December 2, 2026', 'Majid', '', 'December 2, 2026']);
+{
+  const at = { road: 'Kreuzstraße', town: 'Leipzig' }, day = new Date(2026, 11, 2), all = { street: true, full: true };
+  assert.equal(F.fmtWhere(at, day, {}, 44), 'Leipzig · Dec 2026');
+  assert.deepEqual([39, 38, 31, 30, 18, 17, 6].map((n) => F.fmtWhere(at, day, all, n)), ['Kreuzstraße, Leipzig · December 2, 2026', 'Kreuzstraße, Leipzig · Dec 2026',
+    'Kreuzstraße, Leipzig · Dec 2026', 'Leipzig · December 2, 2026', 'Leipzig · Dec 2026', 'Leipzig', 'Leipzi']);
+  assert.deepEqual([F.fmtWhere(null, day, {}, 44), F.fmtWhere(null, day, all, 44), F.fmtWhere(at, null, {}, 44), F.fmtWhere({ road: 'A1', town: '' }, null, {}, 44), F.fmtWhere(null, null, all, 44)],
+    ['Dec 2026', 'December 2, 2026', 'Leipzig', 'A1', '']);
+}
 assert.deepEqual([d, new Date(2027, 0, 1, 0, 30), new Date(2026, 8, 30)].map((t) => F.fmtWhen(t)),
   ['December 2, 2026', 'January 1, 2027', 'September 30, 2026']);
 // Taken: DateTimeOriginal, else CreateDate; an unset clock (0000:00:00, which exifr reads as 1899) or a date exifr

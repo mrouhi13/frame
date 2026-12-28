@@ -1,5 +1,5 @@
 // Offline: the app's own files are cached on install. Bump VERSION on every deploy.
-const VERSION = 'frame-v85';
+const VERSION = 'frame-v87';
 // Not here: what finds a photo's subject (vendor/ort, vendor/u2netp.onnx), as most never need its 19 MB; the first use caches it.
 const FILES = [
   './', 'index.html', 'app.css', 'app.js', 'frame.js', 'jpeg.js', 'subject.js', 'manifest.webmanifest',

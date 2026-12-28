@@ -45,11 +45,15 @@
   const fmtTime = (d) => p2(d.getHours()) + ':' + p2(d.getMinutes());
   // The day it was taken, as the print says it: "December 2, 2026" (the Date field's first words, which it can change).
   const fmtWhen = (d) => MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear();
-  // The byline of a day and a name, either of them missing, in `max` letters: whole, else with the short month and year
-  // alone, "Dec 2026", else the name alone, as the credit is what must stay (the owner's asks, December 2026), else the day.
-  const fmtByline = (d, name, max) => {
-    const all = (when) => [when, name].filter(Boolean).join(' · ');
-    return (d ? [all(fmtWhen(d)), all(MONTHS[d.getMonth()].slice(0, 3) + ' ' + d.getFullYear()), name, fmtWhen(d)] : [name]).find((t) => t && Array.from(t).length <= max) || '';
+  // The line of a photo's place and day, either of them missing: "Leipzig · Dec 2026", or with the street, or the whole day
+  // (`as`: { street, full }, Settings' Place and Date). In `max` letters: what doesn't fit goes to its shorter form, then the
+  // day goes. spot: { road, town }, as OpenStreetMap names them.
+  const fmtWhere = (spot, d, as, max) => {
+    const { road, town } = spot || {}, both = [road, town].filter(Boolean).join(', '), name = town || road || '';
+    const month = d ? MONTHS[d.getMonth()].slice(0, 3) + ' ' + d.getFullYear() : '';
+    const all = [];
+    for (const p of as.street ? [both, name] : [name]) for (const t of as.full && d ? [fmtWhen(d), month] : [month]) all.push([p, t].filter(Boolean).join(' · '));
+    return all.concat(name).find((t) => t && Array.from(t).length <= max) || wordsTo(name, max);
   };
   // When the photo was taken (exifr's Date), or null. A camera whose clock was never set writes 0000:00:00 (or blanks),
   // which exifr reads as November 30, 1899: no date at all.
@@ -1425,5 +1429,5 @@
     return out;
   }
 
-  root.Frame = { MONO, smoothRect, str, fmtCamera, fmtArtist, fmtSettings, fmtDate, fmtTime, fmtWhen, fmtByline, taken, ratios, ratioName, cropRect, clamp, turn, unturn, warp, rotation, angles, repose, project, invert, lines, level, layout, limits, LOGOS, wordsTo, draw, BLUR, blurFor, streak, streakAll, HDF, glowOf, diffusion, HALATION, halationOf, halation, BW, bwTone, bwOver, GRAIN, grainFor, grainNoise, gl, correct, closeUp, jpegICC, pngICC, iccName, cleanJPEG, withExif, rawPreview, withOrientation, crc32, encodePNG, exportImage, output, MARK, slicesFor, sidesOf, sliceRects, fit, K, PAPERS };
+  root.Frame = { MONO, smoothRect, str, fmtCamera, fmtArtist, fmtSettings, fmtDate, fmtTime, fmtWhen, fmtWhere, taken, ratios, ratioName, cropRect, clamp, turn, unturn, warp, rotation, angles, repose, project, invert, lines, level, layout, limits, LOGOS, wordsTo, draw, BLUR, blurFor, streak, streakAll, HDF, glowOf, diffusion, HALATION, halationOf, halation, BW, bwTone, bwOver, GRAIN, grainFor, grainNoise, gl, correct, closeUp, jpegICC, pngICC, iccName, cleanJPEG, withExif, rawPreview, withOrientation, crc32, encodePNG, exportImage, output, MARK, slicesFor, sidesOf, sliceRects, fit, K, PAPERS };
 })(typeof window !== 'undefined' ? window : globalThis);

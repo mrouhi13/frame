@@ -39,7 +39,7 @@
     border: 6, radius: F.K.radius, custom: ['4', '3'],
     show: { camera: true, settings: true },
     remove: 'all', format: 'jpeg', quality: 'high', appTheme: 'auto', hinted: false, compared: false, tapped: false, fit: 'off', paper: 'white',
-    artist: '', social: 'none', counts: true,
+    place: 'city', date: 'month', artist: '', social: 'none', counts: true,
   };
   // The longest credit that can be set in Settings (and taken from a photo). What the Layout tool's two lines can hold is
   // worked out per photo (limits() in frame.js).
@@ -84,6 +84,9 @@
   const MAIL = 'hello@aefmr.app';
   // The sheet's faces and their titles.
   // The caption's parts, the camera's two on its left side, in the order the keyboard's arrows take them.
+  // Where a caption row's left side ends and its right begins: the print's middle, or the end of words that reach past it,
+  // `room` past them (for the caret) where there is that much.
+  const between = (end, start, middle, room) => { const r = Math.min(room, Math.max(0, start - end) / 2); return Math.max(end + r, Math.min(start - r, middle)); };
   const LEFT = ['camera', 'settings'], PARTS = LEFT.concat('place', 'line');
   const SHEETS = { export: 'Export', info: 'Photo info', settings: 'Settings' };
   const EXPOSURE_PROGRAMS = { 1: 'Manual', 2: 'Program', 3: 'Aperture priority', 4: 'Shutter priority', 5: 'Creative', 6: 'Action', 7: 'Portrait', 8: 'Landscape' };
@@ -106,6 +109,8 @@
       if (!Array.isArray(s.custom) || s.custom.length !== 2 || !s.custom.every((v) => sideOf(v) > 0)) delete s.custom;
       if (typeof s.show !== 'object') delete s.show;
       if (typeof s.counts !== 'boolean') delete s.counts;
+      if (!['city', 'street'].includes(s.place)) delete s.place;
+      if (!['month', 'full'].includes(s.date)) delete s.date;
       s.artist = String(s.artist || '').slice(0, ARTIST_MAX);
       if (!F.LOGOS[s.social]) delete s.social; // Threads and Bluesky, until December 2026
       // Old keys: the frame is now chosen per photo (Style), the print's colour by its paper, the date is each photo's
@@ -330,20 +335,17 @@
     };
   })();
 
-  // max: the longest place this photo's print holds on its line (limits() in frame.js).
-  async function placeName([lat, lon], max) {
+  // Where a photo was taken: { road, town }, or null where OpenStreetMap names nothing (the sea).
+  async function placeName([lat, lon]) {
     // A weak connection can leave a request open for a minute: after 10s it fails, and the field is the person's again.
     const r = await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&lat=' + lat + '&lon=' + lon,
       AbortSignal.timeout ? { signal: AbortSignal.timeout(10000) } : undefined);
     if (!r.ok) throw new Error('OpenStreetMap answered ' + r.status); // busy or rate-limited: the field keeps its words
-    // '' where OpenStreetMap names nothing (the sea).
     const a = (await r.json()).address || {};
-    // The street and the town (the owner's choice); out of town, the county, then the region or country. When both are
-    // longer than the place can be, the town alone, else the street.
-    const road = a.road || a.pedestrian || a.neighbourhood || a.suburb;
-    const town = a.city || a.town || a.village || a.municipality || a.county || a.state || a.country;
-    return [[road, town].filter(Boolean).join(', '), town, road].find((t) => t && Array.from(t).length <= max)
-      || Array.from(town || road || '').slice(0, max).join('').trim();
+    // Out of town, the county, then the region or country.
+    const road = a.road || a.pedestrian || a.neighbourhood || a.suburb || '';
+    const town = a.city || a.town || a.village || a.municipality || a.county || a.state || a.country || '';
+    return road || town ? { road, town } : null;
   }
 
   // Places a selection marker on the active item of `box`, springing to a new choice (a 420ms spring) and
@@ -540,11 +542,11 @@
     const [opts, setOpts] = useState(loadSettings);
     const [photo, setPhoto] = useState(null);
     const [loading, setLoading] = useState('');
-    const [place, setPlace] = useState('');
-    const [lineEdit, setLineEdit] = useState(null); // the Byline changed for this photo; null: the photo's own
+    const [placeEdit, setPlaceEdit] = useState(null); // the place and day changed for this photo; null: the photo's own
+    const [lineEdit, setLineEdit] = useState(null); // the credit changed for this photo; null: its own
     const [nameEdit, setNameEdit] = useState(null); // the camera's name, the same
     const [exposureEdit, setExposureEdit] = useState(null); // and its exposure
-    const [ownPlace, setOwnPlace] = useState(''); // the name OpenStreetMap gave this photo's location, which Reset puts back
+    const [spot, setSpot] = useState(null); // where OpenStreetMap says it was taken: { road, town }
     const [editing, setEditing] = useState(null); // the caption's part being typed in on the print: PARTS, or null
     const [crop, setCrop] = useState({ ratio: 'orig', portrait: false, zoom: 1, cx: 0, cy: 0 });
     const [pose, setPose] = useState(UPRIGHT); // the photo turned q quarter turns clockwise, then mirrored
@@ -696,7 +698,9 @@
         setPhoto(p); opened.current = file; setLeft(null);
         setNotice(null); // it was the last photo's
         if (was) {
-          restore(was); setPlace(was.place); setLineEdit(was.lineEdit); setNameEdit(was.nameEdit ?? null); setExposureEdit(was.exposureEdit ?? null); setOwnPlace('');
+          restore(was); setPlaceEdit(was.placeEdit ?? null); setLineEdit(was.lineEdit); setNameEdit(was.nameEdit ?? null); setExposureEdit(was.exposureEdit ?? null);
+          // Edits kept before December 2026's change hold the place's name alone.
+          setSpot('placeEdit' in was ? was.spot : was.place ? { road: '', town: was.place } : null);
           looked.current = was.unnamed ? null : p; // its place as it was left, not named again unless Back cut that short
           return;
         }
@@ -706,7 +710,7 @@
         // so a set of photos comes out alike. Camera and Format stay too.
         setCrop({ ratio: 'orig', portrait: p.H > p.W, zoom: 1, cx: p.W / 2, cy: p.H / 2 });
         setPose(UPRIGHT);
-        setLook('frame'); setSlice(SLICES); setBlur('none'); setArea('all'); setHdf('none'); setHalation('none'); setBw('off'); setGrain('none'); setTab('crop'); setMode('crop'); setPlace(''); setLineEdit(null); setNameEdit(null); setExposureEdit(null); setOwnPlace('');
+        setLook('frame'); setSlice(SLICES); setBlur('none'); setArea('all'); setHdf('none'); setHalation('none'); setBw('off'); setGrain('none'); setTab('crop'); setMode('crop'); setPlaceEdit(null); setSpot(null); setLineEdit(null); setNameEdit(null); setExposureEdit(null);
         // Remove goes back to All: changed for one photo, it must not quietly keep the next one's location.
         set('remove', DEFAULTS.remove);
         looked.current = null; // even if this photo is never looked up (no GPS), the last one's answer can't land
@@ -722,7 +726,7 @@
     // Back to the start screen. The photo and its edits stay, for Continue there and for the next launch, until another
     // photo opens. The edits are kept now, as the effect below that keeps them is dropped with the photo.
     const back = () => {
-      const was = Object.assign({ place, lineEdit, nameEdit, exposureEdit, unnamed: locating && !place }, edits);
+      const was = Object.assign({ placeEdit, spot, lineEdit, nameEdit, exposureEdit, unnamed: locating && !spot }, edits);
       kept.put('edits', was);
       setLeft({ file: opened.current, was });
       shown.current = looked.current = null; // a photo still opening, or a place on its way, is dropped
@@ -731,17 +735,16 @@
       setPhoto(null);
     };
     // A photo with GPS has its place named as it opens (OpenStreetMap's name, which the print can change), and again from
-    // its Reset: its GPS position leaves the device for nothing else. The name replaces what the field held when
-    // it was asked for (empty, as a photo opens); words typed while it was on its way stay.
+    // its Reset: its GPS position leaves the device for nothing else. Words typed while the name was on its way stay.
     const [locating, setLocating] = useState(false);
     const [typing, setTyping] = useState(false); // in a custom ratio field: an emptied one is being retyped, not wrong yet
     const locate = (again) => {
-      const p = photo, was = place;
+      const p = photo;
       looked.current = p; setLocating(true);
-      placeName(p.gps, lim.place).then((name) => {
+      placeName(p.gps).then((found) => {
         if (looked.current !== p) return;
         // Eased as the name lands, not at the tap: the answer comes long after the frame easeNext() covers.
-        if (name) { if (again) easeNext(); setOwnPlace(name); setPlace((cur) => (cur === was ? name : cur)); }
+        if (found) { if (again) easeNext(); setSpot(found); }
         else if (again) fail('Couldn’t name this place.', 'OpenStreetMap has no name for this location. Type the place in.');
       })
         .catch(() => { if (looked.current === p && again) fail('Couldn’t reach OpenStreetMap.', 'Check the connection, or type the place in.'); })
@@ -802,9 +805,9 @@
     // The edits, kept as they change (a drag's settle, not each of its frames).
     useEffect(() => {
       if (!photo) return;
-      const t = setTimeout(() => kept.put('edits', Object.assign({ place, lineEdit, nameEdit, exposureEdit }, edits)), 400);
+      const t = setTimeout(() => kept.put('edits', Object.assign({ placeEdit, spot, lineEdit, nameEdit, exposureEdit }, edits)), 400);
       return () => clearTimeout(t);
-    }, [photo, crop, pose, look, slice, blur, area, hdf, halation, bw, grain, tab, place, lineEdit, nameEdit, exposureEdit]);
+    }, [photo, crop, pose, look, slice, blur, area, hdf, halation, bw, grain, tab, placeEdit, spot, lineEdit, nameEdit, exposureEdit]);
     // At launch, the photo left open last time, as it was left. Edits it can't use (an older copy's) open it fresh.
     useEffect(() => {
       Promise.all([kept.get('shared'), kept.get('photo'), kept.get('edits')]).then(([s, k, was]) => {
@@ -819,7 +822,7 @@
           && (was.blur == null || BLURS.some(([id]) => id === was.blur)) && [undefined, 'all', 'back', 'subject'].includes(was.area)
           && (was.hdf == null || HDFS.some(([id]) => id === was.hdf)) && (was.halation == null || HALATIONS.some(([id]) => id === was.halation))
           && (was.bw == null || BWS.some(([id]) => id === was.bw)) && (was.grain == null || GRAINS.some(([id]) => id === was.grain)) // none in an older copy's
-          && TOOLS.some((t) => t.id === was.tab) && typeof was.place === 'string' && (was.lineEdit === null || typeof was.lineEdit === 'string')
+          && TOOLS.some((t) => t.id === was.tab) && ('placeEdit' in was ? (was.placeEdit === null || typeof was.placeEdit === 'string') && (!was.spot || [was.spot.road, was.spot.town].every((t) => typeof t === 'string')) : typeof was.place === 'string') && (was.lineEdit === null || typeof was.lineEdit === 'string')
           && [was.nameEdit, was.exposureEdit].every((t) => t == null || typeof t === 'string'); // neither in an older copy's
         open(new File([k.file], k.name, { type: k.type }), ok ? was : null);
       });
@@ -919,11 +922,13 @@
     const longer = (a, b) => (Array.from(a).length > Array.from(b).length ? a : b);
     const beside = photo && { camera: longer(photo.camera, name), settings: exposure && longer(photo.settings, exposure) };
     const lim = photo ? F.limits(beside) : { place: 0, line: 0 };
-    // The Byline, under the place: "December 2, 2026 · @majid", the photo's day and who took it (Settings'
-    // name, else its own), its date cut to "Dec 2026", then left out, when the two are longer than the line holds; changed in the Layout tool, for this
-    // photo alone.
+    // Where and when, "Leipzig · Dec 2026" (in Settings' Place and Date formats), and under it the credit, Settings' name,
+    // else the photo's own: each line says one thing (the owner's choice, December 2026). Either can be changed on the print,
+    // for this photo alone.
     const credit = opts.artist.trim(), social = opts.social !== 'none'; // a lone @ is a handle still to come
-    const lineOwn = photo ? F.fmtByline(date, credit && credit !== '@' ? credit : photo.artist, lim.line) : '';
+    const where = (at) => (photo ? F.fmtWhere(at, date, { street: opts.place === 'street', full: opts.date === 'full' }, lim.place) : '');
+    const placeOwn = where(spot), place = placeEdit != null ? placeEdit : placeOwn, unnamed = photo && photo.gps && !spot && !locating;
+    const lineOwn = photo ? F.wordsTo(credit && credit !== '@' ? credit : photo.artist, lim.line) : '';
     const line = lineEdit != null ? lineEdit : lineOwn;
     // Your @handle's logo, in place of its @ in the byline, while the line holds the one letter more it takes.
     const logo = social && /^@\S/.test(credit) && Array.from(line.trim()).length + 1 <= lim.line ? { name: opts.social, handle: credit } : null;
@@ -1172,7 +1177,7 @@
         Object.assign(el.firstChild.style, { left: left + 'px', top: top + 'px', transform: move });
         const fields = Object.fromEntries([...el.querySelectorAll('input')].map((n) => [n.name, n]));
         // Each part stands where the print has it, whole and at its size, whichever is typed in (the owner's ask, December 2026):
-        // the other side runs out of view. Each field runs from its edge to halfway across what is free on its row, or, on a
+        // the other side runs out of view. Each field runs from its edge to the print's middle or its own words' end, or, on a
         // print wider than the screen, to the screen's middle or its own words' end, so a tap on the other half takes the other side. The one in hand stops at the screen's edge, so a long line scrolls under the caret;
         // an empty one with no room for its words (is-tight) says nothing.
         const near = 16 - left - x, far = vw - 16 - left - x;
@@ -1180,7 +1185,7 @@
           const la = L.lines[i], lb = L.lines[i + 1], [xa, ya] = at(la), [xb] = at(lb), ends = (n, ln) => wide(ln, n.value || n.placeholder);
           const tight = ends(fields[a], la) + ends(fields[b], lb) + F.K.side * L.u * k * z > (xb - xa) * z;
           for (const n of [fields[a], fields[b]]) n.classList.toggle('is-tight', tight && !n.value && n.name !== editing);
-          let mid = (xa * z + wide(la, fields[a].value || (tight ? '' : fields[a].placeholder)) + xb * z - wide(lb, fields[b].value || (tight ? '' : fields[b].placeholder))) / 2;
+          let mid = between(xa * z + wide(la, fields[a].value || (tight ? '' : fields[a].placeholder)), xb * z - wide(lb, fields[b].value || (tight ? '' : fields[b].placeholder)), (L.ox + L.pw / 2) * k * z, 16);
           if (spill) mid = leftSide ? Math.min(mid, Math.max(xa * z + ends(fields[a], la) + 16, vw / 2 - left - x)) : Math.max(mid, Math.min(xb * z - ends(fields[b], lb) - 16, vw / 2 - left - x));
           [[fields[a], la, xa * z, editing === a ? Math.min(mid, far) : mid], [fields[b], lb, editing === b ? Math.max(mid, near) : mid, xb * z]].forEach(([n, ln, x0, x1]) => {
             const fs = F.K[ln.kind] * L.u * k * z;
@@ -1218,7 +1223,7 @@
         return x > (end + L.pw - L.inset) / 2 ? (low ? 'settings' : 'camera') : low ? 'line' : 'place';
       }
       const wide = (t, kind) => Array.from(t.trim()).length * 0.6 * F.K[kind] * L.u;
-      const mid = (L.inset + wide(low ? exposure : name, low ? 'foot' : 'name') + L.pw - L.inset - wide(low ? line : place, 'foot')) / 2;
+      const mid = between(L.inset + wide(low ? exposure : name, low ? 'foot' : 'name'), L.pw - L.inset - wide(low ? line : place, 'foot'), L.pw / 2, 0);
       return x < mid ? (low ? 'settings' : 'camera') : low ? 'line' : 'place';
     };
     // A turn or a flip: the new drawing starts where the old one was, turned a quarter back (at the old one's size) or
@@ -1601,7 +1606,8 @@
       : dots(fmt, L.W + ' × ' + L.H);
     // What the print itself says about the photo that Remove leaves out of the file, by the Layout tool's names for it, for
     // Export's note: the place alone when only the location is left out.
-    const shows = !photo || look !== 'frame' || opts.remove === 'none' ? [] : opts.remove === 'location' ? [place.trim() && 'place'].filter(Boolean) : [place.trim() && 'place', line.trim() && 'byline',
+    const dated = place.trim() && place === where(null) ? 'date' : place.trim() && 'place'; // the day alone names no place
+    const shows = !photo || look !== 'frame' || opts.remove === 'none' ? [] : opts.remove === 'location' ? [dated === 'place' && dated].filter(Boolean) : [dated, line.trim() && 'credit',
       (name.trim() || exposure.trim()) && 'camera'].filter(Boolean);
     const software = photo && photo.found.some(([, t]) => t === 'Software'); // every export's own is the app's mark
     // Under the title, only what comes out: its size in pixels and its ratio (each image's, sliced). Export's sheet says the rest.
@@ -1639,9 +1645,9 @@
     const parts4 = photo && {
       camera: { label: 'camera', value: name, max: lim.camera, own: photo.camera, set: (v) => { setNameEdit(v); show('camera', true); }, reset: () => { setNameEdit(null); show('camera', true); }, remove: () => { setNameEdit(null); if (photo.camera) show('camera', false); } },
       settings: { label: 'exposure', value: exposure, max: lim.settings, own: photo.settings, set: (v) => { setExposureEdit(v); show('settings', true); }, reset: () => { setExposureEdit(null); show('settings', true); }, remove: () => { setExposureEdit(null); if (photo.settings) show('settings', false); } },
-      // The place not named yet, or its name too long for the room now: asked for again.
-      place: { label: 'place', value: place, max: lim.place, own: locating ? '' : photo.gps && (ownPlace || ' '), set: setPlace, reset: () => (ownPlace && Array.from(ownPlace).length <= lim.place ? setPlace(ownPlace) : locate(true)), remove: () => setPlace('') },
-      line: { label: 'byline', value: line, max: lim.line, own: lineOwn, set: setLineEdit, reset: () => setLineEdit(null), remove: () => setLineEdit('') },
+      // The place not named yet: asked for again.
+      place: { label: 'place', value: place, max: lim.place, own: unnamed ? ' ' : placeOwn, set: setPlaceEdit, reset: () => { setPlaceEdit(null); if (unnamed) locate(true); }, remove: () => setPlaceEdit('') },
+      line: { label: 'credit', value: line, max: lim.line, own: lineOwn, set: setLineEdit, reset: () => setLineEdit(null), remove: () => setLineEdit('') },
     };
     const show = (k, on) => setOpts((o) => (o.show[k] === on ? o : Object.assign({}, o, { show: Object.assign({}, o.show, { [k]: on }) })));
     const typeLayer = () => {
@@ -1981,6 +1987,13 @@
               h('span', { className: 'gr-row__tile' }, h(Ico, { name: 'contrast', size: 20 })),
               h('span', { className: 'gr-row__title' }, 'Theme'),
               h(Seg, { label: 'Theme', value: opts.appTheme, onChange: setTheme, options: [{ id: 'auto', label: 'Auto' }, { id: 'dark', label: 'Dark' }, { id: 'light', label: 'Light' }] }))),
+          // How every photo's place and day are printed (F.fmtWhere).
+          h(G.SectionLabel, null, 'Caption'),
+          h(G.ListGroup, null, [['map-pin', 'Place', 'place', [['city', 'City'], ['street', 'Street, city']]], ['calendar', 'Date', 'date', [['month', 'Month, year'], ['full', 'Full date']]]].map(([icon, name, key, options]) =>
+            h('div', { key, className: 'gr-row fitted' },
+              h('span', { className: 'gr-row__tile' }, h(Ico, { name: icon, size: 20 })),
+              h('span', { className: 'gr-row__title' }, name),
+              h(Seg, { label: name, value: opts[key], onChange: (v) => set(key, v), options: options.map(([id, label]) => ({ id, label })) })))),
           // Your credit, set once: printed under every photo, in place of the name a photo carries (the owner's choice, December 2026). With a network, whose
           // logo stands in place of the handle's @, the field starts with that @; a name already there is left as it is.
           h(G.SectionLabel, null, 'Credit'),
