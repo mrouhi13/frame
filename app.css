@@ -25,8 +25,6 @@
   --font-mono: "JetBrains Mono", Vazirmatn, "SF Mono", ui-monospace, Menlo, monospace;
   /* The floating side panels: one gap above and below, clear of the status bar and home indicator. */
   --float-y: calc(16px + max(var(--sa-t), var(--sa-b)));
-  /* The height of Layout's controls for a frame, on a phone. */
-  --controls: min(292px, 40dvh + 24px);
 }
 /* The print's edge: Line on Dark, where the print is its own contrast; Control on Light, so a white paper's border can be
    judged against the white canvas. */
@@ -247,26 +245,16 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .lean .gr-seg { height: var(--size-control); }
 .lean .gr-seg__opt svg { display: block; margin: auto; }
 .ruler__name { margin-right: 1ch; color: var(--ink-muted); }
-/* Edit on a phone is as tall as Crop, whichever filter is in hand (Blur area's line comes and goes on top), so its print
-   holds still. Its foot is 4px deeper than Crop's, as a name fills its 44px line: the same 20px over the tab bar. */
-.tool--edit { box-sizing: border-box; height: 168px; gap: var(--space-8); padding-bottom: var(--space-8); }
-.tool--edit > :first-child { margin-top: auto; }
-/* A frame's lines in Layout; slices and Photo only hug theirs, so the photo takes the room (toLook in app.js slides the
-   change). */
-.tool--frame { gap: var(--space-4); }
-.tool--frame.is-frame { box-sizing: border-box; height: var(--controls); padding-bottom: var(--space-4); }
-.tool--frame.is-frame > :first-child { margin-top: auto; }
-.group { display: flex; flex-direction: column; gap: var(--space-4); }
-/* Slice's card (GR III's group, 14px inside), as tall as its lines. */
-.cut { margin-top: var(--space-8); padding: 10px 13px; }
-.tool--frame:has(> .cut) { -webkit-mask-image: none; mask-image: none; }
+/* Layout and Edit on a phone are as tall as Crop, whichever setting or filter is in hand (Blur area's line comes and goes on
+   top), so the print holds still in each and between them. Edit's foot is 4px deeper, as a name fills its 44px line: the
+   same 20px over the tab bar. */
+:is(.tool--frame, .tool--edit) { box-sizing: border-box; height: 168px; gap: var(--space-8); padding-bottom: var(--space-4); }
+.tool--edit { padding-bottom: var(--space-8); }
+:is(.tool--frame, .tool--edit) > :first-child { margin-top: auto; }
+/* Photo only has nothing to set: its panel hugs Style, so the photo takes the room. */
+.tool--frame.is-bare { height: auto; }
 /* Style's names, and Blur area's, stay on one line at 375px. */
 :is(.tool--frame, .tool--edit) > .line .gr-seg__opt { padding: 0 var(--space-4); white-space: nowrap; }
-/* On an iPad and a desk Slice's lines stand bare. */
-@media (min-width: 740px) and (min-height: 700px) {
-  .group { margin-top: var(--space-12); }
-  .cut { padding: 0; border: 0; border-radius: 0; background: none; }
-}
 .tool:not(.is-current) { display: none; }
 .tool.is-current { animation: tool-in var(--dur-base) var(--ease-out); }
 /* The top edge's fade, tied to the scroll: none at the top, 24px once a row has gone under it, so the edge shows there is
@@ -371,8 +359,8 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .seg-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .fitted .gr-seg__opt:first-child { padding: 0 var(--space-12); }
 /* Slices' ruler, in its line. */
-.line > .ruler { flex: 1; min-width: 0; padding-block: var(--space-4); }
-/* Edit's filters, by name on one row to the screen's edges. More to either side fades out there, as a list does (edge,
+.line > .ruler { flex: 1; min-width: 0; padding: 0; }
+/* Edit's filters and Layout's settings, by name on one row to the screen's edges. More to either side fades out there, as a list does (edge,
    edge-end); it swipes sideways alone. */
 .strip { position: relative; isolation: isolate; display: flex; gap: var(--space-4); margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter);
   overflow: auto hidden; overscroll-behavior: contain; touch-action: pan-x pan-y;
@@ -382,12 +370,13 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
   .strip { animation: edge linear both, edge-end linear both; animation-timeline: scroll(self inline), scroll(self inline);
     animation-range: 0px var(--space-24), calc(100% - var(--space-24)) 100%; }
 }
-.strip__name { appearance: none; position: relative; z-index: 2; flex: none; height: 44px; margin: 0; padding: 0 var(--space-12); border: 0; border-radius: var(--radius-md); background: none;
-  color: var(--ink-muted); font: 500 13px/18px var(--font-sans); letter-spacing: .01em; white-space: nowrap; cursor: pointer; }
+.strip__name { appearance: none; position: relative; z-index: 2; display: grid; align-content: center; flex: none; height: 44px; margin: 0; padding: 0 var(--space-12); border: 0; border-radius: var(--radius-md); background: none;
+  color: var(--ink-muted); font: 500 13px/16px var(--font-sans); letter-spacing: .01em; white-space: nowrap; cursor: pointer; }
 .strip__name:is(.is-active, .is-on) { color: var(--ink); }
 .strip__name:focus-visible { outline-offset: -2px; } /* the row would clip it */
-.strip__name::after { content: ""; position: absolute; left: 50%; bottom: 6px; width: 4px; height: 4px; margin-left: -2px; border-radius: var(--radius-full); background: currentColor; opacity: 0; transition: opacity 150ms var(--ease-out); }
-.strip__name.is-on::after { opacity: 1; }
+/* The step it is at, in Ink once a filter is on. It takes no width, so a longer step never moves the names beside it. */
+.strip__step { display: flex; justify-content: center; width: 0; min-width: 100%; color: var(--ink-muted); font: 400 11px/14px var(--font-sans); letter-spacing: 0; }
+.is-on > .strip__step { color: var(--ink); }
 .strip-thumb { position: absolute; top: 0; left: 0; z-index: 1; pointer-events: none; border-radius: var(--radius-md); background: var(--control);
   transition: transform 420ms var(--ease-spring), width 420ms var(--ease-spring); }
 
@@ -614,7 +603,6 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
   .is-empty .stage { margin-right: var(--gutter); }
   .panel { max-width: none; min-height: 0; grid-template-rows: minmax(0, 1fr); padding: var(--space-16) var(--gutter) var(--space-12) 0; }
   .tool { align-self: end; height: auto; max-height: 100%; margin: 0; padding-inline: 0; }
-  .tool--frame.is-frame { height: auto; }
   .strip { margin: 0; padding: 0; }
   .dock { max-width: none; padding-left: 0; }
 }

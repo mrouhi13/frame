@@ -1,5 +1,5 @@
 // Frame: the app screen, built from the GR III components (window.GR3) and its own shell (dock, sheet, notice).
-(globalThis.BUILD ||= []).push(89);
+(globalThis.BUILD ||= []).push(90);
 (function () {
   'use strict';
   // For a minute after a deploy the host can answer with files of two (seen twice, December 2026: a new app.js over the old
@@ -490,8 +490,8 @@
         key: it.id, type: 'button', role: 'radio', 'aria-checked': it.id === value, className: 'tile' + (it.id === value ? ' is-active' : ''), 'aria-label': it.label, title: it.label, onClick: () => onChange(it.id),
       }, it.glyph)));
   }
-  // Edit's filters by name, on a row that swipes: the chosen one on a marker that springs to it and brought to the middle, a
-  // dot under each that is on. shown: whether its tab is; a hidden row loses its place.
+  // Edit's filters or Layout's settings by name, the step each is at under it, on a row that swipes: the chosen one on a
+  // marker that springs to it and brought to the middle. shown: whether its tab is; a hidden row loses its place.
   function Strip({ label, value, onChange, items, shown }) {
     const ref = useRef(null), was = useRef(false);
     useMarker(ref, value, '.strip__name.is-active');
@@ -506,7 +506,7 @@
       items.map((it) => h('button', {
         key: it.id, type: 'button', role: 'radio', 'aria-checked': it.id === value, 'aria-label': it.name + ', ' + it.step,
         className: 'strip__name' + (it.id === value ? ' is-active' : '') + (it.on ? ' is-on' : ''), onClick: () => onChange(it.id),
-      }, it.label)));
+      }, it.label, h('span', { className: 'strip__step' }, it.step))));
   }
   // The box's way round: upright or lying, drawn as the shape.
   const Way = ({ tall }) => h('svg', { width: 20, height: 20, viewBox: '0 0 20 20', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, role: 'img', 'aria-label': tall ? 'Portrait' : 'Landscape' },
@@ -687,6 +687,7 @@
     const streakCache = useRef({ key: '', cv: null }); // the blurred preview (streaked, below)
     const glowCache = useRef({}); // the photo's glow and halation (glows, below)
     if (!shotCache.current) shotCache.current = { key: '', cv: document.createElement('canvas') };
+    const [setting, setSetting] = useState('shape'); // Layout's setting in hand, as Edit's filter below
     const [picked, setPicked] = useState('blur'); // Edit's filter in hand, not kept: a photo opens on the first
     const [mode, setMode] = useState('crop'); // Crop's: the box's ratio (crop), or the angle the ruler sets (a, v, hz)
     const [levelling, setLevelling] = useState(false); // a ruler held: the crop view's finer grid
@@ -712,7 +713,7 @@
     latest.current = filtersOf(edits);
     const wear = (f) => { setBlur(f.blur); setArea(f.area); setHdf(f.hdf); setHalation(f.halation); setBw(f.bw); setGrain(f.grain); };
     const restore = (was) => {
-      setCrop(was.crop); setPose(Object.assign({}, UPRIGHT, was.pose)); setLook(was.look); setSlice(Object.assign({}, SLICES, was.slice)); setTab(was.tab); setMode('crop'); setPicked('blur');
+      setCrop(was.crop); setPose(Object.assign({}, UPRIGHT, was.pose)); setLook(was.look); setSlice(Object.assign({}, SLICES, was.slice)); setTab(was.tab); setMode('crop'); setPicked('blur'); setSetting('shape');
       setPrior(filtersOf(was.prior));
       setBlur(was.blur || 'none'); setArea(was.area || 'all'); setHdf(was.hdf || 'none'); setHalation(was.halation || 'none'); setBw(was.bw || 'off'); setGrain(was.grain || 'none');
     };
@@ -745,7 +746,7 @@
         // so a set of photos comes out alike. Camera and Format stay too.
         setCrop({ ratio: 'orig', portrait: p.H > p.W, zoom: 1, cx: p.W / 2, cy: p.H / 2 });
         setPose(UPRIGHT);
-        setLook('frame'); setSlice(SLICES); setBlur('none'); setArea('all'); setHdf('none'); setHalation('none'); setBw('off'); setGrain('none'); setTab('crop'); setMode('crop'); setPicked('blur'); setPlaceEdit(null); setSpot(null); setLineEdit(null); setNameEdit(null); setExposureEdit(null);
+        setLook('frame'); setSlice(SLICES); setBlur('none'); setArea('all'); setHdf('none'); setHalation('none'); setBw('off'); setGrain('none'); setTab('crop'); setMode('crop'); setPicked('blur'); setSetting('shape'); setPlaceEdit(null); setSpot(null); setLineEdit(null); setNameEdit(null); setExposureEdit(null);
         // Remove goes back to All: changed for one photo, it must not quietly keep the next one's location.
         set('remove', DEFAULTS.remove);
         looked.current = null; // even if this photo is never looked up (no GPS), the last one's answer can't land
@@ -1464,16 +1465,8 @@
     }, [photo, key, size]);
     // What a choice brings into its tool (a Style's groups, a mode's control) fades in where it stands; nothing moves.
     const enter = (sel) => still() || document.querySelectorAll(sel).forEach((n) => n.animate([{ opacity: 0, offset: 0 }], { duration: dur('base'), easing: curve('out') }));
-    // Another Style. Photo only has nothing to set, so its panel is short and Style moves down to the tab bar (app.css): it
-    // slides there and back beside the photo's own travel, rather than jumping from under the finger.
-    const toLook = (v) => {
-      if (v === look) return;
-      const el = document.querySelector('.tool--frame'), top = el.getBoundingClientRect().top;
-      travel(() => setLook(v));
-      enter('.tool--frame > :not(:first-child)');
-      const dy = top - el.getBoundingClientRect().top;
-      if (dy && !still()) el.animate([{ transform: 'translateY(' + dy + 'px)' }, { transform: 'none' }], { duration: dur('push'), easing: curve('ios') });
-    };
+    // Another Style: its settings come in over Style's own line, which stays where it is, by the tab bar.
+    const toLook = (v) => { if (v !== look) { travel(() => setLook(v)); enter('.tool--frame > :not(:last-child)'); } };
     // The tab asked for last, so a finger scrubbing across the tab bar asks for each tab once.
     const asked = useRef(tab);
     useLayoutEffect(() => { asked.current = tab; }, [tab]);
@@ -1648,12 +1641,40 @@
     // Under the title, only what comes out: its size in pixels and its ratio (each image's, sliced). Export's sheet says the rest.
     const outSize = !photo ? '' : sliced ? dots('Output ' + parts[0].w + ' × ' + parts[0].h + ' each', F.ratioName(parts[0].w, parts[0].h)) : dots('Output ' + L.W + ' × ' + L.H, F.ratioName(L.W, L.H));
     const face = photo ? sheetFor : 'settings', forExport = face === 'export'; // Export and Photo info need a photo
-    const tool = (id, ...children) => h('section', { key: id, className: 'tool tool--' + id + (tab === id ? ' is-current' : '') + (id === 'frame' && look === 'frame' ? ' is-frame' : ''), 'aria-label': TOOLS.find((t) => t.id === id).label }, ...children);
+    const tool = (id, ...children) => h('section', { key: id, className: 'tool tool--' + id + (tab === id ? ' is-current' : '') + (id === 'frame' && look === 'none' ? ' is-bare' : ''), 'aria-label': TOOLS.find((t) => t.id === id).label }, ...children);
     // The tools are bare lines on the canvas: a title, then its control.
     const title = (t) => h('span', { className: 'line__title' }, t);
-    // A setting in steps, after its title; the print eases into its new shape. `off` dims it and takes no taps.
-    const stepLine = (k, t, options, off) => h('div', { key: k, className: 'line' }, title(t),
-      h(Seg, { label: t, off, value: String(opts[k]), onChange: (v) => { easeNext(); set(k, +v); }, options }));
+    // Layout's settings for the Style in hand, by name, each with its step and its control; Photo only has none.
+    const stepped = (id, name, k, names, off) => {
+      const options = steps(DEFAULTS[k], names), value = off ? options[0].id : String(opts[k]);
+      return { id, name, step: options.find((o) => o.id === value).label, control: h(Seg, { label: name, off, value, onChange: (v) => { easeNext(); set(k, +v); }, options }) };
+    };
+    const settings = !photo || look === 'none' ? [] : look === 'frame' ? [
+      // Shape: what is posted. The paper grows to it, drawn as paper round the photo; Off follows the crop. Slices
+      // have their own, each image drawn alone; Photo only is the crop itself, so it has none.
+      { id: 'shape', name: 'Shape', step: fit === 'off' ? 'Off' : fit, control: h(Tiles, {
+        label: 'Shape of the frame', value: fit, onChange: (id) => { easeNext(); set('fit', id); },
+        items: FITS.filter(offered).map((id) => ({ id, label: id === 'off' ? 'Off' : id, glyph: h(Glyph, { ratio: id === 'off' ? rect.w / rect.h : id.split(':').reduce((a, b) => a / b), inner: rect.w / rect.h }) })),
+      }) },
+      stepped('border', 'Border', 'border', ['None', 'Thin', 'Medium', 'Thick']),
+      // The paper's colour by its name (the print above shows it); nothing to colour while the photo has nothing around it.
+      { id: 'colour', name: 'Colour', step: PAPERS.find(([id]) => id === opts.paper)[1], control: h(Seg, {
+        label: 'Paper colour', off: bare, value: opts.paper, onChange: (v) => set('paper', v),
+        options: PAPERS.map(([id, label]) => ({ id, label })),
+      }) },
+      // Without a border the photo's corners stay square (layout() in frame.js), so Corners reads Square and takes no taps.
+      stepped('corners', 'Corners', 'radius', ['Square', 'Small', 'Medium', 'Large'], !opts.border),
+    ] : [
+      // The photo alone, cut into columns side by side: a carousel's cut.
+      { id: 'shape', name: 'Shape', step: shape || 'Off', control: h(Tiles, {
+        label: 'Shape of each image', value: shape || 'off', onChange: (id) => { easeNext(); setSlice((c) => Object.assign({}, c, { shape: id === 'off' ? '' : id, at: 0.5 })); },
+        items: [{ id: 'off', label: 'Off', glyph: h(Glyph, { ratio: cropped.w / cols / cropped.h }) }].concat(SHAPES.filter((x) => offered(x.join(':'))).map(([w, ht]) => ({ id: w + ':' + ht, label: w + ':' + ht, glyph: h(Glyph, { ratio: w / ht }) }))),
+      }) },
+      { id: 'slices', name: 'Slices', step: String(cols), control: h(Ruler, {
+        label: 'Slices', unit: '', min: 2, max: 20, step: 1, px: 28, home: F.slicesFor(cropped.w / cropped.h), value: cols, onChange: (v) => setSlice((c) => Object.assign({}, c, { cols: v })),
+      }) },
+    ];
+    const inSet = settings.find((x) => x.id === setting) || settings[0]; // Slice has no Border, a frame no Slices: the first
     // Edit's filters, in the owner's order: id, name, step, its setter, its steps (the first of them none of it), and its
     // whole name for a screen reader where that is longer. A new one is a line here.
     const looks = [
@@ -1894,40 +1915,19 @@
           h('div', { key: picked, className: 'line' }, h(Seg, { label: inHand.name, value: inHand.value, onChange: inHand.onChange, options: inHand.options })),
           h(Strip, { key: 'strip', label: 'Filter', value: picked, items: looks, shown: tab === 'edit' && !preview, onChange: (id) => { if (id !== picked) { ReactDOM.flushSync(() => setPicked(id)); enter('.tool--edit > .line'); } } })),
 
-        // What the post is: its Style (the frame with its caption, slices, or none); then, for a frame, its paper: Shape, Border,
-        // Colour, Corners. Its caption is typed on the print (typeLayer).
+        // What the post is: its Style (the frame with its caption, slices, or none) on the last line, by the tab bar, and over it
+        // that Style's settings as Edit's filters are: their names, and above them the control of the one in hand (the owner's
+        // choice of three, December 2026). A frame's caption is typed on the print (typeLayer).
         tool('frame',
-          h('div', { key: 'style', className: 'line' }, title('Style'), h(Seg, {
+          inSet && h('div', { key: look + inSet.id, className: 'line' }, inSet.control),
+          inSet && h(Strip, { key: 'strip-' + look, label: 'Setting', value: inSet.id, items: settings.map((x) => Object.assign({ label: x.name }, x)), shown: tab === 'frame' && !preview, onChange: (id) => { if (id !== inSet.id) { ReactDOM.flushSync(() => setSetting(id)); enter('.tool--frame > .line:first-child'); } } }),
+          // Photo only: nothing to set, so the panel hugs Style and the photo takes the room. Whole and upright, a JPEG goes out
+          // as it came in, only its metadata as Export says (the lossless path).
+          h('div', { key: 'style', className: 'line' }, h(Seg, {
             label: 'Style', value: look, onChange: toLook,
             // Photo only ('none'): no style, the photo alone, for whoever only wants its metadata out.
             options: [{ id: 'frame', label: 'Frame' }, { id: 'slice', label: 'Slice' }, { id: 'none', label: 'Photo only' }],
-          })),
-          ...(look === 'frame' ? [
-            // Shape: what is posted. The paper grows to it, drawn as paper round the photo; Off follows the crop. Slices
-            // have their own, each image drawn alone; Photo only is the crop itself, so it has none.
-            h('div', { key: 'shape', className: 'line' }, title('Shape'), h(Tiles, {
-              key: 'frame', label: 'Shape of the frame', value: fit, onChange: (id) => { easeNext(); set('fit', id); },
-              items: FITS.filter(offered).map((id) => ({ id, label: id === 'off' ? 'Off' : id, glyph: h(Glyph, { ratio: id === 'off' ? rect.w / rect.h : id.split(':').reduce((a, b) => a / b), inner: rect.w / rect.h }) })),
-            })),
-            stepLine('border', 'Border', steps(DEFAULTS.border, ['None', 'Thin', 'Medium', 'Thick'])),
-            // The paper's colour by its name (the print above shows it); nothing to colour while the photo has nothing around it.
-            h('div', { key: 'colour', className: 'line' }, title('Colour'), h(Seg, {
-              label: 'Paper colour', off: bare, value: opts.paper, onChange: (v) => set('paper', v),
-              options: PAPERS.map(([id, label]) => ({ id, label })),
-            })),
-            // Without a border the photo's corners stay square (layout() in frame.js), so Corners doesn't apply.
-            stepLine('radius', 'Corners', steps(DEFAULTS.radius, ['Square', 'Small', 'Medium', 'Large']), !opts.border),
-          ] : look === 'slice' ? [
-            // The photo alone, cut into columns side by side: a carousel's cut. In a card.
-            h('div', { key: 'cut', className: 'group gr-group cut' }, h('div', { className: 'line' }, title('Shape'), h(Tiles, {
-              key: 'slice', label: 'Shape of each image', value: shape || 'off', onChange: (id) => { easeNext(); setSlice((c) => Object.assign({}, c, { shape: id === 'off' ? '' : id, at: 0.5 })); },
-              items: [{ id: 'off', label: 'Off', glyph: h(Glyph, { ratio: cropped.w / cols / cropped.h }) }].concat(SHAPES.filter((x) => offered(x.join(':'))).map(([w, ht]) => ({ id: w + ':' + ht, label: w + ':' + ht, glyph: h(Glyph, { ratio: w / ht }) }))),
-            })),
-              h('div', { className: 'line' }, title('Slices'),
-                h(Ruler, { label: 'Slices', unit: '', min: 2, max: 20, step: 1, px: 28, home: F.slicesFor(cropped.w / cropped.h), value: cols, onChange: (v) => setSlice((c) => Object.assign({}, c, { cols: v })) }))),
-          // Photo only: nothing to set, so the panel hugs Style and the photo takes the room. Whole and upright, a JPEG goes out
-          // as it came in, only its metadata as Export says (the lossless path).
-          ] : []))),
+          })))),
 
       // The tab bar: the tools in a floating pill, the current one an inverse pill with its name; then
       // Export, the one way out: it opens the Export sheet; once iOS wants a fresh tap, it shares the files waiting at once.
