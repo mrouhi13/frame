@@ -150,7 +150,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
   transition: opacity 200ms var(--ease-ios), scale 200ms var(--ease-ios), display 200ms; transition-behavior: allow-discrete;
 }
 /* Layout's, beside the dots it speaks of: on the canvas, not a photo, so in the interface's own colours. */
-.dots > .hint-pill { position: static; translate: none; align-self: center; margin-right: var(--space-4); padding: 3px var(--space-12); background: var(--surface-3); color: var(--ink); font-size: 11px; }
+.dots > .hint-pill { position: static; translate: none; align-self: center; margin-right: -25px; padding: 3px var(--space-12); background: var(--surface-3); color: var(--ink); font-size: 11px; }
 .hint-pill.is-off { display: none; opacity: 0; scale: .9; pointer-events: none; }
 .hint-pill .gr-icon { flex: none; animation: nudge 1.6s var(--ease-out) 700ms infinite; }
 .hint-pill span > span { display: inline-block; }
@@ -198,10 +198,11 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
   mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - var(--space-24)), transparent);
 }
 /* Crop's lines need less, so the panel hugs them and the photo takes the room. Its height changes only between tabs,
-   where the drawing changes anyway: its modes' controls are one height (the ruler as tall as the ratio tiles, 74px),
+   where the drawing changes anyway: its modes' controls are one height (74px, the ruler's),
    so a mode moves nothing above it and the crop view holds still. */
 .tool--crop { height: auto; gap: var(--space-8); }
 .tool--crop .ruler { box-sizing: border-box; min-height: 74px; align-content: center; }
+.tool--crop .ratios { margin-bottom: 30px; } /* its 44px line, in the same 74px */
 /* Perspective's ruler, with which way it leans beside it. */
 .lean { display: flex; align-items: center; gap: var(--space-8); }
 .lean > .ruler { flex: 1; min-width: 0; }
@@ -209,13 +210,14 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .lean .gr-seg { height: var(--size-control); }
 .lean .gr-seg__opt svg { display: block; margin: auto; }
 .ruler__name { margin-right: 1ch; color: var(--ink-muted); }
-/* Edit's lines hug it too, one for each filter, so all show at once and the photo takes the room. On a small phone the
-   list scrolls past 36% of the screen, so the photo stays large enough to judge. */
-.tool--edit { height: auto; max-height: max(var(--tool-h), 36dvh); gap: var(--space-4); }
+/* Edit on a phone is as tall as Layout (312px), Blur area open or folded, so the print holds still between the two and as
+   Motion blur goes on or off. On a small phone the list scrolls past 36% of the screen, so the photo stays large enough to
+   judge. */
+.tool--edit { height: min(288px, max(var(--tool-h), 36dvh)); gap: var(--space-4); }
 /* The Layout tool holds one height for a frame and for slices, so its controls never move under the finger: a frame's list
    (Style, and the taller page's Shape tiles and three lines), scrolling on a small phone. Photo only has
    nothing to set, so there it hugs Style and its note and the photo takes the room (toLook in app.js slides it). */
-.tool--frame { gap: var(--space-4); height: min(288px, 44dvh); }
+.tool--frame { gap: var(--space-4); height: min(288px, 40dvh); }
 .tool--frame.is-bare { height: auto; }
 .tool--frame .tile { gap: 2px; padding: var(--space-4) 0; }
 .group { display: flex; flex-direction: column; gap: var(--space-4); }
@@ -228,14 +230,14 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
    tall in all as with slices. */
 .panel { position: relative; }
 .dots { position: absolute; inset: auto 0 8px; display: flex; justify-content: center; height: 20px; pointer-events: none; }
-.dots button { position: relative; display: grid; align-items: center; width: 44px; height: 20px; margin: 0; padding: 0 5px; border: 0; background: none; cursor: pointer; pointer-events: auto; }
-.dots button:first-child { justify-items: end; }
+.dots button { position: relative; display: grid; align-items: center; width: 44px; height: 20px; margin: 0; padding: 0 3px; border: 0; background: none; cursor: pointer; pointer-events: auto; }
+.dots button:first-of-type { justify-items: end; }
 .dots button::before { content: ""; width: 7px; height: 7px; border-radius: var(--radius-full); background: var(--ink); opacity: .5; transition: opacity var(--dur-base) var(--ease-out); }
 .dots button[aria-current]::before { opacity: 1; }
 /* 44px of tap, upward: under them is the tab bar. */
 .dots button::after { content: ""; position: absolute; inset: -16px 0 -8px; }
 .tool--frame:has(.pages) {
-  height: min(272px, 44dvh - 16px); padding-bottom: 40px;
+  height: min(272px, 40dvh - 16px); padding-bottom: 40px;
   -webkit-mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - 44px), transparent calc(100% - 28px));
   mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - 44px), transparent calc(100% - 28px));
 }
@@ -244,6 +246,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 /* An iPad and a desk have the room for both pages: one list, 12px more between them, and nothing to swipe. */
 @media (min-width: 740px) and (min-height: 700px) {
   .tool--frame:not(.is-bare) { height: 416px; }
+  .tool--edit { height: auto; } /* Layout is taller here, so Edit hugs its lines */
   .group { margin-top: var(--space-12); }
   .pages { display: block; margin: 0; overflow: visible; }
   .pages > .group { padding: 0; }
@@ -287,7 +290,6 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .line__title { flex: none; min-width: 4.5em; font: 400 13px/18px var(--font-sans); letter-spacing: .01em; }
 /* A note on a line's control starts where the control does: past the title (4.5em at 13px) and the line's gap. */
 .line__note { margin-left: calc(13px * 4.5 + var(--space-14)); }
-.line__note--warn { color: var(--ink); font-weight: 500; }
 .line > :is(.seg, .tiles) { flex: 1; min-width: 0; }
 /* A field is the line's 36px control and takes the room left; its button (Place's, Byline's) sits after it. */
 .line__field { flex: 1; min-width: 0; }
@@ -306,8 +308,8 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .line > .gr-icon-btn::after { content: ""; position: absolute; inset: -5px; }
 .line > .gr-icon-btn .gr-spinner { color: var(--ink-muted); }
 :is(.gr-row, .line) .gr-field { min-height: var(--size-control); padding: 0; }
-/* It takes taps past the field's 36px, over its line's 44. Words wider than the field end in an ellipsis until it is typed in. */
-:is(.gr-row, .line) .gr-field__input { min-height: 44px; margin: -5px 0; padding: 13px var(--space-12); text-overflow: ellipsis; }
+/* It takes taps past the field's 36px, over its line's 44. */
+:is(.gr-row, .line) .gr-field__input { min-height: 44px; margin: -5px 0; padding: 13px var(--space-12); }
 .ratio { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--space-8); }
 .ratio__colon { font: 400 13px/1 var(--font-mono); color: var(--ink-muted); }
 .ratio .gr-field__input { font-family: var(--font-mono); text-align: center; }
@@ -316,7 +318,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .is-bad .gr-field { border-color: var(--danger); }
 .found .gr-row__sub { overflow-wrap: anywhere; }
 
-/* Shapes to choose from (a crop ratio, a Fit): equal columns, each its picture over its name, in Muted Ink; the
+/* Shapes to choose from (Layout's Shape): equal columns, each its picture over its name, in Muted Ink; the
    chosen one in Ink on a control-grey marker that springs to it, as a segment's does. No track. */
 .tiles { position: relative; isolation: isolate; min-width: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .tile {
@@ -326,13 +328,6 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 }
 .tile svg { display: block; }
 .tile.is-active { color: var(--ink); font-weight: 600; }
-/* A crop ratio's picture: the photo cut that way, its long side 40px, edged in a hairline so a dark photo holds its
-   shape on the dark canvas. */
-.thumb-box { display: grid; place-items: center; width: 40px; height: 40px; }
-.thumb-box > * { grid-area: 1 / 1; }
-/* The photo's own ratio, over Original's picture: the media set. */
-.thumb-name { z-index: 1; padding: 0 3px; border-radius: 4px; background: var(--media-scrim); color: var(--on-media); }
-.thumb { display: block; border-radius: 2px; outline: 1px solid var(--line); }
 .tile-thumb { position: absolute; top: 0; left: 0; z-index: 1; pointer-events: none; border-radius: var(--radius-md); background: var(--control);
   transition: transform 420ms var(--ease-spring), width 420ms var(--ease-spring); }
 
@@ -376,7 +371,6 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 /* Edit's titles are its filters' names: their column takes the longest (Black and white, 99px), and the steps share what is
    left by their words, 8px each side on a 375px phone. */
 .tool--edit .line__title { min-width: 7.65em; }
-.tool--edit .line__note { margin-left: calc(13px * 7.65 + var(--space-14)); }
 .tool--edit .line .gr-seg__opt { padding: 0; white-space: nowrap; }
 
 /* The tab bar: a floating 56px pill that hugs the tools, each its icon alone, the current one opened into
@@ -423,7 +417,6 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 /* A notice: one floating banner under the status bar, its icon, a title and a note. Absolute, not fixed
    (the document never scrolls), so iOS never colours the status bar from it. */
 .notice {
-  --notice-off: calc(-100% - var(--sa-t) - 16px); --notice-fade: 1;
   position: absolute; top: calc(var(--sa-t) + 8px); left: calc(16px + var(--sa-l)); right: calc(16px + var(--sa-r)); z-index: 45;
   display: flex; align-items: center; gap: var(--space-12); max-width: 536px; margin: 0 auto; box-sizing: border-box;
   padding: var(--space-12) var(--space-14); border-radius: var(--radius-lg); color: var(--ink); cursor: pointer;
@@ -435,21 +428,13 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 /* A failure: its words and its glyph in danger, and it stays until it is tapped away. */
 .notice.is-danger > .gr-icon, .notice.is-danger .notice__title { color: var(--danger); }
 .notice.is-danger { animation: notice-in var(--dur-panel) var(--ease-spring); }
-/* One to act on (Undo, or the invitation to the Home Screen) stays 10s, so it leaves later. */
-.notice.is-long { animation: notice-in var(--dur-panel) var(--ease-spring), notice-out 240ms var(--ease-out) 9760ms forwards; }
-/* Undo's, open 10s, lies under the top band, over the photo, so a tap meant for Photo info or Settings never brings the
-   old photo back; as narrow as its words, so it hides little of the photo, and it comes and goes in place, not across
-   the buttons. */
-.notice.is-undo { --notice-off: -16px; --notice-fade: 0; top: calc(var(--sa-t) + 80px); width: max-content; }
-/* Its way out waits while the pointer, a finger (.is-held) or keyboard focus is on it (Undo stays reachable); its way in
+/* Its way out waits while the pointer, a finger (.is-held) or keyboard focus is on it; its way in
    never does. It takes the finger itself, for a swipe away (swipeAway in app.js). */
 .notice { touch-action: none; }
 .notice:not(.is-gone):is(:hover, :focus-within, .is-held) { animation-play-state: running, paused; }
 /* Tapped away, it leaves upward as a timed one does, sooner. */
 .notice.is-gone { animation: notice-gone 240ms var(--ease-out) forwards; pointer-events: none; }
 .notice__close { margin: -6px -6px -6px auto; border: 0; background: none; color: var(--ink-muted); }
-.notice__action { margin-left: auto; flex: none; }
-.notice__action + .notice__close { margin-left: calc(-1 * var(--space-6)); }
 /* Words for a screen reader alone. */
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Focus draws no ring, from a tap or the keyboard, as GR III's components (the owner's choice); some phone browsers
@@ -506,8 +491,6 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .s-meta { flex: none; margin: calc(-1 * var(--space-8)) 0 0; padding: 0 var(--space-20) var(--space-12); font: 400 11px/16px var(--font-mono); letter-spacing: 0; color: var(--ink-muted); text-wrap: balance; }
 /* What comes out, at the head of Export's list. */
 .proof { display: grid; justify-items: center; padding: 1px 0 0; }
-/* A phone on its side has no height for it above the choices. */
-@media (orientation: landscape) and (max-height: 500px) { .proof { display: none; } .s-body .proof + .gr-section-label { margin-top: 0; } }
 .proof canvas { display: block; box-shadow: 0 0 0 1px var(--print-edge); }
 /* Export's actions, pinned under the list, clear of the home indicator; the list above keeps 16px. */
 .s-action { flex: none; display: flex; gap: var(--space-12); padding: var(--space-12) var(--space-16) max(16px, var(--sa-b)); }
@@ -558,10 +541,10 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 @keyframes crop-pill-in { from { opacity: 0; translate: -50% 8px; scale: .9; } }
 @keyframes crop-pills-in { from { opacity: 0; translate: 0 8px; scale: .9; } }
 @keyframes pill-in { from { opacity: 0; translate: -50% calc(-50% + 8px); scale: .9; } }
-@keyframes notice-in { from { transform: translateY(var(--notice-off)); opacity: var(--notice-fade); } }
-@keyframes notice-out { to { transform: translateY(var(--notice-off)); opacity: var(--notice-fade); } }
+@keyframes notice-in { from { transform: translateY(calc(-100% - var(--sa-t) - 16px)); } }
+@keyframes notice-out { to { transform: translateY(calc(-100% - var(--sa-t) - 16px)); } }
 /* The same way out under its own name, so a tap starts it afresh: under notice-out's it would take over the timed one's clock, already past its 240ms, and snap. */
-@keyframes notice-gone { to { transform: translateY(var(--notice-off)); opacity: var(--notice-fade); } }
+@keyframes notice-gone { to { transform: translateY(calc(-100% - var(--sa-t) - 16px)); } }
 @keyframes sheet-in { from { transform: translateY(calc(100% + 16px)); } }
 @keyframes sheet-out { to { transform: translateY(calc(100% + 16px)); } }
 @keyframes panel-in { from { opacity: 0; translate: 40px 0; } }
@@ -589,7 +572,6 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 @media (min-width: 1180px) and (not (pointer: coarse)) {
   :root { --gutter: 64px; }
   .top { margin-top: var(--space-16); }
-  .notice.is-undo { top: 96px; }
 }
 /* A screen on its side (iPad, any phone in landscape, a desk, a small window): the photo on the left; the
    current tool on the right, the tab bar under it. Stacked, a short screen has no room left for the photo. An upright
@@ -602,11 +584,9 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
   }
   .app.is-empty { grid-template-areas: "top top" "meta meta" "stage stage" "stage stage"; }
   .stage { margin-right: 0; }
-  /* Over the photo, clear of the tool beside it. */
-  .notice.is-undo { left: calc(max(0px, 50vw - 720px) + var(--gutter) + var(--sa-l)); right: calc(max(0px, 50vw - 720px) + 360px + 2 * var(--gutter) + var(--sa-r)); }
   .is-empty .stage { margin-right: var(--gutter); }
   .panel { max-width: none; min-height: 0; padding: var(--space-16) var(--gutter) 0 0; }
-  .tool { height: auto; max-height: 100%; margin: 0 -4px; padding: 0 4px var(--space-24); } /* 4px for the taps past its buttons' edges */
+  .tool { height: auto; max-height: 100%; margin: 0; padding: 0 0 var(--space-24); }
   .pages { margin: 0 -4px; }
   .pages > .group { padding: 0 4px; }
   .tool--frame:has(.pages) { height: auto; }
@@ -641,9 +621,11 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .export-line button:active { scale: .97; }
 /* With Reduce Motion the print doesn't travel, so its way out is there at once (the global rule keeps delays). */
 @media (prefers-reduced-motion: reduce) { .preview-hint, .shades, .export-line { animation: none; } }
-/* A phone, upright or on its side: the sheet shows its grabber and pulls down to close, too. Matches PHONE in app.js. */
+/* A phone, upright or on its side: the sheet shows its grabber and pulls down to close; Close is
+   left to VoiceOver. Matches PHONE in app.js. */
 @media (pointer: coarse) and ((max-width: 739px) or (max-height: 500px)) {
   .grab { display: flex; }
+  .s-head .gr-icon-btn { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
 /* The system's Reduce Motion: everything lands at once; the spinner still turns. */

@@ -39,6 +39,8 @@
   // Built from parts, so they never depend on the device's locale (and never get ICU's narrow space before AM/PM).
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const p2 = (n) => String(n).padStart(2, '0');
+  // Photo info's date: 2026-12-02.
+  const fmtDate = (d) => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
   // Photo info's time: 16:08.
   const fmtTime = (d) => p2(d.getHours()) + ':' + p2(d.getMinutes());
   // The day it was taken, as the print says it: "December 2, 2026" (the Date field's first words, which it can change).
@@ -807,7 +809,7 @@
   // (inverted, black added, inverted back: canvas has no subtract), times 1 / (white − black) (added to itself), then
   // lifted (screen on itself). The paper (under) is laid again where the layer goes, so the photo's antialiased edge,
   // half paper and half colour, keeps none of its colour, and the layer is drawn back through the clip, so the paper
-  // keeps its own. With nothing under it (the crop view's photo and the tiles', alone on their canvas), the layer goes
+  // keeps its own. With nothing under it (the crop view's photo, alone on its canvas), the layer goes
   // atop the photo: each pixel takes its grey and keeps its alpha, so a warped photo's empty corners stay empty.
   function bwOver(ctx, rect, bw, onPhoto, under = null) {
     ctx.save();
@@ -1337,5 +1339,5 @@
     return out;
   }
 
-  root.Frame = { MONO, smoothRect, str, fmtCamera, fmtArtist, fmtSettings, fmtTime, fmtWhen, taken, ratios, cropRect, clamp, turn, unturn, warp, rotation, angles, repose, project, invert, lines, level, layout, limits, wordsTo, draw, BLUR, blurFor, streak, streakAll, HDF, glowOf, diffusion, HALATION, halationOf, halation, BW, bwTone, bwOver, GRAIN, grainFor, grainNoise, gl, correct, jpegICC, pngICC, iccName, cleanJPEG, withExif, rawPreview, withOrientation, crc32, encodePNG, exportImage, output, MARK, sliceRects, fit, K, PAPERS };
+  root.Frame = { MONO, smoothRect, str, fmtCamera, fmtArtist, fmtSettings, fmtDate, fmtTime, fmtWhen, taken, ratios, cropRect, clamp, turn, unturn, warp, rotation, angles, repose, project, invert, lines, level, layout, limits, wordsTo, draw, BLUR, blurFor, streak, streakAll, HDF, glowOf, diffusion, HALATION, halationOf, halation, BW, bwTone, bwOver, GRAIN, grainFor, grainNoise, gl, correct, jpegICC, pngICC, iccName, cleanJPEG, withExif, rawPreview, withOrientation, crc32, encodePNG, exportImage, output, MARK, sliceRects, fit, K, PAPERS };
 })(typeof window !== 'undefined' ? window : globalThis);

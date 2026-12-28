@@ -10,10 +10,8 @@
   // Keyboard zoom (Ctrl or Cmd and +) stays, for whoever needs it.
   for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, (e) => e.preventDefault());
   addEventListener('wheel', (e) => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
-  // Chromium's install prompt, held for the invitation's Install button (unheld, Chrome's own bar would cover the dock).
-  // Caught here, not in the app, so one that comes early isn't missed.
-  let installer = null;
-  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installer = e; });
+  // Chrome's own install bar would cover the dock; its menu still installs Frame.
+  addEventListener('beforeinstallprompt', (e) => e.preventDefault());
   // Only the panels scroll. After a rotation iOS can leave the document panned, and taps then land off what's drawn;
   // a focused field keeps iOS's own scroll so the keyboard doesn't cover it.
   const pin = () => { if ((scrollX || scrollY) && !document.activeElement.matches('input, textarea')) scrollTo(0, 0); };
@@ -41,7 +39,7 @@
     border: 6, radius: F.K.radius, custom: ['4', '3'],
     show: { camera: true, settings: true },
     clean: true, format: 'jpeg', quality: 'high', appTheme: 'auto', hinted: false, compared: false, swiped: false, tapped: false, fit: 'off', paper: 'white',
-    artist: '', homeHinted: false, counts: true,
+    artist: '', counts: true,
   };
   // The longest credit that can be set in Settings (and taken from a photo). What the Layout tool's two lines can hold is
   // worked out per photo (limits() in frame.js).
@@ -71,20 +69,6 @@
   const LIMIT = { a: 45, v: 30, hz: 30 };
   // Already an app: iOS's Home Screen app, or any manifest display mode (iOS can report fullscreen for one); a tab is 'browser'.
   const INSTALLED = navigator.standalone === true || !matchMedia('(display-mode: browser)').matches;
-  // What the invitation to the Home Screen says, or null for none: Install where Chromium offers its prompt; on iOS the
-  // way there by hand, as each browser words it (from iOS 26 the UA's OS version is frozen, so Safari's own is read).
-  function homeHint() {
-    if (INSTALLED) return null;
-    if (installer) return { icon: 'plus', title: 'Install Frame', note: 'It opens as an app and works offline.', action: 'Install' };
-    if (!IOS) return null;
-    const ua = navigator.userAgent, safari = +(ua.match(/Version\/(\d+)/) || [])[1] || 0, title = 'Add Frame to your Home Screen';
-    // An app's own browser (Instagram, Facebook…) can't add to the Home Screen; the Google app says Safari but isn't.
-    if (!/Safari\//.test(ua) || /GSA\//.test(ua)) return { icon: 'compass', title: 'Open Frame in Safari', note: 'Then add it to your Home Screen.' };
-    if (/CriOS/.test(ua)) return { icon: 'share', title, note: 'Tap Share › Add to Home Screen.' };
-    if (/EdgiOS|FxiOS|OPiOS|OPT\/|DuckDuckGo/.test(ua)) return { icon: 'share', title, note: 'Open the menu › Share › Add to Home Screen.' };
-    if (!/iPhone|iPod/.test(ua)) return { icon: 'share', title, note: safari >= 27 ? 'Tap Share › View More › Add to Home Screen.' : safari === 26 ? 'Tap Share › More › Add to Home Screen.' : 'Tap Share › Add to Home Screen.' };
-    return { icon: 'share', title, note: safari >= 26 ? 'Tap ••• › Share › Add to Home Screen.' : 'Tap Share › Add to Home Screen.' };
-  }
   // The papers' names (F.PAPERS), in order, short enough for Colour's segments: White, then three of the world's colours
   // (the keys are older names, kept so saved choices still match).
   const PAPERS = [['white', 'White'], ['black', 'Slate'], ['blue', 'Sky'], ['mist', 'Mist']];
@@ -115,7 +99,7 @@
       s.artist = String(s.artist || '').slice(0, ARTIST_MAX);
       // Old keys: the frame is now chosen per photo (Style), the print's colour by its paper, the date is each photo's
       // own (its Byline field), and the caption is Rows alone.
-      delete s.frame; delete s.theme; delete s.clock; delete s.dateFormat; delete s.v; delete s.caption; delete s.motion;
+      delete s.frame; delete s.theme; delete s.clock; delete s.dateFormat; delete s.v; delete s.caption; delete s.motion; delete s.homeHinted;
       if (s.show) { delete s.show.time; delete s.show.date; }
       return Object.assign({}, DEFAULTS, s, { show: Object.assign({}, DEFAULTS.show, s.show) });
     } catch (e) { return DEFAULTS; }
@@ -178,7 +162,6 @@
     // Reset angle: a tilted frame across a level line.
     angle: 'M4.1 8.6l13.7-2.9l2.1 9.7l-13.7 2.9z|M2 12h3|M19 12h3',
     download: 'M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2|M7 11l5 5l5-5|M12 4v12',
-    compass: 'M8 16l2-6l6-2l-2 6l-6 2|M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0|M12 3v2|M12 19v2|M3 12h2|M19 12h2',
     metering: 'M12 12m-.5 0a.5 .5 0 1 0 1 0a.5 .5 0 1 0-1 0|M4 8V6a2 2 0 0 1 2-2h2|M4 16v2a2 2 0 0 0 2 2h2|M16 4h2a2 2 0 0 1 2 2v2|M16 20h2a2 2 0 0 0 2-2v-2',
     temperature: 'M10 13.5a4 4 0 1 0 4 0V5a2 2 0 0 0-4 0v8.5|M10 9h4',
     adjustments: 'M12 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0|M4 6h8|M16 6h4|M6 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0|M4 12h2|M10 12h10|M15 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0|M4 18h11|M19 18h1',
@@ -272,12 +255,12 @@
       ? +e.FocalLength.toFixed(1) + 'mm (' + e.FocalLengthIn35mmFormat + 'mm equivalent)' : '';
     // The satellites' clock, in UTC: "2026:12:02" and "15:6:44" (or [15, 6, 44]).
     const [gh, gm] = String(e.GPSTimeStamp || '').split(/[:,]/).map(Number);
-    const gpsTime = Number.isFinite(gm) && dots(/^\d{4}:\d\d:\d\d$/.test(F.str(e.GPSDateStamp)) && F.fmtWhen(new Date(F.str(e.GPSDateStamp).replace(/:/g, '/'))), String(gh).padStart(2, '0') + ':' + String(gm).padStart(2, '0') + ' UTC');
+    const gpsTime = Number.isFinite(gm) && [F.str(e.GPSDateStamp).replace(/:/g, '-'), String(gh).padStart(2, '0') + ':' + String(gm).padStart(2, '0'), 'UTC'].filter(Boolean).join(' ');
     const profile = F.str(e.ProfileDescription) || (p3 ? 'Display P3' : 'sRGB');
     const mode = [EXPOSURE_PROGRAMS[e.ExposureProgram], ev && (ev > 0 ? '+' : '−') + Math.abs(ev) + ' EV', e.Flash & 1 && 'Flash fired'].filter(Boolean).join(' · ');
     return {
       id: url, url, img, preview, sf: preview.width / W, W, H, colorSpace, icc: p3 ? icc : null, src,
-      profile, space: p3 ? 'Display P3' : 'sRGB', converted: !!icc && !p3 && !/sRGB/i.test(profile),
+      profile, converted: !!icc && !p3 && !/sRGB/i.test(profile),
       // An upright JPEG cleanJPEG can follow is cleaned without decoding it; anything else is re-drawn.
       jpeg: !raw && (e.Orientation || 1) === 1 && F.cleanJPEG(bytes) ? bytes : null,
       // Whether a drawn export can carry the original's metadata: exifFrom reads a JPEG's or a DNG's EXIF, not a PNG's.
@@ -288,7 +271,7 @@
       found: [
         gps && ['map-pin', 'Location', gps.map((n) => n.toFixed(5)).join(', ')],
         alt != null && ['mountain', 'Altitude', alt + ' m'],
-        date && ['calendar', 'Taken', dots(F.fmtWhen(date), [F.fmtTime(date), F.str(e.OffsetTimeOriginal)].filter(Boolean).join(' '))],
+        date && ['calendar', 'Taken', [F.fmtDate(date), F.fmtTime(date), F.str(e.OffsetTimeOriginal)].filter(Boolean).join(' ')],
         gpsTime && ['clock', 'GPS time', gpsTime],
         F.fmtCamera(e) && ['camera', 'Camera', F.fmtCamera(e)],
         F.str(e.BodySerialNumber || e.SerialNumber) && ['hash', 'Camera serial', F.str(e.BodySerialNumber || e.SerialNumber)],
@@ -451,19 +434,16 @@
         h('span', { className: 'ruler__mark' })));
   }
   // A ratio drawn as a frame in its own shape, its long side 24px in a 28px box. With `inner`, the photo (that ratio)
-  // sits inside it as a filled block, as a frame's paper grows around it; `dashed` marks a bad custom ratio.
-  function Glyph({ ratio, inner, dashed }) {
+  // sits inside it as a filled block, as a frame's paper grows around it.
+  function Glyph({ ratio, inner }) {
     const box = (r, w, ht) => (r > w / ht ? [w, w / r] : [ht * r, ht]);
     const [w, ht] = box(ratio, 24, 24), [iw, ih] = inner ? box(inner, Math.max(w - 7, 1), Math.max(ht - 7, 1)) : [0, 0]; // a 1:90 strip leaves no room inside
     return h('svg', { width: 28, height: 28, viewBox: '0 0 28 28', 'aria-hidden': true },
-      h('rect', { x: 14 - w / 2, y: 14 - ht / 2, width: w, height: ht, rx: 2, fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeDasharray: dashed ? '3 2.5' : undefined }),
+      h('rect', { x: 14 - w / 2, y: 14 - ht / 2, width: w, height: ht, rx: 2, fill: 'none', stroke: 'currentColor', strokeWidth: 1.5 }),
       inner && h('rect', { x: 14 - iw / 2, y: 14 - ih / 2, width: iw, height: ih, rx: 1, fill: 'currentColor' }));
   }
-  // A photo's own shape in words: the nearest usual ratio within half a percent (3:2, 9:16), else its width to its height (1.42).
-  const ratioName = (w, ht) => {
-    const long = Math.max(w, ht) / Math.min(w, ht), is = [[1, 1], [5, 4], [4, 3], [7, 5], [3, 2], [16, 10], [16, 9], [2, 1], [21, 9], [65, 24], [3, 1]].find(([a, b]) => Math.abs(long * b / a - 1) < 0.005);
-    return is ? (w < ht ? is[1] + ':' + is[0] : is[0] + ':' + is[1]) : (w / ht).toFixed(2);
-  };
+  // Two shapes (width to height) alike to the eye, within half a percent.
+  const alike = (a, b) => Math.abs(a / b - 1) < 0.005;
   // Shapes to choose from (a crop ratio, Shape): each its glyph over its name, the chosen one on a marker
   // that springs to it, as Seg's does.
   function Tiles({ label, value, onChange, items }) {
@@ -475,22 +455,6 @@
       items.map((it) => h('button', {
         key: it.id, type: 'button', role: 'radio', 'aria-checked': it.id === value, className: 'tile' + (it.id === value ? ' is-active' : ''), onClick: () => onChange(it.id),
       }, it.glyph, h('span', null, it.label))));
-  }
-  // A crop ratio as the photo would take it: the turned photo cut to r (its pixels), its long side 40px. The choice
-  // is made by looking at what each gives.
-  // `name`, the photo's own shape, is written over Original's.
-  function Thumb({ photo, pic, shot, bw, r, name }) {
-    const ref = useRef(null);
-    const k = 40 / Math.max(r.w, r.h), w = Math.max(1, Math.round(r.w * k)), ht = Math.max(1, Math.round(r.h * k));
-    useLayoutEffect(() => {
-      const cv = ref.current, d = Math.min(devicePixelRatio || 1, 3), s = k * d;
-      cv.width = Math.round(w * d); cv.height = Math.round(ht * d);
-      const ctx = cv.getContext('2d');
-      ctx.imageSmoothingQuality = 'high';
-      ctx.setTransform(s, 0, 0, s, -r.x * s, -r.y * s);
-      paintPhoto(ctx, photo, pic, shot, bw);
-    }, [photo, pic.m.join(), pic.h && pic.h.join(), r.x, r.y, r.w, r.h, bw]);
-    return h('span', { className: 'thumb-box' }, h('canvas', { ref, className: 'thumb', style: { width: w + 'px', height: ht + 'px' }, 'aria-hidden': true }), name && h('span', { className: 'thumb-name mono' }, name));
   }
   // The box's way round: upright or lying, drawn as the shape.
   const Way = ({ tall }) => h('svg', { width: 20, height: 20, viewBox: '0 0 20 20', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, role: 'img', 'aria-label': tall ? 'Portrait' : 'Landscape' },
@@ -582,7 +546,6 @@
     const tap = useRef(null); // where a lone finger went down on the framed photo: lifted there, it opens the preview
     const shown = useRef(null); // the latest file picked: an earlier pick that answers later is dropped
     const looked = useRef(null); // the photo whose place is being looked up: an answer for any other is dropped
-    const held = useRef(null); // the photo a new one replaced, with its words and edits, while its notice offers Undo
     const [auto, setAuto] = useState(null); // Auto's answer ({ key: the photo and its turn, got: { a, v, hz } or null })
 
     // Storage can refuse (Safari blocking all cookies, a full disk): the choices then last until the page closes.
@@ -651,14 +614,6 @@
       return () => { removeEventListener('dragover', over); removeEventListener('dragleave', leave); removeEventListener('drop', drop); };
     });
     const set = (k, v) => setOpts((o) => Object.assign({}, o, { [k]: v }));
-    // The invitation to the Home Screen waits for the first export that got out (invited), and shows once.
-    const invited = useRef(false);
-    useEffect(() => {
-      const done = () => set('homeHinted', true);
-      addEventListener('appinstalled', done);
-      return () => removeEventListener('appinstalled', done);
-    }, []);
-    const install = () => { const p = installer; installer = null; if (p) p.prompt().catch(() => {}); };
     // A choice that reshapes the preview (a crop ratio, an orientation, Reset, a Fit shape) eases into its new shape;
     // a drag follows the finger. Cleared on the next frame, so a choice that changed nothing eases nothing.
     const ease = useRef(false), onScreen = useRef(null), painted = useRef(0), spin = useRef(null);
@@ -700,16 +655,9 @@
       try {
         const p = await readPhoto(file);
         if (shown.current !== file) return URL.revokeObjectURL(p.url);
-        // The photo it replaces is held with its edits while a notice offers Undo.
-        const last = photo && !was ? { photo, place, lineEdit, edits, id: Date.now() } : null;
-        p.original = file;
         if (!was) holdIn(); // a photo reopened at launch comes back as it was left, at once
         setPhoto(p);
-        if (last) {
-          if (held.current && held.current.photo !== photo) free(held.current.photo); // one replaced just before it
-          held.current = last;
-          setNotice({ id: last.id, icon: 'photo', title: 'New photo opened.', undo: true });
-        } else setNotice((n) => (n && (n.undo || n.danger) ? null : n)); // an earlier Undo would now replace this one, and an earlier failure is over
+        setNotice(null); // it was the last photo's
         if (was) {
           restore(was); setPlace(was.place); setLineEdit(was.lineEdit);
           looked.current = p; // its place as it was left, not named again
@@ -726,8 +674,8 @@
         looked.current = null; // even if this photo is never looked up (no GPS), the last one's answer can't land
       } catch (err) {
         if (was) return kept.forget(); // a kept photo that no longer opens is dropped quietly
-        // The browser's own words, for a kind of file Frame opens, so a failure on a phone can be told apart.
-        const why = err && err.message && /\.(jpe?g|png|dng)$/i.test(file.name) ? ' The browser said: ' + String(err.message).slice(0, 140) : '';
+        // The browser's own words, so a failure on a phone can be told apart from a file Frame doesn't open.
+        const why = err && err.message ? ' The browser said: ' + String(err.message).slice(0, 140) : '';
         if (shown.current === file) fail('Couldn’t open this photo.', 'Frame opens JPEG, PNG and DNG.' + why);
       } finally {
         if (shown.current === file) setLoading('');
@@ -751,42 +699,10 @@
         .finally(() => { if (looked.current === p) setLocating(false); });
     };
     useEffect(() => { if (photo && photo.gps && looked.current !== photo) locate(false); }, [photo]);
-    // The photo a new one replaced comes back as it was left, while the notice offers Undo.
-    function undo() {
-      const k = held.current;
-      if (!k || running.current) return; // not during an export: it would finish on the photo let go of
-      shown.current = k.photo.original; setLoading(''); // a third photo still opening is dropped
-      free(photo); restore(k.edits); setLocating(false);
-      setPhoto(k.photo); setPlace(k.place); setLineEdit(k.lineEdit);
-      looked.current = k.photo; // its place as it was, not named again
-      keep(k.photo.original);
-      say({ icon: 'photo', title: 'Previous photo restored.' });
-    }
-    // The held photo is freed once its notice goes (it expired, was tapped away or replaced), unless Undo brought it back.
-    useEffect(() => {
-      const k = held.current;
-      if (!k || (notice && notice.id === k.id && !notice.gone)) return;
-      if (k.photo !== photo) free(k.photo);
-      held.current = null;
-    }, [notice]);
-    // After the first export, once its own notice has gone and nothing covers the screen: the invitation, as a notice.
-    useEffect(() => {
-      if (notice || !invited.current || opts.homeHinted || sheetOpen || preview) return;
-      invited.current = false;
-      const hint = homeHint();
-      if (hint) { say(Object.assign({ invite: true }, hint)); set('homeHinted', true); }
-    }, [notice, sheetOpen, preview]);
-    // ⌘Z (Ctrl+Z) runs the notice's Undo, unless a text field has it.
-    useEffect(() => {
-      if (!notice || !notice.undo) return;
-      const key = (e) => {
-        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !e.shiftKey && !e.target.closest('input, textarea')) { e.preventDefault(); undo(); }
-      };
-      addEventListener('keydown', key);
-      return () => removeEventListener('keydown', key);
-    }, [notice]);
+    // A photo another replaced is let go of once the new one is on screen.
+    useEffect(() => photo ? () => free(photo) : undefined, [photo]);
     // A notice swipes away up, left or right, following the finger, and its clock waits while a finger is on
-    // it; short of the line it springs back. A swipe is no tap: it neither dismisses through the click nor runs Undo.
+    // it; short of the line it springs back. A swipe is no tap: it doesn't dismiss through the click too.
     const swipe = useRef(null);
     const settle = (el) => {
       el.animate([{ translate: el.style.translate || '0 0', opacity: el.style.opacity || 1 }, { translate: '0 0', opacity: 1 }],
@@ -806,7 +722,7 @@
         if (!s.axis) {
           if (Math.hypot(dx, dy) < 6) return; // still a tap
           s.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
-          el.setPointerCapture(e.pointerId); // only now: captured from the start, a tap on Undo would land on the card
+          el.setPointerCapture(e.pointerId); // only now: captured from the start, a tap on Dismiss would land on the card
         }
         s.d = s.axis === 'x' ? dx : Math.min(0, dy); // up, never down
         el.style.translate = s.axis === 'x' ? s.d + 'px 0' : '0 ' + s.d + 'px';
@@ -926,7 +842,12 @@
     const cropped = photo && F.cropRect(pic.W, pic.H, ratio, crop.zoom, crop.cx, crop.cy, pic.h);
     // What goes out: the crop, or with a shape for its slices the largest part of it that gives each that shape. Slicing
     // never changes the crop itself.
-    const shape = look === 'slice' ? slice.shape : '', each = shape && shape.split(':').map(Number);
+    // Off is the shape Crop gave (each slice's, or the framed photo's), so the same one isn't offered beside it, and one
+    // chosen before the crop matched it counts as Off until the crop changes.
+    const given = photo && (ratio || pic.W / pic.H) / (look === 'slice' ? slice.cols : 1);
+    const offered = (id) => id === 'off' || !alike(id.split(':').reduce((a, b) => a / b), given);
+    const fit = offered(opts.fit) ? opts.fit : 'off';
+    const shape = look === 'slice' && slice.shape && offered(slice.shape) ? slice.shape : '', each = shape && shape.split(':').map(Number);
     const rect = !each ? cropped : (() => {
       const r = slice.cols * each[0] / each[1], w = Math.max(1, Math.floor(Math.min(cropped.w, cropped.h * r) / slice.cols)) * slice.cols, ht = Math.min(cropped.h, Math.round(w / r)); // each as wide as the next
       return { x: cropped.x + Math.round((cropped.w - w) * slice.at), y: cropped.y + Math.round((cropped.h - ht) * slice.at), w, h: ht };
@@ -948,7 +869,7 @@
         settings: opts.show.settings ? photo.settings : '',
         location: place.trim(),
         line: line.trim(),
-      }, opts.radius, opts.fit === 'off' ? null : opts.fit.split(':').map(Number))
+      }, opts.radius, fit === 'off' ? null : fit.split(':').map(Number))
       : F.layout(rect, 0, {}));
     // Slices cut the photo alone into columns.
     const parts = photo && look === 'slice' ? F.sliceRects(rect, slice.cols, 1) : null;
@@ -1066,7 +987,7 @@
     const proof = useRef(null);
     useLayoutEffect(() => {
       const cv = proof.current;
-      if (!cv || !sheetOpen || !L || !fontsLoaded || !cv.parentNode.clientWidth) return; // no width: hidden, on a phone on its side
+      if (!cv || !sheetOpen || !L || !fontsLoaded) return;
       const dpr = window.devicePixelRatio || 1, k = Math.min(cv.parentNode.clientWidth / L.W, F.clamp(innerHeight * 0.22, 88, 200) / L.H);
       cv.width = Math.round(L.W * k * dpr); cv.height = Math.round(L.H * k * dpr);
       cv.style.width = L.W * k + 'px'; cv.style.height = L.H * k + 'px';
@@ -1390,19 +1311,11 @@
       const counted = () => opts.counts && count(['export:' + look].concat(Object.entries({ bw, blur, hdf, halation, grain }).filter(([, v]) => v !== 'none' && v !== 'off').map((f) => f.join(':'))));
       const size = MB(files.reduce((n, f) => n + f.size, 0));
       const what = dots(files.length > 1 && files.length + ' images', size);
-      // What the file is, as the readout says it: its size in pixels, its colour profile (the original's own, untouched),
-      // the metadata.
-      const space = lossless ? photo.profile : photo.space;
-      const done = files.length > 1
-        ? dots(files.length + ' images', parts[0].w + ' × ' + parts[0].h + ' each', space, meta, size)
-        : dots(L.W + ' × ' + L.H, space, meta, size);
       if (!save && navigator.canShare && navigator.canShare({ files })) {
         try {
           await navigator.share({ files });
           setReady(null);
-          invited.current = true;
           counted();
-          say({ icon: 'check', title: 'Shared.', note: done });
         } catch (err) {
           if (err.name === 'AbortError') return;
           if (err.name !== 'NotAllowedError') throw err;
@@ -1422,9 +1335,7 @@
           // Not sooner: Chrome holds a second download until "Download multiple files" is allowed, and a revoked URL fails it.
           setTimeout(() => URL.revokeObjectURL(a.href), 60000);
         }
-        invited.current = true;
         counted();
-        say({ icon: 'check', title: 'Saved.', note: done });
       }
     }
 
@@ -1537,7 +1448,6 @@
     const shows = !photo || look !== 'frame' ? [] : [place.trim() && 'place', line.trim() && 'byline',
       ((opts.show.camera && photo.camera) || (opts.show.settings && photo.settings)) && 'camera'].filter(Boolean);
     // Under the title, only what comes out: its size in pixels (each image's, sliced). Export's sheet says the rest.
-    const tooSmall = sliced && parts[0].w < 320; // Instagram enlarges a photo narrower than this
     const outSize = !photo ? '' : 'Output ' + (sliced ? parts[0].w + ' × ' + parts[0].h + ' each' : L.W + ' × ' + L.H);
     const face = photo ? sheetFor : 'settings', forExport = face === 'export'; // Export and Photo info need a photo
     const tool = (id, ...children) => h('section', { key: id, className: 'tool tool--' + id + (tab === id ? ' is-current' : '') + (id === 'frame' && look === 'none' ? ' is-bare' : ''), 'aria-label': TOOLS.find((t) => t.id === id).label }, ...children);
@@ -1551,9 +1461,6 @@
     // reader, where the title is shorter.
     const filter = (name, value, onChange, steps, label = name) => h('div', { className: 'line fitted' }, title(name),
       h(Seg, { label, value, onChange, options: steps.map(([id, t]) => ({ id, label: t })) }));
-    // What a filter named in film's own words does, under it while it is on.
-    const about = (value, words) => h('div', { className: 'fold' + (value === 'none' ? '' : ' is-open'), inert: value === 'none' ? '' : undefined },
-      h('div', null, h('p', { className: 'gr-fineprint line__note' }, words)));
     // Words to print (the place, the byline, the credit): typed, at most `max` characters, and empty prints nothing; Persian runs
     // right to left as it's typed. Clear sits in the field while it holds any; from the keyboard, focus goes back to it.
     const typed = (name, label, value, onChange, max, placeholder) => h('div', { className: 'line__field clearable' },
@@ -1578,8 +1485,6 @@
       if (v === way || !turnable) return;
       if (crop.ratio === 'custom') { setCropTo(centre()); set('custom', [opts.custom[1], opts.custom[0]]); } else setCropTo(Object.assign({ portrait: v === 'tall' }, centre()));
     };
-    // What the photo would give at a ratio: the box itself for the chosen one, else the whole width or height, centred.
-    const thumb = (id, value, name) => h(Thumb, { name, photo, pic, shot, bw: toned, r: id === crop.ratio ? cropped : F.cropRect(pic.W, pic.H, value, 1, pic.W / 2, pic.H / 2, pic.h) });
     const ruler = (label, name) => h(Ruler, {
       key: mode, label, name, off: !warps, value: pose[mode], max: LIMIT[mode], onHold: setLevelling, onChange: (v) => setPose((p) => Object.assign({}, p, { [mode]: v })),
     });
@@ -1609,10 +1514,6 @@
     // there did.
     const resetCrop = h('button', { type: 'button', className: 'hint-pill crop-pill' + (moved && !angling ? '' : ' is-off'), onClick: () => setCropTo(centre()) },
       h(Ico, { name: 'crop', size: 18 }), 'Reset crop');
-    // Edit's way back to the photo as shot, once two filters or more are on (one is a tap from off by itself).
-    const resetFilters = h('button', { type: 'button', className: 'hint-pill crop-pill' + (!before && [blur, hdf, halation, grain, bw].filter((v) => v !== 'none' && v !== 'off').length > 1 ? '' : ' is-off'),
-      onClick: () => { setBlur('none'); setArea('all'); setHdf('none'); setHalation('none'); setBw('off'); setGrain('none'); canvas.current.focus(); } }, // the pill leaves: focus goes to the photo
-      h(Ico, { name: 'adjustments', size: 18 }), 'Reset filters');
     // Scrubbing across the tab bar switches as the finger goes.
     const scrub = (e) => {
       if (e.type === 'pointermove' && !e.buttons) return;
@@ -1655,13 +1556,13 @@
           // What is still to export, in shade: one over the print, or one over each slice.
           exporting && h('div', { className: 'shades', 'aria-hidden': true }, Array.from({ length: sliced ? parts.length : 1 }, (_, i) => h('div', { key: i, className: 'shade' }, h('i')))),
           // Both pills stay while they may come back, so they can leave as they came (is-off, in app.css).
-          cropView && h('div', { className: 'hint-pill' + (opts.hinted || mode !== 'crop' ? ' is-off' : ''), 'aria-hidden': true }, h(Ico, { name: 'move', size: 18 }),
+          cropView && h('div', { className: 'hint-pill' + (opts.hinted ? ' is-off' : ''), 'aria-hidden': true }, h(Ico, { name: 'move', size: 18 }),
             // Two halves, so a narrow photo breaks the line after the comma.
             h('span', null, h('span', null, 'Drag a corner to resize,'), ' ', h('span', null, 'or inside to move'))),
           // In Edit, once a filter is on: how to compare, until it has been done once; then what shows while it is held.
           tab === 'edit' && !preview && h('div', { className: 'hint-pill compare-pill' + (before || (filtered && !opts.compared) ? '' : ' is-off'), 'aria-hidden': true }, before || opts.compared ? 'Before' : 'Hold to compare'),
           tab === 'frame' && look === 'frame' && !preview && h('div', { className: 'hint-pill' + (tapHint && !opts.tapped ? '' : ' is-off'), 'aria-hidden': true }, (matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click') + ' to see it full screen'),
-          !preview && !cropView && h('div', { className: 'crop-pills' }, tab === 'edit' && resetFilters, crop.framed && resetCrop),
+          !preview && !cropView && crop.framed && resetCrop,
           // In the crop view, in every mode, side by side: Auto, while it has an answer that isn't the pose; the way back to
           // level (turns and flips stay: a tap or three undoes each); and in Ratio, Reset crop. All stay, so a change of mode
           // or a tap fades one out and another in (the owner's choice, December 2026: Auto in Ratio, and it stays in Ratio).
@@ -1703,17 +1604,14 @@
               : h('span', { className: 'crop-bar__size mono', 'aria-label': 'Crop size ' + cropped.w + ' by ' + cropped.h + ' pixels' }, cropped.w + ' × ' + cropped.h),
             h(Seg, { label: 'Orientation', off: !turnable, value: way, onChange: turn, options: [{ id: 'tall', label: h(Way, { tall: true }) }, { id: 'wide', label: h(Way, {}) }] })),
           h('div', { className: 'line fitted' }, h(Seg, {
-            label: 'Adjust', value: mode === 'hz' ? 'v' : mode, onChange: (v) => { if (v !== mode) { ReactDOM.flushSync(() => setMode(v)); enter('.tool--crop > :is(.tiles, .ruler, .lean)'); } },
+            label: 'Adjust', value: mode === 'hz' ? 'v' : mode, onChange: (v) => { if (v !== mode) { ReactDOM.flushSync(() => setMode(v)); enter('.tool--crop > :is(.ratios, .ruler, .lean)'); } },
             options: [{ id: 'crop', label: 'Ratio' }, { id: 'a', label: 'Straighten' }, { id: 'v', label: 'Perspective' }],
           })),
-          // The ratios as the photo itself, cut each way; Custom's needs two good numbers.
-          mode === 'crop' ? h(Tiles, {
+          // The preset that is the photo's own ratio is Original again, so it shows only while chosen.
+          mode === 'crop' ? h('div', { className: 'line fitted ratios' }, h(Seg, {
             label: 'Crop ratio', value: crop.ratio, onChange: (id) => setCropTo(Object.assign({ ratio: id }, centre())),
-            items: [{ id: 'orig', label: 'Original', glyph: thumb('orig', 0, ratioName(pic.W, pic.H)) }]
-              // The preset that is the photo's own ratio is Original again, so it shows only while chosen.
-              .concat(presets.filter((r) => r.id === crop.ratio || r.label !== ratioName(pic.W, pic.H)).map((r) => ({ id: r.id, label: r.label, glyph: thumb(r.id, r.value) })),
-                [{ id: 'custom', label: 'Custom', glyph: customBad ? h('span', { className: 'thumb-box' }, h(Glyph, { ratio: 4 / 3, dashed: true })) : thumb('custom', cw / ch) }]),
-          })
+            options: [{ id: 'orig', label: 'Original' }].concat(presets.filter((r) => r.id === crop.ratio || !alike(r.value, pic.W / pic.H)).map((r) => ({ id: r.id, label: r.label })), [{ id: 'custom', label: 'Custom' }]),
+          }))
             : mode === 'a' ? ruler('Straighten')
             // Perspective: one ruler, and which way it leans the photo.
             : h('div', { className: 'lean' }, ruler(mode === 'v' ? 'Vertical perspective' : 'Horizontal perspective', mode === 'v' ? 'Vertical' : 'Horizontal'),
@@ -1733,9 +1631,7 @@
             options: [['all', 'All'], ['back', 'Background'], ['subject', 'Subject']].map(([id, label]) => ({ id, label: finding && id === area ? 'Finding…' : label })),
           })))),
           filter('Diffusion', hdf, setHdf, HDFS, 'Highlight diffusion'),
-          about(hdf, 'Bright areas glow softly.'),
           filter('Halation', halation, setHalation, HALATIONS),
-          about(halation, 'A red-orange ring around bright lights.'),
           filter('Grain', grain, setGrain, GRAINS)),
 
         // What the post is: its Style (the frame with its caption, slices, or none); then, for a frame, two pages to swipe
@@ -1753,8 +1649,8 @@
               // Shape: what is posted. The paper grows to it, drawn as paper round the photo; Off follows the crop. Slices
               // have their own, each image drawn alone; Photo only is the crop itself, so it has none.
               h('div', { key: 'shape', className: 'line' }, title('Shape'), h(Tiles, {
-                key: 'frame', label: 'Shape of the frame', value: opts.fit, onChange: (id) => { easeNext(); set('fit', id); },
-                items: FITS.map((id) => ({ id, label: id === 'off' ? 'Off' : id, glyph: h(Glyph, { ratio: id === 'off' ? rect.w / rect.h : id.split(':').reduce((a, b) => a / b), inner: rect.w / rect.h }) })),
+                key: 'frame', label: 'Shape of the frame', value: fit, onChange: (id) => { easeNext(); set('fit', id); },
+                items: FITS.filter(offered).map((id) => ({ id, label: id === 'off' ? 'Off' : id, glyph: h(Glyph, { ratio: id === 'off' ? rect.w / rect.h : id.split(':').reduce((a, b) => a / b), inner: rect.w / rect.h }) })),
               })),
               stepLine('border', 'Border', steps(DEFAULTS.border, ['None', 'Thin', 'Medium', 'Thick'])),
               // The paper's colour by its name (the print above shows it); nothing to colour while the photo has nothing around it.
@@ -1781,21 +1677,17 @@
               // puts the photo's back, as Place's names the place again; dimmed for a photo with neither a date nor a name.
               words('line', 'Byline', line, setLineEdit, lim.line, 'Date · name',
                 h('button', { type: 'button', className: 'gr-icon-btn', 'aria-label': lineOwn ? 'Use the photo’s date and credit' : 'No date or credit for this photo', title: lineOwn ? 'Use the photo’s date and credit' : 'No date or credit for this photo', disabled: !lineOwn, onClick: () => { easeNext(); setLineEdit(null); } },
-                  h(Ico, { name: 'sparkles', size: 22 }))),
-              // A photo that names no one, with no Credit set: where a name comes from.
-              lineEdit == null && !(photo.artist || opts.artist).trim() && h('p', { className: 'gr-fineprint line__note' }, 'Add your name once in Settings, under Credit.'))),
+                  h(Ico, { name: 'sparkles', size: 22 }))))),
           ] : look === 'slice' ? [
             // The photo alone, cut into columns side by side: a carousel's cut.
             h('div', { key: 'shape', className: 'line' }, title('Shape'), h(Tiles, {
               key: 'slice', label: 'Shape of each image', value: shape || 'off', onChange: (id) => { easeNext(); setSlice((c) => Object.assign({}, c, { shape: id === 'off' ? '' : id, at: 0.5 })); },
-              items: [{ id: 'off', label: 'Off', glyph: h(Glyph, { ratio: cropped.w / slice.cols / cropped.h }) }].concat(SHAPES.map(([w, ht]) => ({ id: w + ':' + ht, label: w + ':' + ht, glyph: h(Glyph, { ratio: w / ht }) }))),
+              items: [{ id: 'off', label: 'Off', glyph: h(Glyph, { ratio: cropped.w / slice.cols / cropped.h }) }].concat(SHAPES.filter((x) => offered(x.join(':'))).map(([w, ht]) => ({ id: w + ':' + ht, label: w + ':' + ht, glyph: h(Glyph, { ratio: w / ht }) }))),
             })),
             h('div', { key: 'cut', className: 'group' },
               h('div', { className: 'line' }, title('Slices'),
                 h(Ruler, { label: 'Slices', unit: '', min: 2, max: 20, step: 1, px: 28, home: SLICES.cols, value: slice.cols, onChange: (v) => setSlice((c) => Object.assign({}, c, { cols: v })) })),
-              h('p', { className: 'gr-fineprint line__note' + (tooSmall ? ' line__note--warn' : '') }, tooSmall
-                ? 'Each image is only ' + parts[0].w + ' px wide, too small to post sharp.' + (slice.cols > 2 ? ' Use fewer slices.' : '')
-                : slice.cols + ' images of the photo alone, left to right.' + (shape ? ' Drag the photo to choose what they show.' : ''))),
+              h('p', { className: 'gr-fineprint line__note' }, slice.cols + ' images of the photo alone, left to right.' + (shape ? ' Drag the photo to choose what they show.' : ''))),
           ] : [
             // Photo only: nothing to set, so the panel hugs its note and the photo takes the room. Whole and upright, a JPEG goes out as it came in, only its metadata as
             // Export says (the lossless path).
@@ -1825,20 +1717,17 @@
           ready && h('i', { className: 'lamp', 'aria-hidden': true }))),
 
       // Read out from the live regions below, which are always there; a region mounted with its words is often missed.
-      notice && h('div', { key: notice.id, className: 'notice float' + (notice.danger ? ' is-danger' : '') + (notice.undo || notice.invite ? ' is-long' : '') + (notice.undo ? ' is-undo' : '') + (notice.gone ? ' is-gone' : ''),
+      notice && h('div', { key: notice.id, className: 'notice float' + (notice.danger ? ' is-danger' : '') + (notice.gone ? ' is-gone' : ''),
         onClick: () => setNotice((n) => Object.assign({}, n, { gone: true })), ...swipeAway(notice.id),
-        // A notice stays 3.2s, one with Undo or the invitation 10s: its way out (app.css) is the clock, so it waits while the
+        // A notice stays 3.2s: its way out (app.css) is the clock, so it waits while the
         // pointer or focus is on it. A failure stays until it is tapped away.
         onAnimationEnd: (e) => { if (e.target === e.currentTarget && /^notice-(out|gone)$/.test(e.animationName)) setNotice((n) => (n && n.id === notice.id ? null : n)); } },
         h(Ico, { name: notice.icon, size: 20 }),
         h('div', { className: 'notice__text' },
           h('span', { className: 'notice__title' }, notice.title),
-          // Safari's ••• button, read as More (VoiceOver would read three bullets).
-          notice.note && h('span', { className: 'notice__note' }, notice.note.split('•••').flatMap((t, i) => i ? [h('span', { key: i, 'aria-hidden': true }, '•••'), h('span', { key: 'm' + i, className: 'sr-only' }, 'More'), t] : [t]))),
-        notice.undo && h(G.Button, { className: 'notice__action', disabled: busy, onClick: (e) => { e.stopPropagation(); undo(); } }, 'Undo'),
-        notice.action && h(G.Button, { className: 'notice__action', onClick: install }, notice.action),
-        (notice.danger || notice.invite) && h('button', { type: 'button', className: 'gr-icon-btn notice__close', 'aria-label': 'Dismiss' }, h(Ico, { name: 'close', size: 18 }))),
-      h('p', { className: 'sr-only', 'aria-live': 'polite' }, busy ? 'Exporting' : finding ? 'Finding the subject' : tab === 'frame' && tooSmall ? 'Images too small to post sharp' : notice && !notice.danger ? notice.title + ' ' + (notice.note || '').replace('•••', 'More') : ''),
+          notice.note && h('span', { className: 'notice__note' }, notice.note)),
+        notice.danger && h('button', { type: 'button', className: 'gr-icon-btn notice__close', 'aria-label': 'Dismiss' }, h(Ico, { name: 'close', size: 18 }))),
+      h('p', { className: 'sr-only', 'aria-live': 'polite' }, busy ? 'Exporting' : finding ? 'Finding the subject' : notice && !notice.danger ? notice.title + ' ' + (notice.note || '') : ''),
       // A failure interrupts. Blank while exporting, so the same failure again is read again.
       h('p', { className: 'sr-only', role: 'alert' }, !busy && notice && notice.danger ? notice.title + ' ' + (notice.note || '') : ''),
 
