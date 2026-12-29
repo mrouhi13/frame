@@ -228,39 +228,47 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
   -webkit-mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - var(--fade-end)), transparent);
   mask-image: linear-gradient(transparent, #000 var(--fade), #000 calc(100% - var(--fade-end)), transparent);
 }
-/* Every tool is one height, its buttons or the control in hand, so the print holds still in each and between them. */
-.tool { box-sizing: border-box; height: 140px; justify-content: center; padding-bottom: var(--space-4); }
-/* The controls as buttons: a round one (56px), its name and what it is at under it, five to the row; fewer keep their places. */
-.knobs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0 calc(-1 * var(--space-8)); }
-.knob { appearance: none; display: grid; justify-items: center; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: var(--radius-md); background: none; color: var(--ink); font: 500 12px/16px var(--font-sans); white-space: nowrap; cursor: pointer; }
-.knob__icon { display: grid; place-items: center; box-sizing: border-box; width: 56px; height: 56px; margin-bottom: var(--space-8); border: 1px solid var(--control); border-radius: var(--radius-full);
-  transition: background-color var(--dur-base) var(--ease-out), scale 150ms var(--ease-out); }
-.is-on > .knob__icon { background: var(--control); }
-.knob__at { color: var(--ink-muted); font-weight: 400; }
+/* Every tool is one height, its tiles or the control open over them, so the print holds still in each and between them. */
+.tool { box-sizing: border-box; height: 140px; justify-content: end; padding-bottom: var(--space-8); }
+/* The controls as tiles, three to the row, all in view: each its name over what it is at. */
+.knobs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 60px; gap: var(--space-8); height: 128px; }
+.knob { appearance: none; position: relative; display: grid; align-content: center; min-width: 0; margin: 0; padding: 0 var(--space-12); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-float); color: var(--ink); text-align: left; white-space: nowrap; cursor: pointer;
+  transition: background-color 150ms var(--ease-out), scale 150ms var(--ease-out); }
+.knob--wide { grid-column: span 2; }
+.knob__name { color: var(--ink-muted); font: 400 12px/16px var(--font-sans); }
+.knob__at { font: 600 15px/20px var(--font-sans); }
+.knob > .gr-icon { position: absolute; right: var(--space-8); bottom: 12px; color: var(--ink-muted); }
+.knob[aria-expanded="true"] { background: var(--control); }
 .knob[aria-disabled] { opacity: .4; cursor: default; }
-.knob:not([aria-disabled]):active > .knob__icon { scale: .95; }
-/* A control in hand: what stands beside it, its name, and the tick that goes back, over its choices. */
-.open { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; height: 44px; }
+.knob:not([aria-disabled]):active { scale: .97; }
+.knob:focus-visible { outline-offset: -2px; } /* the tool would clip it */
+/* A tile's menu, over the photo. */
+.menu-back { position: fixed; inset: 0; z-index: 10; }
+.menu { position: fixed; z-index: 11; box-sizing: border-box; width: 200px; max-height: calc(100dvh - 24px); overflow-y: auto; padding: var(--space-6) 0; border-radius: var(--radius-lg); box-shadow: 0 8px 28px rgba(0, 0, 0, .28); animation: fade-in 150ms var(--ease-out); }
+.menu__item { appearance: none; display: flex; align-items: center; gap: var(--space-8); width: 100%; height: 44px; margin: 0; padding: 0 var(--space-12); border: 0; background: none; color: var(--ink); font: 400 15px/20px var(--font-sans); text-align: left; cursor: pointer; }
+.menu__item[aria-checked="true"] { font-weight: 600; }
+.menu__item:active { background: var(--control); }
+.menu__item:focus-visible { outline-offset: -2px; }
+.menu__tick { flex: none; display: grid; width: 18px; }
+.menu__label { flex: 1; }
+.menu__item > :is(svg, .menu__paper):last-child { flex: none; color: var(--ink-muted); }
+.menu__item[aria-checked="true"] > svg:last-child { color: var(--ink); }
+.menu__paper { width: 22px; height: 22px; box-sizing: border-box; border: 1px solid var(--ink-muted); border-radius: var(--radius-full); }
+.menu__foot { padding: var(--space-6) var(--space-12); }
+.menu__foot .gr-seg__opt svg { display: block; margin: auto; }
+/* A control open over the tiles: what stands beside it, its name, and the tick that goes back, over it. */
+.card { box-sizing: border-box; height: 128px; padding: var(--space-6) var(--space-8) 0; border-radius: var(--radius-lg); }
+.open { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; height: 40px; }
 .open__name { font: 600 15px/20px var(--font-sans); }
-.open__as { color: var(--ink-muted); font: 400 12px/16px var(--font-sans); white-space: nowrap; }
 .open__side > .seg { width: 96px; }
 .open__side .gr-seg { height: var(--size-control); }
 .open__side .gr-seg__opt svg { display: block; margin: auto; }
 .open__done { appearance: none; position: relative; justify-self: end; display: grid; place-items: center; width: 40px; height: 40px; margin: 0; padding: 0; border: 0; border-radius: var(--radius-full); background: var(--inverse); color: var(--on-inverse); cursor: pointer; transition: scale 150ms var(--ease-out); }
 .open__done::after { content: ""; position: absolute; inset: -4px; }
 .open__done:active { scale: .95; }
-.open__body { position: relative; display: grid; align-content: center; height: 92px; }
+.open__body { position: relative; display: grid; align-content: center; justify-items: center; height: 78px; }
+.open__body > .ruler { width: 100%; }
 .open__body > .error { position: absolute; bottom: 0; left: 0; right: 0; text-align: center; }
-/* Choices in words: 44px, sharing the row alike, but a longer one takes what it needs; the chosen one in Ink on a springing marker. */
-.picks { position: relative; isolation: isolate; display: flex; }
-.pick { appearance: none; position: relative; z-index: 2; display: grid; flex: 1 0 0; justify-items: center; align-content: center; gap: var(--space-6); height: 44px; margin: 0; padding: 0 var(--space-6); border: 0; border-radius: var(--radius-md); background: none;
-  color: var(--ink-muted); font: 500 15px/20px var(--font-sans); white-space: nowrap; cursor: pointer; }
-.pick:has(svg) { height: 72px; }
-.pick.is-active { color: var(--ink); }
-@media (max-width: 389px) { .pick { font-size: 14px; } }
-.ruler__name { margin-right: 1ch; color: var(--ink-muted); }
-/* Blur area's names stay on one line at 375px. */
-.line .gr-seg__opt { padding: 0 var(--space-4); white-space: nowrap; }
 .tool:not(.is-current) { display: none; }
 .tool.is-current { animation: tool-in var(--dur-base) var(--ease-out); }
 /* The top edge's fade, tied to the scroll: none at the top, 24px once a row has gone under it, so the edge shows there is
@@ -295,7 +303,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
    the lines sit on the canvas. */
 .line { display: flex; align-items: center; gap: var(--space-14); min-height: 44px; }
 .line__title { flex: none; min-width: 4.5em; font: 400 13px/18px var(--font-sans); letter-spacing: .01em; }
-.line > :is(.seg, .tiles) { flex: 1; min-width: 0; }
+.line > .seg { flex: 1; min-width: 0; }
 /* A field is the line's 36px control and takes the room left; its button (Place's, Byline's) sits after it. */
 .line__field { flex: 1; min-width: 0; }
 /* A typed line's Clear: a plain × in Muted Ink at the field's trailing end while it holds words, its tap 44px. */
@@ -315,25 +323,12 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 :is(.gr-row, .line) .gr-field { min-height: var(--size-control); padding: 0; }
 /* It takes taps past the field's 36px, over its line's 44. */
 :is(.gr-row, .line) .gr-field__input { min-height: 44px; margin: -5px 0; padding: 13px var(--space-12); }
-/* Custom's ratio: one field, a side each half of its fixed colon, in its name's place. */
-.open > .ratio { width: 112px; box-sizing: border-box; min-height: var(--size-control); padding: 0; align-items: center; gap: 0; }
+/* Custom's ratio: one field, a side each half of its fixed colon, in the card. */
+.open__body > .ratio { width: 112px; box-sizing: border-box; min-height: var(--size-control); padding: 0; align-items: center; gap: 0; }
 .ratio__colon { font: 400 13px/1 var(--font-mono); color: var(--ink-muted); }
 .ratio > .gr-field__input { min-height: 44px; margin: -5px 0; padding: 13px var(--space-4); font-family: var(--font-mono); text-align: center; }
 .ratio > [aria-invalid], .ratio > [aria-invalid]::placeholder { color: var(--danger); }
-.open > .ratio { animation: fade-in var(--dur-base) var(--ease-out); }
 .found .gr-row__sub { overflow-wrap: anywhere; }
-
-/* Shapes to choose from (Layout's Shape): equal columns, each its picture alone, in Muted Ink; the
-   chosen one in Ink on a control-grey marker that springs to it, as a segment's does. No track. */
-.tiles { position: relative; isolation: isolate; min-width: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
-.tile {
-  appearance: none; position: relative; z-index: 2; display: grid; place-items: center; min-width: 0; height: 44px; margin: 0; padding: 0;
-  border: 0; border-radius: var(--radius-md); background: none; color: var(--ink-muted); cursor: pointer;
-}
-.tile svg { display: block; }
-.tile.is-active { color: var(--ink); }
-.tile-thumb { position: absolute; top: 0; left: 0; z-index: 1; pointer-events: none; border-radius: var(--radius-md); background: var(--control);
-  transition: transform 420ms var(--ease-spring), width 420ms var(--ease-spring); }
 
 /* Straighten's and Perspective's ruler: the value over a fixed ink mark, the scale sliding under it, fading out at
    both ends as a scroller's edge does. A horizontal drag is the ruler's; a vertical one still scrolls the panel. */
@@ -490,18 +485,16 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .s-foot a { color: inherit; }
 
 /* Pressed: a control presses in to 0.97 and its fill darkens a step. */
-.gr-btn, .gr-icon-btn, .tile, .pick, .gr-seg__opt, .export-btn {
+.gr-btn, .gr-icon-btn, .gr-seg__opt, .export-btn {
   transition: scale 150ms var(--ease-out), background-color 150ms var(--ease-out), border-color 150ms var(--ease-out),
     color 150ms var(--ease-out), opacity 150ms var(--ease-out);
 }
 .gr-btn:active:not(:disabled), .gr-icon-btn:active:not(:disabled), .export-btn:active:not(:disabled) { scale: .97; background-image: linear-gradient(var(--press), var(--press)); }
 .field-clear:active { scale: .97; }
-/* A tile has no fill of its own to darken: it presses in. */
-:is(.tile, .pick):active:not(:disabled) { scale: .97; }
 /* Under a pointer that hovers (a mouse, a trackpad), a muted choice comes up to Ink, as Clear does; a chosen one is Ink
    already, and a dimmed one takes no hover. */
 @media (hover: hover) {
-  :is(.tabbar > button:not([data-on]), .tile, .pick, .seg .gr-seg__opt, .field-clear):hover { color: var(--ink); }
+  :is(.tabbar > button:not([data-on]), .seg .gr-seg__opt, .field-clear):hover { color: var(--ink); }
 }
 
 /* Segmented control: equal segments, the selected one a marker that springs to the new choice. */
@@ -579,7 +572,6 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
   .is-empty .stage { margin-right: var(--gutter); }
   .panel { max-width: none; min-height: 0; grid-template-rows: minmax(0, 1fr); padding: var(--space-16) var(--gutter) var(--space-12) 0; }
   .tool { align-self: end; max-height: 100%; margin: 0; padding-inline: 0; }
-  .knobs { margin: 0; }
   .dock { max-width: none; padding-left: 0; }
 }
 /* Preview: the output alone, as large as the screen allows inside the safe areas. A tap anywhere (its hint line too) or Esc leaves it.
@@ -634,10 +626,11 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
    that fits it is under a pixel from round. Safari doesn't draw corner-shape yet, so an iPhone shows round corners until
    it does. */
 @supports (corner-shape: squircle) {
-  .gr-group, .drop, .sheet, .tile, .tile-thumb { corner-shape: squircle; }
+  .gr-group, .drop, .sheet, .knob, .menu, .card { corner-shape: squircle; }
   .gr-group { border-radius: calc(var(--radius-lg) * 1.81); }
   .drop, .sheet { border-radius: calc(var(--radius-sheet) * 1.81); }
-  .tile, .tile-thumb { border-radius: calc(var(--radius-md) * 1.81); }
+  .knob { border-radius: calc(var(--radius-md) * 1.81); }
+  .menu, .card { border-radius: calc(var(--radius-lg) * 1.81); }
   @media (min-width: 740px), (min-width: 560px) and (orientation: landscape) {
     .sheet { border-radius: calc(var(--radius-lg) * 1.81); }
   }

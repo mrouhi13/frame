@@ -1,5 +1,5 @@
 // Frame: the app screen, built from the GR III components (window.GR3) and its own shell (dock, sheet, notice).
-(globalThis.BUILD ||= []).push(92);
+(globalThis.BUILD ||= []).push(93);
 (function () {
   'use strict';
   // For a minute after a deploy the host can answer with files of two (seen twice, December 2026: a new app.js over the old
@@ -190,21 +190,11 @@
     pixels: 'M3 5h11|M12 7l2-2l-2-2|M5 3 3 5l2 2|M19 10v11|M17 19l2 2l2-2|M21 12l-2-2l-2 2|M5 10h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z',
     rotate: 'M12 9h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z|M14 4h-2a7 7 0 0 0-7 7v1.5|M2.5 10l2.5 2.5l2.5-2.5',
     flip: 'M12 3v18|M16 7v10h5l-5-10z|M8 7v10H3l5-10z',
-    // Reset angle and Straighten: a tilted frame across a level line.
+    // Reset angle: a tilted frame across a level line.
     angle: 'M4.1 8.6l13.7-2.9l2.1 9.7l-13.7 2.9z|M2 12h3|M19 12h3',
-    ratio: 'M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z|M7 12V9h3|M17 12v3h-3',
-    perspective: 'M8 5h8l4 14H4z',
     slices: 'M4 5h4v14H4z|M10 5h4v14h-4z|M16 5h4v14h-4z',
-    cut: 'M4 5h16v14H4z|M12 5v14',
     photo: 'M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z|M4 16l4.5-4.5l4 4l2.5-2.5l5 5|M15 8.5h.01',
-    shape: 'M4 4h16v16H4z|M9 7h6v10H9z',
-    border: 'M4 4h16v16H4z|M8 8h8v8H8z',
-    colour: 'M12 3c4 4.8 6 7.6 6 11a6 6 0 0 1-12 0c0-3.4 2-6.2 6-11z',
-    corners: 'M4 20V12a8 8 0 0 1 8-8h8',
-    blur: 'M3 8h11|M6 12h15|M3 16h11',
-    glow: 'M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0|M12 2.5v2|M12 19.5v2|M2.5 12h2|M19.5 12h2|M5.3 5.3l1.4 1.4|M17.3 17.3l1.4 1.4|M5.3 18.700l1.4-1.4|M17.3 6.700l1.4-1.4',
-    halation: 'M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0|M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0',
-    grain: 'M6 6h.01|M12 5h.01|M18 7h.01|M8 11h.01|M15 11h.01|M5 16h.01|M11 16h.01|M18 15h.01|M14 20h.01|M8 20h.01',
+    updown: 'M8 10l4-4l4 4|M8 14l4 4l4-4',
     done: 'M5 12.5l4.5 4.5L19 7.5',
     download: 'M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2|M7 11l5 5l5-5|M12 4v12',
     metering: 'M12 12m-.5 0a.5 .5 0 1 0 1 0a.5 .5 0 1 0-1 0|M4 8V6a2 2 0 0 1 2-2h2|M4 16v2a2 2 0 0 0 2 2h2|M16 4h2a2 2 0 0 1 2 2v2|M16 20h2a2 2 0 0 0 2-2v-2',
@@ -423,7 +413,7 @@
   // Slices' is the same in whole steps (step 1): the strip follows the finger between them and settles on the step it is
   // nearest, `px` a unit apart, a number under each; a double tap goes back to `home`.
   const PX = 8;
-  function Ruler({ label, name, value, max, min = -max, step = 0.1, px = PX, home = 0, unit = '°', onChange, onHold = () => {}, off }) {
+  function Ruler({ label, value, max, min = -max, step = 0.1, px = PX, home = 0, unit = '°', onChange, onHold = () => {}, off }) {
     const whole = step === 1, [slid, setSlid] = useState(null); // where a finger has the strip, between whole steps
     const drag = useRef(null), raf = useRef(0), next = useRef(value), tapped = useRef(0);
     const [held, setHeld] = useState(false);
@@ -476,7 +466,7 @@
       'aria-label': label, 'aria-valuemin': min, 'aria-valuemax': max, 'aria-valuenow': value, 'aria-valuetext': shown.replace('−', 'minus ').replace('°', ' degrees'),
       onPointerDown: onPointer, onPointerMove: onPointer, onPointerUp: onPointer, onPointerCancel: onPointer, onLostPointerCapture: onPointer, onKeyDown: onKey,
     },
-      h('span', { className: 'ruler__value mono', 'aria-hidden': true }, name && h('span', { className: 'ruler__name' }, name), shown),
+      h('span', { className: 'ruler__value mono', 'aria-hidden': true }, shown),
       h('div', { className: 'ruler__track', 'aria-hidden': true },
         h('svg', { className: 'ruler__scale', width: n * px + 1, height: 32, style: { transform: 'translateX(' + -((slid === null ? value : slid) - min) * px + 'px)' } }, ticks),
         h('span', { className: 'ruler__mark' })));
@@ -492,43 +482,41 @@
   }
   // Two shapes (width to height) alike to the eye, within half a percent.
   const alike = (a, b) => Math.abs(a / b - 1) < 0.005;
-  // Shapes to choose from (a crop ratio, Shape): each its glyph alone (its name for VoiceOver), the chosen one on a marker
-  // that springs to it, as Seg's does.
-  function Tiles({ label, value, onChange, items }) {
+  // A tool's controls as tiles, each its name over what it is at. off dims one that has nothing to act on.
+  const Knobs = ({ label, items, open, onPick }) => h('div', { className: 'knobs', role: 'group', 'aria-label': label }, items.map((it) => h('button', {
+    key: it.id, type: 'button', 'data-knob': it.id, className: 'knob' + (it.wide ? ' knob--wide' : ''), 'aria-label': (it.full || it.name) + ', ' + it.at, 'aria-disabled': it.off || undefined,
+    'aria-haspopup': it.options ? 'menu' : undefined, 'aria-expanded': it.options ? open === it.id : undefined, onClick: (e) => it.off || onPick(it, e),
+  }, h('span', { className: 'knob__name' }, it.name), h('span', { className: 'knob__at' }, it.at), !it.act && h(Ico, { name: 'updown', size: 16 }))));
+  // A tile's menu, over the photo by its tile: its choices, the chosen one ticked, each with its picture where it has one. A
+  // choice, a tap elsewhere or Esc closes it. foot: what sits under them.
+  function Menu({ at, label, value, options, foot, onChange, onClose }) {
     const ref = useRef(null);
-    useMarker(ref, value, '.tile.is-active');
-    useRadios(ref);
-    return h('div', { ref, className: 'tiles', role: 'radiogroup', 'aria-label': label, onKeyDown: arrows },
-      h('span', { className: 'marker tile-thumb', 'aria-hidden': true }),
-      items.map((it) => h('button', {
-        key: it.id, type: 'button', role: 'radio', 'aria-checked': it.id === value, className: 'tile' + (it.id === value ? ' is-active' : ''), 'aria-label': it.label, title: it.label, onClick: () => onChange(it.id),
-      }, it.glyph)));
-  }
-  // A tool's controls, each a round button over its name and what it is at, filled in once it is on. off dims one that has
-  // nothing to act on.
-  const Buttons = ({ label, items, onPick }) => h('div', { className: 'knobs', role: 'group', 'aria-label': label }, items.map((it) => h('button', {
-    key: it.id, type: 'button', 'data-knob': it.id, className: 'knob' + (it.on ? ' is-on' : ''), 'aria-label': (it.full || it.name) + ', ' + it.at, 'aria-disabled': it.off || undefined,
-    onClick: (e) => it.off || onPick(it.id, e),
-  }, h('span', { className: 'knob__icon' }, h(Ico, { name: it.icon, size: 24 })), h('span', { className: 'knob__name' }, it.name), h('span', { className: 'knob__at' }, it.at))));
-  // The choices of the control that is open, in words (with an icon over them, when they have one), the chosen one on a marker
-  // that springs to it.
-  function Picks({ label, value, onChange, options }) {
-    const ref = useRef(null);
-    useMarker(ref, value, '.pick.is-active');
-    useRadios(ref);
-    return h('div', { ref, className: 'picks', role: 'radiogroup', 'aria-label': label, onKeyDown: arrows },
-      h('span', { className: 'marker tile-thumb', 'aria-hidden': true }),
-      options.map((o) => h('button', {
-        key: o.id, type: 'button', role: 'radio', 'aria-checked': o.id === value, className: 'pick' + (o.id === value ? ' is-active' : ''), onClick: () => onChange(o.id),
-      }, o.icon && h(Ico, { name: o.icon, size: 24 }), o.label)));
+    useLayoutEffect(() => {
+      const m = ref.current, place = () => {
+        const t = document.querySelector('.tool.is-current [data-knob="' + at + '"]').getBoundingClientRect();
+        m.style.left = Math.max(12, Math.min(t.left, innerWidth - m.offsetWidth - 12)) + 'px';
+        m.style.top = Math.max(12, t.top - 8 - m.offsetHeight) + 'px';
+      };
+      place();
+      addEventListener('resize', place);
+      return () => removeEventListener('resize', place);
+    }, [at]);
+    const onKey = (e) => {
+      const all = [...ref.current.querySelectorAll('[role=menuitemradio]')], i = all.indexOf(document.activeElement);
+      const to = { ArrowDown: i + 1, ArrowUp: i < 0 ? all.length - 1 : i - 1, Home: 0, End: all.length - 1 }[e.key];
+      if (to !== undefined && !(foot && document.activeElement.closest('.menu__foot'))) { e.preventDefault(); all[(to + all.length) % all.length].focus(); }
+    };
+    return h(React.Fragment, null,
+      h('div', { className: 'menu-back', onClick: onClose }),
+      h('div', { ref, className: 'menu float', onKeyDown: onKey },
+        h('div', { role: 'menu', 'aria-label': label }, options.map((o) => h('button', {
+          key: o.id, type: 'button', role: 'menuitemradio', 'aria-checked': o.id === value, className: 'menu__item', onClick: (e) => onChange(o.id, e),
+        }, h('span', { className: 'menu__tick' }, o.id === value && h(Ico, { name: 'done', size: 18 })), h('span', { className: 'menu__label' }, o.label), o.glyph))),
+        foot && h('div', { className: 'menu__foot' }, foot)));
   }
   // The box's way round: upright or lying, drawn as the shape.
   const Way = ({ tall }) => h('svg', { width: 20, height: 20, viewBox: '0 0 20 20', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, role: 'img', 'aria-label': tall ? 'Portrait' : 'Landscape' },
     h('rect', tall ? { x: 5.75, y: 2.75, width: 8.5, height: 14.5, rx: 1.5 } : { x: 2.75, y: 5.75, width: 14.5, height: 8.5, rx: 1.5 }));
-
-  // Perspective's two ways, drawn as what each leans: the sides (vertical) or the top and bottom (horizontal).
-  const Lean = ({ up }) => h('svg', { width: 20, height: 20, viewBox: '0 0 20 20', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinejoin: 'round', role: 'img', 'aria-label': up ? 'Vertical' : 'Horizontal' },
-    h('path', { d: up ? 'M6.5 4h7l3.5 12H3z' : 'M4 6.5v7L16 17V3z' }));
 
   // The whole turned photo, on a ctx at its pixels: the corrected copy when it is warped (shot), else the preview turned;
   // in black and white with bw (F.BW's), as the print. Motion blur, Highlight diffusion, Halation and Grain stay the print's: a crop is
@@ -701,7 +689,7 @@
     const streakCache = useRef({ key: '', cv: null }); // the blurred preview (streaked, below)
     const glowCache = useRef({}); // the photo's glow and halation (glows, below)
     if (!shotCache.current) shotCache.current = { key: '', cv: document.createElement('canvas') };
-    const [knob, setKnob] = useState(null); // the tool's control in hand, over the whole panel; none shows its buttons
+    const [knob, setKnob] = useState(null); // the tile whose menu, or whose control over the tiles, is open
     const [mode, setMode] = useState('crop'); // Crop's: the box's ratio (crop), or the angle the ruler sets (a, v, hz)
     const [levelling, setLevelling] = useState(false); // a ruler held: the crop view's finer grid
     const easeNext = () => { ease.current = true; requestAnimationFrame(() => { ease.current = false; }); };
@@ -1478,23 +1466,35 @@
     }, [photo, key, size]);
     // What a choice brings into its tool (a Style's groups, a mode's control) fades in where it stands; nothing moves.
     const enter = (sel) => still() || document.querySelectorAll(sel).forEach((n) => n.animate([{ opacity: 0, offset: 0 }], { duration: dur('base'), easing: curve('out') }));
-    // A tool's button opens its control over the whole panel, the buttons gone until its tick (the owner's choice of three,
-    // December 2026). Rotate and Flip act at once. From the keyboard, focus goes in and comes back.
-    const pickKnob = (id, e) => {
-      if (id === 'left' || id === 'flipH') return reposeBy(id);
-      const angle = id === 'a' || id === 'v';
+    // A tile opens its menu, or its control over the tiles until its tick (a ruler, Custom's two sides: what a menu can't hold).
+    // Rotate and Flip act at once. From the keyboard, focus goes in and comes back.
+    const pickKnob = (it, e) => {
+      if (it.act) return it.act();
+      const angle = it.id in LIMIT;
       if (angle) easeNext();
-      ReactDOM.flushSync(() => { setKnob(id); if (angle) setMode(id === 'v' && pose.hz && !pose.v ? 'hz' : id); });
-      enter('.tool.is-current > *');
-      if (!e.detail) document.querySelector('.tool.is-current :is([aria-checked="true"], .ruler)').focus();
+      ReactDOM.flushSync(() => { setKnob(it.id); if (angle) setMode(it.id); });
+      if (!it.options) enter('.tool.is-current > *');
+      if (!e.detail) document.querySelector(it.options ? '.menu [aria-checked="true"]' : '.tool.is-current :is(.ruler, input)').focus();
     };
     const closeKnob = (e) => {
-      const id = knob;
+      const id = knob === 'custom' ? 'ratio' : knob, card = !document.querySelector('.menu');
       if (near) easeNext();
       ReactDOM.flushSync(() => { setKnob(null); setMode('crop'); setTyping(false); if (customBad) set('custom', lastCustom.current); });
-      enter('.tool.is-current > *');
-      if (!e.detail) document.querySelector('.tool.is-current [data-knob="' + id + '"]').focus();
+      if (card) enter('.tool.is-current > *');
+      if (e && !e.detail) document.querySelector('.tool.is-current [data-knob="' + id + '"]').focus();
     };
+    // Custom goes on to its two sides; any other choice closes the menu.
+    const chooseIn = (it) => (id, e) => {
+      if (id === 'custom') { ReactDOM.flushSync(() => setKnob('custom')); enter('.tool.is-current > *'); } else closeKnob(e);
+      if (id !== it.value) it.onChange(id);
+    };
+    // Esc closes what is open (off a tile, focus stays where it was).
+    useEffect(() => {
+      if (!knob) return;
+      const esc = (e) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); closeKnob({ detail: 0 }); } };
+      addEventListener('keydown', esc);
+      return () => removeEventListener('keydown', esc);
+    });
     // The tab asked for last, so a finger scrubbing across the tab bar asks for each tab once.
     const asked = useRef(tab);
     useLayoutEffect(() => { asked.current = tab; }, [tab]);
@@ -1670,57 +1670,46 @@
     const outSize = !photo ? '' : sliced ? dots('Output ' + parts[0].w + ' × ' + parts[0].h + ' each', F.ratioName(parts[0].w, parts[0].h)) : dots('Output ' + L.W + ' × ' + L.H, F.ratioName(L.W, L.H));
     const face = photo ? sheetFor : 'settings', forExport = face === 'export'; // Export and Photo info need a photo
     const tool = (id, ...children) => h('section', { key: id, className: 'tool tool--' + id + (tab === id ? ' is-current' : ''), 'aria-label': TOOLS.find((t) => t.id === id).label }, ...children);
-    // The tools are bare lines on the canvas: a title, then its control.
-    const title = (t) => h('span', { className: 'line__title' }, t);
-    // The tools' controls, a button each: id, icon, name, what it is at, whether it is on, and what it opens (body; side: what
-    // stands before its name there). Layout's change with its Style; Photo only has Export as alone.
-    const words = (label, value, onChange, options) => h(Picks, { label, value, onChange, options });
+    // The tools' controls, a tile each: id, name, what it is at, and its menu (value, options, onChange) or its control (body).
+    // Layout's change with its Style; Photo only has Export as alone.
     const stepped = (id, name, k, names, off) => {
       const options = steps(DEFAULTS[k], names), value = off ? options[0].id : String(opts[k]);
-      return { id, icon: id, name, at: options.find((o) => o.id === value).label, on: value !== options[0].id, off, body: words(name, value, (v) => { easeNext(); set(k, +v); }, options) };
+      return { id, name, at: options.find((o) => o.id === value).label, off, value, options, onChange: (v) => { easeNext(); set(k, +v); } };
     };
-    const STYLES = [{ id: 'frame', label: 'Frame', icon: 'frame' }, { id: 'slice', label: 'Slice', icon: 'slices' }, { id: 'none', label: 'Photo only', icon: 'photo' }], style = STYLES.find((o) => o.id === look);
+    const shaped = (id, ratio, inner) => ({ id, label: id === 'off' ? 'Off' : id, glyph: h(Glyph, { ratio: id === 'off' ? ratio : id.split(':').reduce((a, b) => a / b), inner }) });
+    const STYLES = [['frame', 'Frame', 'frame'], ['slice', 'Slice', 'slices'], ['none', 'Photo only', 'photo']].map(([id, label, icon]) => ({ id, label, glyph: h(Ico, { name: icon, size: 24 }) }));
     const layout = !photo ? [] : [
-      // What the post is, its Style: called Export as, so it says what the choice does.
-      { id: 'style', icon: style.icon, name: 'Export as', at: style.label, on: true, body: words('Export as', look, (v) => { if (v !== look) travel(() => setLook(v)); }, STYLES) },
+      // What the post is, its Style: called Export as, so it says what the choice does, and always in view.
+      { id: 'style', name: 'Export as', wide: true, at: STYLES.find((o) => o.id === look).label, value: look, options: STYLES, onChange: (v) => travel(() => setLook(v)) },
     ].concat(look === 'none' ? [] : look === 'frame' ? [
       // Shape: what is posted. The paper grows to it, drawn as paper round the photo; Off follows the crop. Slices
       // have their own, each image drawn alone; Photo only is the crop itself, so it has none.
-      { id: 'shape', icon: 'shape', name: 'Shape', at: fit === 'off' ? 'Off' : fit, on: fit !== 'off', body: h(Tiles, {
-        label: 'Shape of the frame', value: fit, onChange: (id) => { easeNext(); set('fit', id); },
-        items: FITS.filter(offered).map((id) => ({ id, label: id === 'off' ? 'Off' : id, glyph: h(Glyph, { ratio: id === 'off' ? rect.w / rect.h : id.split(':').reduce((a, b) => a / b), inner: rect.w / rect.h }) })),
-      }) },
+      { id: 'shape', name: 'Shape', at: fit === 'off' ? 'Off' : fit, value: fit, options: FITS.filter(offered).map((id) => shaped(id, rect.w / rect.h, rect.w / rect.h)), onChange: (id) => { easeNext(); set('fit', id); } },
       stepped('border', 'Border', 'border', ['None', 'Thin', 'Medium', 'Thick']),
-      // The paper's colour by its name (the print above shows it); nothing to colour while the photo has nothing around it.
-      { id: 'colour', icon: 'colour', name: 'Colour', at: PAPERS.find(([id]) => id === opts.paper)[1], on: !bare, off: bare, body: words('Paper colour', opts.paper, (v) => set('paper', v), PAPERS.map(([id, label]) => ({ id, label }))) },
+      // The paper's colour; nothing to colour while the photo has nothing around it.
+      { id: 'colour', name: 'Colour', at: PAPERS.find(([id]) => id === opts.paper)[1], off: bare, value: opts.paper, onChange: (v) => set('paper', v),
+        options: PAPERS.map(([id, label]) => ({ id, label, glyph: h('span', { className: 'menu__paper', style: { background: F.PAPERS[id].bg } }) })) },
       // Without a border the photo's corners stay square (layout() in frame.js), so Corners reads Square and takes no taps.
       stepped('corners', 'Corners', 'radius', ['Square', 'Small', 'Medium', 'Large'], !opts.border),
     ] : [
       // The photo alone, cut into columns side by side: a carousel's cut.
-      { id: 'shape', icon: 'shape', name: 'Shape', at: shape || 'Off', on: !!shape, body: h(Tiles, {
-        label: 'Shape of each image', value: shape || 'off', onChange: (id) => { easeNext(); setSlice((c) => Object.assign({}, c, { shape: id === 'off' ? '' : id, at: 0.5 })); },
-        items: [{ id: 'off', label: 'Off', glyph: h(Glyph, { ratio: cropped.w / cols / cropped.h }) }].concat(SHAPES.filter((x) => offered(x.join(':'))).map(([w, ht]) => ({ id: w + ':' + ht, label: w + ':' + ht, glyph: h(Glyph, { ratio: w / ht }) }))),
-      }) },
-      { id: 'slices', icon: 'cut', name: 'Slices', at: String(cols), on: true, body: h(Ruler, {
+      { id: 'shape', name: 'Shape', at: shape || 'Off', value: shape || 'off', options: ['off'].concat(SHAPES.map((x) => x.join(':')).filter(offered)).map((id) => shaped(id, cropped.w / cols / cropped.h)),
+        onChange: (id) => { easeNext(); setSlice((c) => Object.assign({}, c, { shape: id === 'off' ? '' : id, at: 0.5 })); } },
+      { id: 'slices', name: 'Slices', at: String(cols), body: h(Ruler, {
         label: 'Slices', unit: '', min: 2, max: 20, step: 1, px: 28, home: F.slicesFor(cropped.w / cropped.h), value: cols, onChange: (v) => setSlice((c) => Object.assign({}, c, { cols: v })),
       }) },
     ]);
-    // Over any other of Layout's controls, what will be exported still stands in words.
-    layout.slice(1).forEach((c) => { c.side = h('span', { className: 'open__as' }, 'Export as ' + style.label); });
-    // Edit's filters, in the owner's order: id, icon, name (short, where its own doesn't fit under a button), value, its setter
-    // and its steps, the first of them none of it. A new one is a line here.
+    // Edit's filters, in the owner's order: id, name, value, its setter and its steps, the first of them none of it, and its
+    // whole name for a screen reader where that is longer. A new one is a line here. Last, what Motion blur blurs, dimmed while
+    // there is no blur.
     const looks = [
-      ['blur', 'blur', 'Motion blur', blur, setBlur, BLURS],
-      ['hdf', 'glow', 'Diffusion', hdf, setHdf, HDFS, 'Highlight diffusion'],
-      ['halation', 'halation', 'Halation', halation, setHalation, HALATIONS],
-      ['grain', 'grain', 'Grain', grain, setGrain, GRAINS],
-      ['bw', 'contrast', 'Mono', bw, setBw, BWS, 'Black and white'],
-    ].map(([id, icon, name, value, onChange, steps, full = name]) => ({ id, icon, name, full, at: steps.find(([k]) => k === value)[1], on: value !== steps[0][0], body: words(full, value, onChange, steps.map(([k, label]) => ({ id: k, label }))) }));
-    // Motion blur has one line more, what it blurs, dimmed while there is no blur.
-    looks[0].body = h(React.Fragment, null, looks[0].body, h('div', { className: 'line' }, title('Blur area'), h(Seg, {
-      label: 'Blur area', off: blur === 'none', value: area, onChange: setArea,
-      options: [['all', 'All'], ['back', 'Background'], ['subject', 'Subject']].map(([id, label]) => ({ id, label: finding && id === area ? 'Finding…' : label })),
-    })));
+      ['blur', 'Motion blur', blur, setBlur, BLURS],
+      ['hdf', 'Diffusion', hdf, setHdf, HDFS, 'Highlight diffusion'],
+      ['halation', 'Halation', halation, setHalation, HALATIONS],
+      ['grain', 'Grain', grain, setGrain, GRAINS],
+      ['bw', 'Black and white', bw, setBw, BWS],
+      ['area', 'Blur area', area, setArea, [['all', 'All'], ['back', 'Background'], ['subject', 'Subject']]],
+    ].map(([id, name, value, onChange, steps, full]) => ({ id, name, full, value, onChange, options: steps.map(([k, label]) => ({ id: k, label })), at: id === 'area' && finding ? 'Finding…' : steps.find(([k]) => k === value)[1], off: id === 'area' && blur === 'none' }));
     // Words to print (Settings' credit): typed, at most `max` characters, and empty prints nothing; Persian runs
     // right to left as it's typed. Clear sits in the field while it holds any; from the keyboard, focus goes back to it.
     // Credit's words, for a network (social) or none: empty is "@" for one, and a lone "@" is empty for none.
@@ -1790,31 +1779,29 @@
       if (v === way || !turnable) return;
       if (crop.ratio === 'custom') { setCropTo(centre()); set('custom', [opts.custom[1], opts.custom[0]]); } else setCropTo(Object.assign({ portrait: v === 'tall' }, centre()));
     };
-    const ruler = (label, name) => h(Ruler, {
-      key: mode, label, name, off: !warps, value: pose[mode], max: LIMIT[mode], onHold: setLevelling, onChange: (v) => setPose((p) => Object.assign({}, p, { [mode]: v })),
+    const ruler = (label) => h(Ruler, {
+      key: mode, label, off: !warps, value: pose[mode], max: LIMIT[mode], onHold: setLevelling, onChange: (v) => setPose((p) => Object.assign({}, p, { [mode]: v })),
     });
     // Crop's: the box's ratio, what turns the photo (at once), and its angles, each on the ruler. The preset that is the
-    // photo's own ratio is Original again, so it shows only while chosen.
+    // photo's own ratio is Original again, so it shows only while chosen. The box's way round is under the ratios, and beside
+    // Custom's two sides.
     const deg = (v) => (v < 0 ? '−' : '') + Math.abs(v) + '°';
     const ratios = pic ? [{ id: 'orig', label: 'Original' }].concat(presets.filter((r) => r.id === crop.ratio || !alike(r.value, pic.W / pic.H)).map((r) => ({ id: r.id, label: r.label })), [{ id: 'custom', label: 'Custom' }]) : [];
+    const ways = h(Seg, { label: 'Orientation', off: !turnable, value: way, onChange: turn, options: [{ id: 'tall', label: h(Way, { tall: true }) }, { id: 'wide', label: h(Way, {}) }] });
     const cropping = !pic ? [] : [
-      { id: 'ratio', icon: 'ratio', name: 'Ratio', at: crop.ratio === 'custom' && !customBad ? opts.custom.join(':') : ratios.find((r) => r.id === crop.ratio).label, on: crop.ratio !== 'orig',
-        side: h(Seg, { label: 'Orientation', off: !turnable, value: way, onChange: turn, options: [{ id: 'tall', label: h(Way, { tall: true }) }, { id: 'wide', label: h(Way, {}) }] }),
-        // Custom's two sides, one field round a fixed colon, in the name's place. Coming to a side selects it, so typing
-        // replaces it; Enter or a colon typed in the width goes on to the height (iOS's number keys have neither: its arrows,
-        // or a tap, do).
-        head: crop.ratio === 'custom' && h('div', { className: 'ratio gr-field' + (customBad ? ' gr-field--error' : ''), onFocus: (e) => { setTyping(true); e.target.select(); }, onBlur: (e) => setTyping(e.currentTarget.contains(e.relatedTarget)) },
-          side(0, 'Ratio width', 'W'), h('span', { className: 'ratio__colon', 'aria-hidden': true }, ':'), side(1, 'Ratio height', 'H')),
-        body: h(React.Fragment, null, words('Crop ratio', crop.ratio, (id) => setCropTo(Object.assign({ ratio: id }, centre())), ratios),
-          customBad && !typing && h('p', { id: 'ratio-error', className: 'gr-fineprint error', role: 'alert' }, 'Use two numbers above 0, like 4 and 3.')) },
-      { id: 'left', icon: 'rotate', name: 'Rotate', full: 'Rotate left', at: ['0°', '90°', '180°', '−90°'][pose.q], on: pose.q > 0 },
-      { id: 'flipH', icon: 'flip', name: 'Flip', full: 'Flip horizontally', at: pose.flip ? 'On' : 'Off', on: pose.flip },
-      { id: 'a', icon: 'angle', name: 'Straighten', at: deg(pose.a), on: pose.a !== 0, body: ruler('Straighten') },
-      // Perspective: one ruler, and which way it leans the photo.
-      { id: 'v', icon: 'perspective', name: 'Perspective', at: pose.v && pose.hz ? deg(pose.v) + ' ' + deg(pose.hz) : deg(pose.v || pose.hz), on: pose.v !== 0 || pose.hz !== 0,
-        side: h(Seg, { label: 'Perspective', off: !warps, value: mode, onChange: setMode, options: [{ id: 'v', label: h(Lean, { up: true }) }, { id: 'hz', label: h(Lean, {}) }] }),
-        body: ruler(mode === 'v' ? 'Vertical perspective' : 'Horizontal perspective', mode === 'v' ? 'Vertical' : 'Horizontal') },
+      { id: 'ratio', name: 'Ratio', at: crop.ratio === 'custom' && !customBad ? opts.custom.join(':') : ratios.find((r) => r.id === crop.ratio).label, value: crop.ratio, options: ratios, foot: ways, onChange: (id) => setCropTo(Object.assign({ ratio: id }, centre())) },
+      { id: 'left', name: 'Rotate', full: 'Rotate left', at: ['0°', '90°', '180°', '−90°'][pose.q], act: () => reposeBy('left') },
+      { id: 'flipH', name: 'Flip', full: 'Flip horizontally', at: pose.flip ? 'On' : 'Off', act: () => reposeBy('flipH') },
+      { id: 'a', name: 'Straighten', at: deg(pose.a), body: ruler('Straighten') },
+      { id: 'v', name: 'Vertical', full: 'Vertical perspective', at: deg(pose.v), body: ruler('Vertical perspective') },
+      { id: 'hz', name: 'Horizontal', full: 'Horizontal perspective', at: deg(pose.hz), body: ruler('Horizontal perspective') },
     ];
+    // Custom's two sides, one field round a fixed colon. Coming to a side selects it, so typing replaces it; Enter or a colon
+    // typed in the width goes on to the height (iOS's number keys have neither: its arrows, or a tap, do).
+    const customCard = { id: 'custom', name: 'Custom', side: ways, body: h(React.Fragment, null,
+      h('div', { className: 'ratio gr-field' + (customBad ? ' gr-field--error' : ''), onFocus: (e) => { setTyping(true); e.target.select(); }, onBlur: (e) => setTyping(e.currentTarget.contains(e.relatedTarget)) },
+        side(0, 'Ratio width', 'W'), h('span', { className: 'ratio__colon', 'aria-hidden': true }, ':'), side(1, 'Ratio height', 'H')),
+      customBad && !typing && h('p', { id: 'ratio-error', className: 'gr-fineprint error', role: 'alert' }, 'Use two numbers above 0, like 4 and 3.')) };
     // A quarter turn to the left, or a flip across (how: F.repose's; three turns make a right one, a flip and two turns
     // an upside-down one), the box turning with the photo so it holds what it held, and Straighten and Perspective with
     // it. Whole pixels move, none is resampled.
@@ -1933,17 +1920,20 @@
 
       editing && typeLayer(),
       photo && h('div', { className: 'panel' },
-        // Every tool the same way (the owner's choice, December 2026): its controls as big buttons, or the one in hand over the
-        // whole panel, its name and a tick over its choices. One height, so the print holds still.
+        // Every tool the same way (the owner's idea to try, December 2026): its controls as tiles, all in view with what each is
+        // at; a ruler or Custom's sides open over them. One height, so the print holds still.
         [['crop', cropping], ['frame', layout], ['edit', looks]].map(([id, items]) => {
-          const it = tab === id && items.find((c) => c.id === knob);
-          return tool(id, it ? [
-            h('div', { key: it.id, className: 'open', role: 'group', 'aria-label': it.full || it.name },
-              h('div', { className: 'open__side' }, it.side), it.head || h('span', { className: 'open__name' }, it.full || it.name),
+          const it = tab === id && (knob === 'custom' ? customCard : items.find((c) => c.id === knob && c.body));
+          return tool(id, it ? h('div', { key: it.id, className: 'card float', role: 'group', 'aria-label': it.full || it.name },
+            h('div', { className: 'open' }, h('div', { className: 'open__side' }, it.side), h('span', { className: 'open__name' }, it.full || it.name),
               h('button', { type: 'button', className: 'open__done', 'aria-label': 'Done', title: 'Done', onClick: closeKnob }, h(Ico, { name: 'done', size: 22 }))),
-            h('div', { key: it.id + '-body', className: 'open__body' }, it.body),
-          ] : h(Buttons, { label: TOOLS.find((t) => t.id === id).label, items, onPick: pickKnob }));
-        })),
+            h('div', { className: 'open__body' }, it.body))
+            : h(Knobs, { label: TOOLS.find((t) => t.id === id).label, items, open: knob, onPick: pickKnob }));
+        }),
+        // Its menu, outside the tool, whose edges would cut it.
+        [cropping, layout, looks][TOOLS.findIndex((t) => t.id === tab)].filter((c) => c.id === knob && c.options).map((it) => h(Menu, {
+          key: it.id, at: it.id, label: it.full || it.name, value: it.value, options: it.options, foot: it.foot, onChange: chooseIn(it), onClose: closeKnob,
+        }))),
 
       // The tab bar: the tools in a floating pill, the current one an inverse pill with its name; then
       // Export, the one way out: it opens the Export sheet; once iOS wants a fresh tap, it shares the files waiting at once.
