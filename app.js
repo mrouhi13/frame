@@ -1,5 +1,5 @@
 // Frame: the app screen, built from the GR III components (window.GR3) and its own shell (dock, sheet, notice).
-(globalThis.BUILD ||= []).push(95);
+(globalThis.BUILD ||= []).push(96);
 (function () {
   'use strict';
   // For a minute after a deploy the host can answer with files of two (seen twice, December 2026: a new app.js over the old
@@ -481,6 +481,25 @@
       inner && h('rect', { x: 14 - iw / 2, y: 14 - ih / 2, width: iw, height: ih, rx: 1, fill: 'currentColor' }));
   }
   // Two shapes (width to height) alike to the eye, within half a percent.
+  // A control's step i drawn, for its menu, in Glyph's box and line: what the step does, more with each. A new one is a line here.
+  const dot = (cx, cy, r, more) => h('circle', { key: cx + ' ' + cy + ' ' + r, cx, cy, r, fill: 'currentColor', stroke: 'none', ...more });
+  const rays = (...at) => h('path', { key: 'rays', d: at.map(([x, y, w]) => 'M' + x + ' ' + y + 'h' + w).join('') }); // level streaks
+  const square = (rx) => h('rect', { key: 'square', x: 3, y: 3, width: 22, height: 22, rx });
+  const SPECKS = [[9, 9], [18, 8], [13, 14], [20, 15], [8, 19], [16, 20], [14, 8], [8, 14], [21, 20], [20, 11], [12, 20], [17, 16]];
+  const STEP = {
+    border: (i) => [square(2), h('rect', { key: 'photo', x: 3 + 2 * i, y: 3 + 2 * i, width: 22 - 4 * i, height: 22 - 4 * i, rx: 1, fill: 'currentColor', stroke: 'none' })],
+    corners: (i) => square([0, 3, 6, 9][i]),
+    blur: (i) => i ? [dot(19, 14, 5), rays([15 - 4 * i, 10.5, 4 * i - 2], [14 - 4 * i, 14, 4 * i - 2], [15 - 4 * i, 17.5, 4 * i - 2])] : dot(14, 14, 5),
+    // All: streaks across; Background: round a still subject; Subject: its own, in a still photo.
+    area: (i) => [[rays([3, 5, 22], [3, 9.5, 22], [3, 14, 22], [3, 18.5, 22], [3, 23, 22])],
+      [rays([3, 5, 22], [3, 9.5, 4], [21, 9.5, 4], [3, 14, 3], [22, 14, 3], [3, 18.5, 4], [21, 18.5, 4], [3, 23, 22]), dot(14, 14, 5)],
+      [square(2), dot(17.5, 14, 4), rays([8, 11.5, 3], [7, 14, 3.5], [8, 16.5, 3])]][i],
+    hdf: (i) => [dot(14, 14, 4), ...[7, 10, 13].slice(0, i).map((r) => dot(14, 14, r, { fillOpacity: 0.25 }))],
+    halation: (i) => [dot(14, 14, 4), i > 0 && h('circle', { key: 'ring', cx: 14, cy: 14, r: 7 + i * 0.75, strokeWidth: 1.5 * i })],
+    grain: (i) => [square(2), ...SPECKS.slice(0, 4 * i).map(([x, y]) => dot(x, y, 0.5 + 0.3 * i))],
+    bw: (i) => [h('circle', { key: 'whole', cx: 14, cy: 14, r: 10 }), i > 0 && h('path', { key: 'half', d: 'M14 4a10 10 0 0 1 0 20z', fill: 'currentColor', stroke: 'none', fillOpacity: i === 1 ? 0.45 : 1 })],
+  };
+  const drawn = (id, i) => h('svg', { width: 28, height: 28, viewBox: '0 0 28 28', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', 'aria-hidden': true }, STEP[id](i));
   const alike = (a, b) => Math.abs(a / b - 1) < 0.005;
   // A tool's controls as tiles, each its name over what it is at. off dims one that has nothing to act on.
   const Knobs = ({ label, items, open, onPick }) => h('div', { className: 'knobs', role: 'group', 'aria-label': label }, items.map((it) => h('button', {
@@ -1673,7 +1692,7 @@
     // The tools' controls, a tile each: id, name, what it is at, and its menu (value, options, onChange) or its control (body).
     // Layout's change with its Style; Photo only has Export as alone.
     const stepped = (id, name, k, names, off) => {
-      const options = steps(DEFAULTS[k], names), value = off ? options[0].id : String(opts[k]);
+      const options = steps(DEFAULTS[k], names).map((o, i) => ({ ...o, glyph: drawn(id, i) })), value = off ? options[0].id : String(opts[k]);
       return { id, name, at: options.find((o) => o.id === value).label, off, value, options, onChange: (v) => { easeNext(); set(k, +v); } };
     };
     const shaped = (id, ratio, inner) => ({ id, label: id === 'off' ? 'Off' : id, glyph: h(Glyph, { ratio: id === 'off' ? ratio : id.split(':').reduce((a, b) => a / b), inner }) });
@@ -1709,7 +1728,7 @@
       ['halation', 'Halation', halation, setHalation, HALATIONS],
       ['grain', 'Grain', grain, setGrain, GRAINS],
       ['bw', 'B&W', bw, setBw, BWS, 'Black and white'],
-    ].map(([id, name, value, onChange, steps, full]) => ({ id, name, full, value, onChange, options: steps.map(([k, label]) => ({ id: k, label })), at: id === 'area' && finding ? 'Finding…' : steps.find(([k]) => k === value)[1], off: id === 'area' && blur === 'none' }));
+    ].map(([id, name, value, onChange, steps, full]) => ({ id, name, full, value, onChange, options: steps.map(([k, label], i) => ({ id: k, label, glyph: drawn(id, i) })), at: id === 'area' && finding ? 'Finding…' : steps.find(([k]) => k === value)[1], off: id === 'area' && blur === 'none' }));
     // Words to print (Settings' credit): typed, at most `max` characters, and empty prints nothing; Persian runs
     // right to left as it's typed. Clear sits in the field while it holds any; from the keyboard, focus goes back to it.
     // Credit's words, for a network (social) or none: empty is "@" for one, and a lone "@" is empty for none.
@@ -1786,7 +1805,7 @@
     // photo's own ratio is Original again, so it shows only while chosen. The box's way round is under the ratios, and beside
     // Custom's two sides.
     const deg = (v) => (v < 0 ? '−' : '') + Math.abs(v) + '°';
-    const ratios = pic ? [{ id: 'orig', label: 'Original' }].concat(presets.filter((r) => r.id === crop.ratio || !alike(r.value, pic.W / pic.H)).map((r) => ({ id: r.id, label: r.label })), [{ id: 'custom', label: 'Custom' }]) : [];
+    const ratios = pic ? [{ id: 'orig', label: 'Original', glyph: h(Glyph, { ratio: pic.W / pic.H }) }].concat(presets.filter((r) => r.id === crop.ratio || !alike(r.value, pic.W / pic.H)).map((r) => ({ id: r.id, label: r.label, glyph: h(Glyph, { ratio: r.value }) })), [{ id: 'custom', label: 'Custom', glyph: h(Ico, { name: 'pencil', size: 28 }) }]) : [];
     const ways = h(Seg, { label: 'Orientation', off: !turnable, value: way, onChange: turn, options: [{ id: 'tall', label: h(Way, { tall: true }) }, { id: 'wide', label: h(Way, {}) }] });
     const cropping = !pic ? [] : [
       { id: 'ratio', name: 'Ratio', at: crop.ratio === 'custom' && !customBad ? opts.custom.join(':') : ratios.find((r) => r.id === crop.ratio).label, value: crop.ratio, options: ratios, foot: ways, onChange: (id) => setCropTo(Object.assign({ ratio: id }, centre())) },
