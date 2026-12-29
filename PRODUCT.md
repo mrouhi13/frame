@@ -36,7 +36,7 @@ Three things together set Frame apart:
 ## Capabilities and Constraints
 
 **Tools:**
-- **Crop:** to the photo's own ratio, a fixed one (1:1, 4:5, 2:3, 9:16, or turned), or a custom W:H, typed or drawn by hand; turned a quarter at a time, mirrored, straightened (±45°), and its perspective corrected (vertical and horizontal, ±30°).
+- **Crop:** to the photo's own ratio, a fixed one (1:1, 4:5, 2:3, 9:16, or turned), or a custom W:H, typed or drawn by hand, and locked to hold while the box is resized; turned a quarter at a time, mirrored, straightened (±45°), and its perspective corrected (vertical and horizontal, ±30°).
 - **Frame:** the photo alone, or the print in its frame with its caption in two mono rows on the edges (Rows) on one of four papers (White, Slate, Sky, Mist), with four border widths and four corner sizes.
 - **Shape:** what is posted, asked once, in Layout. The frame's paper grows to exactly 1:1, 4:5, 3:4, 2:3 or 9:16, with the print centred on it. It adds paper only and never crops the photo.
 - **Details:** camera (alone, or with its settings), place and date, and a credit, each of which can be left off. The place, the photo's town (or street and town), is looked up from its GPS as it opens and printed with the date, "Leipzig · Dec 2026", in the formats chosen in Settings; the credit under it is the name set once in Settings, else the photo's own Artist or Copyright. Each takes any words, with a button that puts the photo's back. Every printed line stays one line: each field stops at what its line holds.

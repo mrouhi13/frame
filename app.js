@@ -1,5 +1,5 @@
 // Frame: the app screen, built from the GR III components (window.GR3) and its own shell (dock, sheet, notice).
-(globalThis.BUILD ||= []).push(96);
+(globalThis.BUILD ||= []).push(97);
 (function () {
   'use strict';
   // For a minute after a deploy the host can answer with files of two (seen twice, December 2026: a new app.js over the old
@@ -50,7 +50,7 @@
   const DETENTS = '(max-width: 559px), (max-width: 739px) and (orientation: portrait)';
 
   const DEFAULTS = {
-    border: 6, radius: F.K.radius, custom: ['4', '3'],
+    border: 6, radius: F.K.radius, custom: ['4', '3'], locked: false,
     show: { camera: true, settings: true },
     remove: 'all', format: 'jpeg', quality: 'high', appTheme: 'auto', hinted: false, compared: false, tapped: false, fit: 'off', paper: 'white',
     place: 'city', date: 'month', artist: '', social: 'none', counts: true,
@@ -121,6 +121,7 @@
       for (const k of ['border', 'radius']) if (!steps(DEFAULTS[k], []).some((o) => o.id === String(s[k]))) delete s[k];
       if (!['auto', 'dark', 'light'].includes(s.appTheme)) delete s.appTheme;
       if (!Array.isArray(s.custom) || s.custom.length !== 2 || !s.custom.every((v) => sideOf(v) > 0)) delete s.custom;
+      if (typeof s.locked !== 'boolean') delete s.locked;
       if (typeof s.show !== 'object') delete s.show;
       if (typeof s.counts !== 'boolean') delete s.counts;
       if (!['city', 'street'].includes(s.place)) delete s.place;
@@ -205,6 +206,8 @@
     // The Byline's: the photo's own date and credit put back, as if by magic.
     sparkles: 'M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2-2a2 2 0 0 1-2-2a2 2 0 0 1-2 2zm0-12a2 2 0 0 1 2 2a2 2 0 0 1 2-2a2 2 0 0 1-2-2a2 2 0 0 1-2 2zm-7 12a6 6 0 0 1 6-6a6 6 0 0 1-6-6a6 6 0 0 1-6 6a6 6 0 0 1 6 6z',
     wand: 'M6 21 21 6l-3-3L3 18l3 3|M15 6l3 3|M9 3a2 2 0 0 0 2 2a2 2 0 0 0-2 2a2 2 0 0 0-2-2a2 2 0 0 0 2-2|M19 13a2 2 0 0 0 2 2a2 2 0 0 0-2 2a2 2 0 0 0-2-2a2 2 0 0 0 2-2',
+    lock: 'M7 11h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2z|M11 16a1 1 0 1 0 2 0a1 1 0 1 0-2 0|M8 11V7a4 4 0 1 1 8 0v4',
+    'lock-open': 'M7 11h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2z|M11 16a1 1 0 1 0 2 0a1 1 0 1 0-2 0|M8 11V6a4 4 0 0 1 8 0',
     pencil: 'M4 20h4L18.5 9.5a2.828 2.828 0 1 0-4-4L4 16v4|M13.5 6.5l4 4',
     history: 'M12 8v4l2 2|M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5',
     alert: 'M12 9v4|M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636-2.87L13.637 3.59a1.914 1.914 0 0 0-3.274 0z|M12 16h.01',
@@ -1354,9 +1357,9 @@
       if (cropView && !near && !opts.hinted) set('hinted', true);
       if (grab.current && m.size === 1) {
         const [px, py] = toPhoto(e), [ax, ay] = grab.current;
-        // With Custom, the corner goes where the finger does, inside the photo, and the ratio's two sides follow it.
+        // With Custom, unless it is locked, the corner goes where the finger does, inside the photo, and the ratio's two sides follow it.
         let free = ratio;
-        if (crop.ratio === 'custom') {
+        if (crop.ratio === 'custom' && !opts.locked) {
           const sides = F.sidesOf(Math.max(1, Math.abs(F.clamp(px, 0, pic.W) - ax)), Math.max(1, Math.abs(F.clamp(py, 0, pic.H) - ay)));
           free = sides[0] / sides[1];
           set('custom', sides);
@@ -1816,10 +1819,12 @@
       { id: 'hz', name: 'Horizontal', full: 'Horizontal perspective', at: deg(pose.hz), body: ruler('Horizontal perspective') },
     ];
     // Custom's two sides, one field round a fixed colon. Coming to a side selects it, so typing replaces it; Enter or a colon
-    // typed in the width goes on to the height (iOS's number keys have neither: its arrows, or a tap, do).
+    // typed in the width goes on to the height (iOS's number keys have neither: its arrows, or a tap, do). Beside it, the lock:
+    // on, a dragged corner keeps the ratio.
     const customCard = { id: 'custom', name: 'Custom', side: ways, body: h(React.Fragment, null,
       h('div', { className: 'ratio gr-field' + (customBad ? ' gr-field--error' : ''), onFocus: (e) => { setTyping(true); e.target.select(); }, onBlur: (e) => setTyping(e.currentTarget.contains(e.relatedTarget)) },
         side(0, 'Ratio width', 'W'), h('span', { className: 'ratio__colon', 'aria-hidden': true }, ':'), side(1, 'Ratio height', 'H')),
+      h('button', { type: 'button', className: 'gr-icon-btn ratio-lock', 'aria-label': 'Lock ratio', title: 'Lock ratio', 'aria-pressed': opts.locked, onClick: () => set('locked', !opts.locked) }, h(Ico, { name: opts.locked ? 'lock' : 'lock-open' })),
       customBad && !typing && h('p', { id: 'ratio-error', className: 'gr-fineprint error', role: 'alert' }, 'Use two numbers above 0, like 4 and 3.')) };
     // A quarter turn to the left, or a flip across (how: F.repose's; three turns make a right one, a flip and two turns
     // an upside-down one), the box turning with the photo so it holds what it held, and Straighten and Perspective with
