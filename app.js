@@ -1,5 +1,5 @@
 // Frame: the app screen, built from the GR III components (window.GR3) and its own shell (dock, sheet, notice).
-(globalThis.BUILD ||= []).push(94);
+(globalThis.BUILD ||= []).push(95);
 (function () {
   'use strict';
   // For a minute after a deploy the host can answer with files of two (seen twice, December 2026: a new app.js over the old
@@ -1877,14 +1877,16 @@
             // Two halves, so a narrow photo breaks the line after the comma.
             h('span', null, h('span', null, 'Drag a corner to resize,'), ' ', h('span', null, 'or inside to move'))),
           // In Edit, once a filter is on: how to compare, until it has been done once; then what shows while it is held.
-          tab === 'edit' && !preview && h('div', { className: 'hint-pill compare-pill' + (before || (filtered && !opts.compared) ? '' : ' is-off'), 'aria-hidden': true }, before || opts.compared ? 'Before' : 'Hold to compare'),
+          tab === 'edit' && !preview && h('div', { className: 'hint-pill compare-pill' + (before || (filtered && !opts.compared && !finding) ? '' : ' is-off'), 'aria-hidden': true }, before || opts.compared ? 'Before' : 'Hold to compare'),
+          // While Blur area's subject is looked for, that it is, on the photo, as the tile's word alone is missed; the other pills there wait.
+          !cropView && !preview && h('div', { className: 'hint-pill' + (finding && !before && !editing ? '' : ' is-off'), 'aria-hidden': true }, h(G.Spinner, { size: 16 }), 'Finding the subject…'),
           // Over the caption, that a tap changes it: a field's quiet fill and a pencil, on the screen alone. A finger reaches the
           // canvas through it (onTap); it is a button for the keyboard and a screen reader.
           tab === 'frame' && look === 'frame' && !preview && !editing && L.lines.length > 0 && h('button', {
             type: 'button', className: 'caption-cue', 'aria-label': 'Edit the caption', onClick: () => edit(PARTS.find((id) => parts4[id].value.trim())),
             style: { '--pencil': F.PAPERS[opts.paper].bg, '--pencil-on': F.PAPERS[opts.paper].ink },
           }, h(Ico, { name: 'pencil', size: 12 })),
-          tab === 'frame' && look === 'frame' && !preview && h('div', { className: 'hint-pill' + (!opts.tapped && !editing ? '' : ' is-off'), 'aria-hidden': true }, (matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click') + ' to see it full screen'),
+          tab === 'frame' && look === 'frame' && !preview && h('div', { className: 'hint-pill' + (!opts.tapped && !editing && !finding ? '' : ' is-off'), 'aria-hidden': true }, (matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click') + ' to see it full screen'),
           // On the print, side by side: the last photo's filters, for a set, offered in Edit until this one has any of its
           // own; and Reset crop, once a pinch or a drag here changed the crop.
           !preview && !cropView && !editing && h('div', { className: 'crop-pills' },

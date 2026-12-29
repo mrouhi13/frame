@@ -444,6 +444,7 @@ In Straighten and Perspective the crop alone shows, as large as the stage allows
 ### Hint pill
 - **Style:** a pill over the photo's centre in the media set (`media-scrim`, `on-media` text).
 - **Purpose:** each explains one gesture until it has been done once. Crop's shows until the first drag, its arrow icon nudging the way a finger would. On a narrow photo the words wrap, and the icon takes a line of its own, centred above them. Layout's, "Tap to see it full screen", sits on the framed photo.
+- **At work:** while Blur area's subject is looked for, the pill holds a 16px spinner and "Finding the subject…", in Layout and Edit; the other hints wait. It fades as the result shows.
 
 ### Empty state
 - **Drawing:** the app icon's two corner marks in Faint Ink (24px, 4px round-capped strokes) at the corners of a 3:2 frame, at most 320px wide: an empty viewfinder. The title ("No photo yet"), the line under it ("Drag a JPEG, PNG or DNG here.": what opens, and that a drop anywhere on the window opens it; on a phone, which has nothing to drag, "A JPEG, PNG or DNG, from Photos or Files.") and Choose a photo sit centred inside. After Back, Continue with the photo's name (a small secondary button, cut to the frame's width) sits 12px under it.

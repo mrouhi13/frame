@@ -60,7 +60,7 @@
   (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
   SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
-(globalThis.BUILD ||= []).push(94); // the deploy it came with (app.js checks that all agree)
+(globalThis.BUILD ||= []).push(95); // the deploy it came with (app.js checks that all agree)
 (function (root) {
   'use strict';
 
