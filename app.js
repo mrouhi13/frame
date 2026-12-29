@@ -1,5 +1,5 @@
 // Frame: the app screen, built from the GR III components (window.GR3) and its own shell (dock, sheet, notice).
-(globalThis.BUILD ||= []).push(93);
+(globalThis.BUILD ||= []).push(94);
 (function () {
   'use strict';
   // For a minute after a deploy the host can answer with files of two (seen twice, December 2026: a new app.js over the old
@@ -486,7 +486,7 @@
   const Knobs = ({ label, items, open, onPick }) => h('div', { className: 'knobs', role: 'group', 'aria-label': label }, items.map((it) => h('button', {
     key: it.id, type: 'button', 'data-knob': it.id, className: 'knob' + (it.wide ? ' knob--wide' : ''), 'aria-label': (it.full || it.name) + ', ' + it.at, 'aria-disabled': it.off || undefined,
     'aria-haspopup': it.options ? 'menu' : undefined, 'aria-expanded': it.options ? open === it.id : undefined, onClick: (e) => it.off || onPick(it, e),
-  }, h('span', { className: 'knob__name' }, it.name), h('span', { className: 'knob__at' }, it.at), !it.act && h(Ico, { name: 'updown', size: 16 }))));
+  }, h('span', { className: 'knob__name' }, it.name), h('span', { className: 'knob__at' }, it.at, !it.act && h(Ico, { name: 'updown', size: 16 })))));
   // A tile's menu, over the photo by its tile: its choices, the chosen one ticked, each with its picture where it has one. A
   // choice, a tap elsewhere or Esc closes it. foot: what sits under them.
   function Menu({ at, label, value, options, foot, onChange, onClose }) {
@@ -1700,15 +1700,15 @@
       }) },
     ]);
     // Edit's filters, in the owner's order: id, name, value, its setter and its steps, the first of them none of it, and its
-    // whole name for a screen reader where that is longer. A new one is a line here. Last, what Motion blur blurs, dimmed while
+    // whole name for a screen reader where that is longer. A new one is a line here. Beside Motion blur, what it blurs, dimmed while
     // there is no blur.
     const looks = [
       ['blur', 'Motion blur', blur, setBlur, BLURS],
+      ['area', 'Blur area', area, setArea, [['all', 'All'], ['back', 'Background'], ['subject', 'Subject']]],
       ['hdf', 'Diffusion', hdf, setHdf, HDFS, 'Highlight diffusion'],
       ['halation', 'Halation', halation, setHalation, HALATIONS],
       ['grain', 'Grain', grain, setGrain, GRAINS],
-      ['bw', 'Black and white', bw, setBw, BWS],
-      ['area', 'Blur area', area, setArea, [['all', 'All'], ['back', 'Background'], ['subject', 'Subject']]],
+      ['bw', 'B&W', bw, setBw, BWS, 'Black and white'],
     ].map(([id, name, value, onChange, steps, full]) => ({ id, name, full, value, onChange, options: steps.map(([k, label]) => ({ id: k, label })), at: id === 'area' && finding ? 'Finding…' : steps.find(([k]) => k === value)[1], off: id === 'area' && blur === 'none' }));
     // Words to print (Settings' credit): typed, at most `max` characters, and empty prints nothing; Persian runs
     // right to left as it's typed. Clear sits in the field while it holds any; from the keyboard, focus goes back to it.
