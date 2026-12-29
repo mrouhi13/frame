@@ -1,5 +1,5 @@
 // Frame: the app screen, built from the GR III components (window.GR3) and its own shell (dock, sheet, notice).
-(globalThis.BUILD ||= []).push(97);
+(globalThis.BUILD ||= []).push(98);
 (function () {
   'use strict';
   // For a minute after a deploy the host can answer with files of two (seen twice, December 2026: a new app.js over the old
@@ -415,9 +415,11 @@
   // step it as a slider's. Its changes reach onChange once a frame. `off` dims it and takes no input.
   // Slices' is the same in whole steps (step 1): the strip follows the finger between them and settles on the step it is
   // nearest, `px` a unit apart, a number under each; a double tap goes back to `home`.
+  // `saved`, the value it opened at, is a dot on the strip that holds it for 8px of a drag, taken out of the drag's way, so
+  // every tenth beside it stays in reach.
   const PX = 8;
-  function Ruler({ label, value, max, min = -max, step = 0.1, px = PX, home = 0, unit = '°', onChange, onHold = () => {}, off }) {
-    const whole = step === 1, [slid, setSlid] = useState(null); // where a finger has the strip, between whole steps
+  function Ruler({ label, value, max, min = -max, step = 0.1, px = PX, home = 0, unit = '°', onChange, onHold = () => {}, off, saved }) {
+    const whole = step === 1, stick = whole || !saved ? 0 : 0.5, [slid, setSlid] = useState(null); // where a finger has the strip, between whole steps
     const drag = useRef(null), raf = useRef(0), next = useRef(value), tapped = useRef(0);
     const [held, setHeld] = useState(false);
     const send = (v) => {
@@ -439,9 +441,10 @@
       if (e.type === 'pointermove') {
         if (Math.abs(e.clientX - d.x) >= 4) d.moved = true;
         if (!d.moved) return;
-        const v = d.v - (e.clientX - d.x) / px;
+        const to = d.v + Math.sign(d.v - saved) * stick - (e.clientX - d.x) / px - saved;
+        const v = saved + (Math.abs(to) <= stick ? 0 : to - Math.sign(to) * stick);
         if (whole) setSlid(F.clamp(v, min, max));
-        return send(!whole && Math.abs(v) < 0.4 ? 0 : v); // a detent at 0
+        return send(!whole && v !== saved && Math.abs(v) < 0.4 ? 0 : v); // a detent at 0
       }
       drag.current = null;
       setSlid(null);
@@ -463,6 +466,7 @@
       ticks.push(h('line', { key: 't' + i, x1: x, x2: x, y1: major ? 0 : 3, y2: major ? 12 : 9, className: major ? 'ruler__major' : undefined }));
       if (major) ticks.push(h('text', { key: 'l' + i, x, y: 28 }, d < 0 ? '−' + -d : d));
     }
+    ticks.push(h('circle', { key: 'saved', cx: (saved - min) * px + 0.5, cy: 15.5, r: 2.5, className: 'ruler__saved' }));
     const shown = (value < 0 ? '−' : '') + Math.abs(value).toFixed(1).replace(/\.0$/, '') + unit;
     return h('div', {
       className: 'ruler' + (held ? ' is-held' : ''), role: 'slider', tabIndex: off ? undefined : 0, 'aria-disabled': off || undefined,
@@ -712,6 +716,8 @@
     const glowCache = useRef({}); // the photo's glow and halation (glows, below)
     if (!shotCache.current) shotCache.current = { key: '', cv: document.createElement('canvas') };
     const [knob, setKnob] = useState(null); // the tile whose menu, or whose control over the tiles, is open
+    const untouched = useRef(null); // what that control can change, as it was when it opened: its Cancel puts it back, its ruler marks it
+    const keepUntouched = () => { untouched.current = { pose, crop, slice, cols, custom: opts.custom, locked: opts.locked }; };
     const [mode, setMode] = useState('crop'); // Crop's: the box's ratio (crop), or the angle the ruler sets (a, v, hz)
     const [levelling, setLevelling] = useState(false); // a ruler held: the crop view's finer grid
     const easeNext = () => { ease.current = true; requestAnimationFrame(() => { ease.current = false; }); };
@@ -1489,31 +1495,37 @@
     // What a choice brings into its tool (a Style's groups, a mode's control) fades in where it stands; nothing moves.
     const enter = (sel) => still() || document.querySelectorAll(sel).forEach((n) => n.animate([{ opacity: 0, offset: 0 }], { duration: dur('base'), easing: curve('out') }));
     // A tile opens its menu, or its control over the tiles until its tick (a ruler, Custom's two sides: what a menu can't hold).
+    // Its Cancel, and Esc, put back what it changed (closeKnob's was); any other way out, a tab or Export, keeps it.
     // Rotate and Flip act at once. From the keyboard, focus goes in and comes back.
     const pickKnob = (it, e) => {
       if (it.act) return it.act();
       const angle = it.id in LIMIT;
       if (angle) easeNext();
+      if (!it.options) keepUntouched();
       ReactDOM.flushSync(() => { setKnob(it.id); if (angle) setMode(it.id); });
       if (!it.options) enter('.tool.is-current > *');
       if (!e.detail) document.querySelector(it.options ? '.menu [aria-checked="true"]' : '.tool.is-current :is(.ruler, input)').focus();
     };
-    const closeKnob = (e) => {
+    const closeKnob = (e, was) => {
       const id = knob === 'custom' ? 'ratio' : knob, card = !document.querySelector('.menu');
-      if (near) easeNext();
-      ReactDOM.flushSync(() => { setKnob(null); setMode('crop'); setTyping(false); if (customBad) set('custom', lastCustom.current); });
+      if (near || was) easeNext();
+      ReactDOM.flushSync(() => {
+        setKnob(null); setMode('crop'); setTyping(false);
+        if (was) { setPose(was.pose); setCrop(was.crop); setSlice(was.slice); set('custom', was.custom); set('locked', was.locked); } else if (customBad) set('custom', lastCustom.current);
+      });
       if (card) enter('.tool.is-current > *');
       if (e && !e.detail) document.querySelector('.tool.is-current [data-knob="' + id + '"]').focus();
     };
     // Custom goes on to its two sides; any other choice closes the menu.
     const chooseIn = (it) => (id, e) => {
-      if (id === 'custom') { ReactDOM.flushSync(() => setKnob('custom')); enter('.tool.is-current > *'); } else closeKnob(e);
+      if (id === 'custom') { keepUntouched(); ReactDOM.flushSync(() => setKnob('custom')); enter('.tool.is-current > *'); } else closeKnob(e);
       if (id !== it.value) it.onChange(id);
     };
-    // Esc closes what is open (off a tile, focus stays where it was).
+    // Esc closes what is open (off a tile, focus stays where it was), a control over the tiles as its Cancel does; under the
+    // sheet or in the preview it is theirs.
     useEffect(() => {
-      if (!knob) return;
-      const esc = (e) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); closeKnob({ detail: 0 }); } };
+      if (!knob || sheetOpen || preview) return;
+      const esc = (e) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); closeKnob({ detail: 0 }, document.querySelector('.menu') ? null : untouched.current); } };
       addEventListener('keydown', esc);
       return () => removeEventListener('keydown', esc);
     });
@@ -1718,7 +1730,7 @@
       { id: 'shape', name: 'Shape', at: shape || 'Off', value: shape || 'off', options: ['off'].concat(SHAPES.map((x) => x.join(':')).filter(offered)).map((id) => shaped(id, cropped.w / cols / cropped.h)),
         onChange: (id) => { easeNext(); setSlice((c) => Object.assign({}, c, { shape: id === 'off' ? '' : id, at: 0.5 })); } },
       { id: 'slices', name: 'Slices', at: String(cols), body: h(Ruler, {
-        label: 'Slices', unit: '', min: 2, max: 20, step: 1, px: 28, home: F.slicesFor(cropped.w / cropped.h), value: cols, onChange: (v) => setSlice((c) => Object.assign({}, c, { cols: v })),
+        label: 'Slices', unit: '', min: 2, max: 20, step: 1, px: 28, home: F.slicesFor(cropped.w / cropped.h), saved: untouched.current && untouched.current.cols, value: cols, onChange: (v) => setSlice((c) => Object.assign({}, c, { cols: v })),
       }) },
     ]);
     // Edit's filters, in the owner's order: id, name, value, its setter and its steps, the first of them none of it, and its
@@ -1802,7 +1814,7 @@
       if (crop.ratio === 'custom') { setCropTo(centre()); set('custom', [opts.custom[1], opts.custom[0]]); } else setCropTo(Object.assign({ portrait: v === 'tall' }, centre()));
     };
     const ruler = (label) => h(Ruler, {
-      key: mode, label, off: !warps, value: pose[mode], max: LIMIT[mode], onHold: setLevelling, onChange: (v) => setPose((p) => Object.assign({}, p, { [mode]: v })),
+      key: mode, label, off: !warps, value: pose[mode], saved: untouched.current ? untouched.current.pose[mode] : 0, max: LIMIT[mode], onHold: setLevelling, onChange: (v) => setPose((p) => Object.assign({}, p, { [mode]: v })),
     });
     // Crop's: the box's ratio, what turns the photo (at once), and its angles, each on the ruler. The preset that is the
     // photo's own ratio is Original again, so it shows only while chosen. The box's way round is under the ratios, and beside
@@ -1821,7 +1833,7 @@
     // Custom's two sides, one field round a fixed colon. Coming to a side selects it, so typing replaces it; Enter or a colon
     // typed in the width goes on to the height (iOS's number keys have neither: its arrows, or a tap, do). Beside it, the lock:
     // on, a dragged corner keeps the ratio.
-    const customCard = { id: 'custom', name: 'Custom', side: ways, body: h(React.Fragment, null,
+    const customCard = { id: 'custom', name: 'Custom', body: h(React.Fragment, null, ways,
       h('div', { className: 'ratio gr-field' + (customBad ? ' gr-field--error' : ''), onFocus: (e) => { setTyping(true); e.target.select(); }, onBlur: (e) => setTyping(e.currentTarget.contains(e.relatedTarget)) },
         side(0, 'Ratio width', 'W'), h('span', { className: 'ratio__colon', 'aria-hidden': true }, ':'), side(1, 'Ratio height', 'H')),
       h('button', { type: 'button', className: 'gr-icon-btn ratio-lock', 'aria-label': 'Lock ratio', title: 'Lock ratio', 'aria-pressed': opts.locked, onClick: () => set('locked', !opts.locked) }, h(Ico, { name: opts.locked ? 'lock' : 'lock-open' })),
@@ -1951,14 +1963,14 @@
         [['crop', cropping], ['frame', layout], ['edit', looks]].map(([id, items]) => {
           const it = tab === id && (knob === 'custom' ? customCard : items.find((c) => c.id === knob && c.body));
           return tool(id, it ? h('div', { key: it.id, className: 'card float', role: 'group', 'aria-label': it.full || it.name },
-            h('div', { className: 'open' }, h('div', { className: 'open__side' }, it.side), h('span', { className: 'open__name' }, it.full || it.name),
-              h('button', { type: 'button', className: 'open__done', 'aria-label': 'Done', title: 'Done', onClick: closeKnob }, h(Ico, { name: 'done', size: 22 }))),
+            h('div', { className: 'open' }, h('button', { type: 'button', className: 'gr-icon-btn open__cancel', 'aria-label': 'Cancel', title: 'Cancel', onClick: (e) => closeKnob(e, untouched.current) }, h(Ico, { name: 'close' })), h('span', { className: 'open__name' }, it.full || it.name),
+              h('button', { type: 'button', className: 'open__done', 'aria-label': 'Done', title: 'Done', onClick: (e) => closeKnob(e) }, h(Ico, { name: 'done', size: 22 }))),
             h('div', { className: 'open__body' }, it.body))
             : h(Knobs, { label: TOOLS.find((t) => t.id === id).label, items, open: knob, onPick: pickKnob }));
         }),
         // Its menu, outside the tool, whose edges would cut it.
         [cropping, layout, looks][TOOLS.findIndex((t) => t.id === tab)].filter((c) => c.id === knob && c.options).map((it) => h(Menu, {
-          key: it.id, at: it.id, label: it.full || it.name, value: it.value, options: it.options, foot: it.foot, onChange: chooseIn(it), onClose: closeKnob,
+          key: it.id, at: it.id, label: it.full || it.name, value: it.value, options: it.options, foot: it.foot, onChange: chooseIn(it), onClose: (e) => closeKnob(e),
         }))),
 
       // The tab bar: the tools in a floating pill, the current one an inverse pill with its name; then

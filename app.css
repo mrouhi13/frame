@@ -261,9 +261,11 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .card { box-sizing: border-box; height: 128px; padding: var(--space-6) var(--space-8) 0; border-radius: var(--radius-lg); }
 .open { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; height: 40px; }
 .open__name { font: 600 15px/20px var(--font-sans); }
-.open__side > .seg { width: 96px; }
-.open__side .gr-seg { height: var(--size-control); }
-.open__side .gr-seg__opt svg { display: block; margin: auto; }
+.open__cancel { margin: 2px; } /* its middle as far in as the tick's */
+/* Custom's way round, before its field, which keeps the middle. */
+.open__body > .seg { position: absolute; top: calc(50% - var(--size-control) / 2); right: calc(50% + 56px + var(--space-8)); width: 96px; }
+.open__body .gr-seg { height: var(--size-control); }
+.open__body .gr-seg__opt svg { display: block; margin: auto; }
 .open__done { appearance: none; position: relative; justify-self: end; display: grid; place-items: center; width: 40px; height: 40px; margin: 0; padding: 0; border: 0; border-radius: var(--radius-full); background: var(--inverse); color: var(--on-inverse); cursor: pointer; transition: scale 150ms var(--ease-out); }
 .open__done::after { content: ""; position: absolute; inset: -4px; }
 .open__done:active { scale: .95; }
@@ -346,6 +348,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .ruler__scale line { stroke: currentColor; stroke-width: 1; opacity: .45; }
 .ruler__scale .ruler__major { opacity: 1; }
 .ruler__scale text { fill: currentColor; font: 400 11px/1 var(--font-mono); text-anchor: middle; }
+.ruler__scale .ruler__saved { fill: var(--ink); }
 .ruler__mark { position: absolute; top: -2px; left: 50%; width: 2px; height: 16px; margin-left: -1px; border-radius: 1px; background: var(--ink); }
 
 /* Camera's three segments take what their words need, 4px from their edges rather than 12px, and share the rest:
