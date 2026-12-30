@@ -1,5 +1,5 @@
 // Frame: the app screen, built from the GR III components (window.GR3) and its own shell (dock, sheet, notice).
-(globalThis.BUILD ||= []).push(100);
+(globalThis.BUILD ||= []).push(101);
 (function () {
   'use strict';
   // For a minute after a deploy the host can answer with files of two (seen twice, December 2026: a new app.js over the old
@@ -417,8 +417,8 @@
   // `saved`, the value it opened at, is a dot on the strip that holds it for 8px of a drag, taken out of the drag's way, so
   // every tenth beside it stays in reach.
   const PX = 8;
-  function Ruler({ label, value, max, min = -max, step = 0.1, px = PX, home = 0, unit = '°', onChange, onHold = () => {}, off, saved }) {
-    const whole = step === 1, stick = whole || !saved ? 0 : 0.5, [slid, setSlid] = useState(null); // where a finger has the strip, between whole steps
+  function Ruler({ label, value, max, min = -max, step = 0.1, px = PX, home = 0, unit = '°', onChange, onHold = () => {}, off, saved = 0 }) {
+    const whole = step === 1, stick = !saved ? 0 : 0.5, [slid, setSlid] = useState(null); // where a finger has the strip, between whole steps
     const drag = useRef(null), raf = useRef(0), next = useRef(value), tapped = useRef(0);
     const [held, setHeld] = useState(false);
     const send = (v) => {
@@ -465,7 +465,7 @@
       ticks.push(h('line', { key: 't' + i, x1: x, x2: x, y1: major ? 0 : 3, y2: major ? 12 : 9, className: major ? 'ruler__major' : undefined }));
       if (major) ticks.push(h('text', { key: 'l' + i, x, y: 28 }, d < 0 ? '−' + -d : d));
     }
-    ticks.push(h('circle', { key: 'saved', cx: (saved - min) * px + 0.5, cy: 15.5, r: 2.5, className: 'ruler__saved' }));
+    if (!whole) ticks.push(h('circle', { key: 'saved', cx: (saved - min) * px + 0.5, cy: 15.5, r: 2.5, className: 'ruler__saved' }));
     const shown = (value < 0 ? '−' : '') + Math.abs(value).toFixed(1).replace(/\.0$/, '') + unit;
     return h('div', {
       className: 'ruler' + (held ? ' is-held' : ''), role: 'slider', tabIndex: off ? undefined : 0, 'aria-disabled': off || undefined,
@@ -508,9 +508,10 @@
   const drawn = (id, i) => h('svg', { width: 28, height: 28, viewBox: '0 0 28 28', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', 'aria-hidden': true }, STEP[id](i));
   const alike = (a, b) => Math.abs(a / b - 1) < 0.005;
   // A tool's controls as tiles, each its name over what it is at. off dims one that has nothing to act on.
-  // `side`: its few choices stand side by side on it instead, on a tile twice as wide.
+  // `side`: its few choices stand side by side on it instead, on a tile twice as wide. `strip`: its ruler lies on it, across the row.
   const Knobs = ({ label, items, open, onPick }) => h('div', { className: 'knobs', role: 'group', 'aria-label': label }, items.map((it) => it.side ? h('div', { key: it.id, className: 'knob knob--side' },
-    h('span', { className: 'knob__name', 'aria-hidden': true }, it.name), h(Seg, { label: it.name, value: it.value, onChange: it.onChange, options: it.side })) : h('button', {
+    h('span', { className: 'knob__name', 'aria-hidden': true }, it.name), h(Seg, { label: it.name, value: it.value, onChange: it.onChange, options: it.side })) : it.strip ? h('div', { key: it.id, className: 'knob knob--strip' },
+    h('span', { className: 'knob__name', 'aria-hidden': true }, it.name), h('span', { className: 'knob__at', 'aria-hidden': true }, it.at), it.strip) : h('button', {
     key: it.id, type: 'button', 'data-knob': it.id, className: 'knob', 'aria-label': (it.full || it.name) + ', ' + it.at, 'aria-disabled': it.off || undefined,
     'aria-haspopup': it.options ? 'menu' : undefined, 'aria-expanded': it.options ? open === it.id : undefined, onClick: (e) => it.off || onPick(it, e),
   }, h('span', { className: 'knob__name' }, it.name), h('span', { className: 'knob__at' }, it.at, !it.act && h(Ico, { name: 'updown', size: 16 })))));
@@ -718,7 +719,7 @@
     if (!shotCache.current) shotCache.current = { key: '', cv: document.createElement('canvas') };
     const [knob, setKnob] = useState(null); // the tile whose menu, or whose control over the tiles, is open
     const untouched = useRef(null); // what that control can change, as it was when it opened: its Cancel puts it back, its ruler marks it
-    const keepUntouched = () => { untouched.current = { pose, crop, slice, cols, custom: opts.custom, locked: opts.locked }; };
+    const keepUntouched = () => { untouched.current = { pose, crop, custom: opts.custom, locked: opts.locked }; };
     const [mode, setMode] = useState('crop'); // Crop's: the box's ratio (crop), or the angle the ruler sets (a, v, hz)
     const [levelling, setLevelling] = useState(false); // a ruler held: the crop view's finer grid
     const easeNext = () => { ease.current = true; requestAnimationFrame(() => { ease.current = false; }); };
@@ -1512,7 +1513,7 @@
       if (near || was) easeNext();
       ReactDOM.flushSync(() => {
         setKnob(null); setMode('crop'); setTyping(false);
-        if (was) { setPose(was.pose); setCrop(was.crop); setSlice(was.slice); set('custom', was.custom); set('locked', was.locked); } else if (customBad) set('custom', lastCustom.current);
+        if (was) { setPose(was.pose); setCrop(was.crop); set('custom', was.custom); set('locked', was.locked); } else if (customBad) set('custom', lastCustom.current);
       });
       if (card) enter('.tool.is-current > *');
       if (e && !e.detail) document.querySelector('.tool.is-current [data-knob="' + id + '"]').focus();
@@ -1729,8 +1730,8 @@
       // The photo alone, cut into columns side by side: a carousel's cut.
       { id: 'shape', name: 'Shape', at: shape || 'Off', value: shape || 'off', options: ['off'].concat(SHAPES.map((x) => x.join(':')).filter(offered)).map((id) => shaped(id, cropped.w / cols / cropped.h)),
         onChange: (id) => { easeNext(); setSlice((c) => Object.assign({}, c, { shape: id === 'off' ? '' : id, at: 0.5 })); } },
-      { id: 'slices', name: 'Slices', at: String(cols), body: h(Ruler, {
-        label: 'Slices', unit: '', min: 2, max: 20, step: 1, px: 28, home: F.slicesFor(cropped.w / cropped.h), saved: untouched.current && untouched.current.cols, value: cols, onChange: (v) => setSlice((c) => Object.assign({}, c, { cols: v })),
+      { id: 'slices', name: 'Slices', at: String(cols), strip: h(Ruler, {
+        label: 'Slices', unit: '', min: 2, max: 20, step: 1, px: 28, home: F.slicesFor(cropped.w / cropped.h), value: cols, onChange: (v) => setSlice((c) => Object.assign({}, c, { cols: v })),
       }) },
     ]);
     // Edit's filters, in the owner's order: id, name, value, its setter and its steps, the first of them none of it, and its
