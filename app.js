@@ -1,5 +1,5 @@
 // Frame: the app screen, built from the GR III components (window.GR3) and its own shell (dock, sheet, notice).
-(globalThis.BUILD ||= []).push(99);
+(globalThis.BUILD ||= []).push(100);
 (function () {
   'use strict';
   // For a minute after a deploy the host can answer with files of two (seen twice, December 2026: a new app.js over the old
@@ -193,8 +193,6 @@
     flip: 'M12 3v18|M16 7v10h5l-5-10z|M8 7v10H3l5-10z',
     // Reset angle: a tilted frame across a level line.
     angle: 'M4.1 8.6l13.7-2.9l2.1 9.7l-13.7 2.9z|M2 12h3|M19 12h3',
-    slices: 'M4 5h4v14H4z|M10 5h4v14h-4z|M16 5h4v14h-4z',
-    photo: 'M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z|M4 16l4.5-4.5l4 4l2.5-2.5l5 5|M15 8.5h.01',
     updown: 'M8 10l4-4l4 4|M8 14l4 4l4-4',
     done: 'M5 12.5l4.5 4.5L19 7.5',
     download: 'M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2|M7 11l5 5l5-5|M12 4v12',
@@ -510,8 +508,10 @@
   const drawn = (id, i) => h('svg', { width: 28, height: 28, viewBox: '0 0 28 28', fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', 'aria-hidden': true }, STEP[id](i));
   const alike = (a, b) => Math.abs(a / b - 1) < 0.005;
   // A tool's controls as tiles, each its name over what it is at. off dims one that has nothing to act on.
-  const Knobs = ({ label, items, open, onPick }) => h('div', { className: 'knobs', role: 'group', 'aria-label': label }, items.map((it) => h('button', {
-    key: it.id, type: 'button', 'data-knob': it.id, className: 'knob' + (it.wide ? ' knob--wide' : ''), 'aria-label': (it.full || it.name) + ', ' + it.at, 'aria-disabled': it.off || undefined,
+  // `side`: its few choices stand side by side on it instead, on a tile twice as wide.
+  const Knobs = ({ label, items, open, onPick }) => h('div', { className: 'knobs', role: 'group', 'aria-label': label }, items.map((it) => it.side ? h('div', { key: it.id, className: 'knob knob--side' },
+    h('span', { className: 'knob__name', 'aria-hidden': true }, it.name), h(Seg, { label: it.name, value: it.value, onChange: it.onChange, options: it.side })) : h('button', {
+    key: it.id, type: 'button', 'data-knob': it.id, className: 'knob', 'aria-label': (it.full || it.name) + ', ' + it.at, 'aria-disabled': it.off || undefined,
     'aria-haspopup': it.options ? 'menu' : undefined, 'aria-expanded': it.options ? open === it.id : undefined, onClick: (e) => it.off || onPick(it, e),
   }, h('span', { className: 'knob__name' }, it.name), h('span', { className: 'knob__at' }, it.at, !it.act && h(Ico, { name: 'updown', size: 16 })))));
   // A tile's menu, over the photo by its tile: its choices, the chosen one ticked, each with its picture where it has one. A
@@ -1712,10 +1712,9 @@
       return { id, name, at: options.find((o) => o.id === value).label, off, value, options, onChange: (v) => { easeNext(); set(k, +v); } };
     };
     const shaped = (id, ratio, inner) => ({ id, label: id === 'off' ? 'Off' : id, glyph: h(Glyph, { ratio: id === 'off' ? ratio : id.split(':').reduce((a, b) => a / b), inner }) });
-    const STYLES = [['frame', 'Frame', 'frame'], ['slice', 'Slice', 'slices'], ['none', 'Photo only', 'photo']].map(([id, label, icon]) => ({ id, label, glyph: h(Ico, { name: icon, size: 24 }) }));
     const layout = !photo ? [] : [
       // What the post is, its Style: called Export as, so it says what the choice does, and always in view.
-      { id: 'style', name: 'Export as', wide: true, at: STYLES.find((o) => o.id === look).label, value: look, options: STYLES, onChange: (v) => travel(() => setLook(v)) },
+      { id: 'style', name: 'Export as', value: look, side: [{ id: 'frame', label: 'Frame' }, { id: 'slice', label: 'Slice' }, { id: 'none', label: 'Photo only' }], onChange: (v) => travel(() => setLook(v)) },
     ].concat(look === 'none' ? [] : look === 'frame' ? [
       // Shape: what is posted. The paper grows to it, drawn as paper round the photo; Off follows the crop. Slices
       // have their own, each image drawn alone; Photo only is the crop itself, so it has none.
