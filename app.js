@@ -1,5 +1,5 @@
 // Frame: the app screen, built from the GR III components (window.GR3) and its own shell (dock, sheet, notice).
-(globalThis.BUILD ||= []).push(98);
+(globalThis.BUILD ||= []).push(99);
 (function () {
   'use strict';
   // For a minute after a deploy the host can answer with files of two (seen twice, December 2026: a new app.js over the old
@@ -275,7 +275,8 @@
       // Some phones' decoders reject a JPEG that desktops read (a Lightroom for Android export, say). Try once more
       // without its metadata (EXIF, thumbnail, XMP): the pixels and colour profile stay, the orientation is put back.
       const bare = !raw && F.cleanJPEG(bytes);
-      if (!bare) throw err;
+      // A DNG with no JPEG inside (an iPhone 13's, from another camera app) holds sensor data alone, which no browser draws.
+      if (!bare) throw !raw && /\.dng$/i.test(file.name) ? Object.assign(err, { note: 'This DNG has no preview inside. Convert it to JPEG first.' }) : err;
       URL.revokeObjectURL(url);
       url = URL.createObjectURL(new Blob([F.withOrientation(bare, e.Orientation)], { type: 'image/jpeg' }));
       img = new Image();
@@ -783,7 +784,7 @@
         if (was && !left) return kept.forget(); // a kept photo that no longer opens at launch is dropped quietly
         // The browser's own words, so a failure on a phone can be told apart from a file Frame doesn't open.
         const why = err && err.message ? ' The browser said: ' + String(err.message).slice(0, 140) : '';
-        if (shown.current === file) fail('Couldn’t open this photo.', 'Frame opens JPEG, PNG and DNG.' + why);
+        if (shown.current === file) fail('Couldn’t open this photo.', (err && err.note) || 'Frame opens JPEG, PNG and DNG.' + why);
       } finally {
         if (shown.current === file) setLoading('');
       }
