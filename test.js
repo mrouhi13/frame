@@ -178,6 +178,8 @@ assert.equal(F.fmtTime(new Date(2026, 0, 1, 0, 5)), '00:05');
 {
   const at = { road: 'Kreuzstraße', town: 'Leipzig' }, day = new Date(2026, 11, 2), all = { street: true, full: true };
   assert.equal(F.fmtWhere(at, day, {}, 44), 'Leipzig · Dec 2026');
+  for (const t of ['Leipzig • Dec 2026', 'Leipzig . Dec 2026', 'Leipzig ∙ Dec 2026', 'Leipzig · Dec 2026']) assert.equal(F.middot(t), 'Leipzig · Dec 2026');
+  assert.equal(F.middot('St. Gallen, 1.5 km'), 'St. Gallen, 1.5 km');
   assert.deepEqual([39, 38, 31, 30, 18, 17, 6].map((n) => F.fmtWhere(at, day, all, n)), ['Kreuzstraße, Leipzig · December 2, 2026', 'Kreuzstraße, Leipzig · Dec 2026',
     'Kreuzstraße, Leipzig · Dec 2026', 'Leipzig · December 2, 2026', 'Leipzig · Dec 2026', 'Leipzig', 'Leipzi']);
   assert.deepEqual([F.fmtWhere(null, day, {}, 44), F.fmtWhere(null, day, all, 44), F.fmtWhere(at, null, {}, 44), F.fmtWhere({ road: 'A1', town: '' }, null, {}, 44), F.fmtWhere(null, null, all, 44)],
