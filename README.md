@@ -15,8 +15,8 @@ It is made for an iPhone or iPad. In Safari, use Share → Add to Home Screen to
 - **Shape:** the frame's paper grows to 1:1, 4:5, 3:4, 2:3 or 9:16, so the whole print shows. The photo is never cropped.
 - **Details:** camera (alone, or with its exposure), place and date, and a credit under the photo. The place is the town the photo was taken in (or its street and town), from its location, printed with the date: "Leipzig · Dec 2026". Settings has the formats for both. The credit is the name you set once in Settings, or the photographer named in the photo. Each can be retyped. Each detail can be left off, and none ever runs onto a second line.
 - **Caption:** Rows, two mono rows on the frame's edges: the camera and the place with its date, then the exposure and the credit. Tap one on the frame to change it, reset it or remove it.
-- **Slices:** the photo alone, cut into 2 to 20 equal columns for a carousel, each 1:1, 4:5 or 3:4 if you choose.
-- **Photo only:** no frame and no slices: the photo alone, as cropped and edited; untouched, only its metadata is removed.
+- **Slices:** the photo alone, cut into up to 20 equal columns for a carousel, each 1:1, 4:5 or 3:4 if you choose.
+- **One slice:** no frame and no cuts: the photo alone, as cropped and edited; untouched, only its metadata is removed.
 - **Edit:** motion blur (Light, Medium or Heavy; of the whole photo, or of the background with the subject sharp), highlight diffusion (Light, Medium or Heavy: bright areas glow, as with Ricoh's HDF filter), halation (Light, Medium or Heavy: film's red-orange ring around bright lights), the photo in black and white (Soft or Hard contrast), and film grain (Light, Medium or Heavy), over the photo alone.
 - **Metadata:** see what the original carries, and remove all of it, or only its location, when you export.
 

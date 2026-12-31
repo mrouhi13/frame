@@ -1,5 +1,5 @@
 // Frame core: EXIF formatting, crop, layout, drawing and PNG encoding. No UI; used by app.js and test.js (Node).
-(globalThis.BUILD ||= []).push(101); // the deploy it came with (app.js checks that all agree)
+(globalThis.BUILD ||= []).push(102); // the deploy it came with (app.js checks that all agree)
 (function (root) {
   'use strict';
 

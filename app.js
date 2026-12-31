@@ -1,5 +1,5 @@
 // Frame: the app screen, built from the GR III components (window.GR3) and its own shell (dock, sheet, notice).
-(globalThis.BUILD ||= []).push(101);
+(globalThis.BUILD ||= []).push(102);
 (function () {
   'use strict';
   // For a minute after a deploy the host can answer with files of two (seen twice, December 2026: a new app.js over the old
@@ -612,8 +612,8 @@
     const [editing, setEditing] = useState(null); // the caption's part being typed in on the print: PARTS, or null
     const [crop, setCrop] = useState({ ratio: 'orig', portrait: false, zoom: 1, cx: 0, cy: 0 });
     const [pose, setPose] = useState(UPRIGHT); // the photo turned q quarter turns clockwise, then mirrored
-    const [look, setLook] = useState('frame'); // Style: 'frame' (the print in its frame), 'slice', or 'none' (Photo only: the photo alone)
-    const [slice, setSlice] = useState(SLICES); // while look is 'slice': its columns (2 to 20), each image's shape ('' for the crop's) and where they lie along the crop (0 to 1)
+    const [look, setLook] = useState('frame'); // Style: 'frame' (the print in its frame) or 'slice' (the photo alone, whole or cut)
+    const [slice, setSlice] = useState(SLICES); // while look is 'slice': its columns (1, the photo whole, to 20), each image's shape ('' for the crop's) and where they lie along the crop (0 to 1)
     const [area, setArea] = useState('all'); // what it blurs: 'all', 'back', everything but the subject, or 'subject', it alone
     const [found, setFound] = useState(null); // the last photo's subject: { id, cv }, its mask at the preview's size, white on it (cv null: none found)
     const [bw, setBw] = useState('off'); // Black and white (BWS), the photo whatever its Style
@@ -882,9 +882,10 @@
         // A photo shared from another app (sw.js) opens fresh, in place of the one left open.
         if (s && s.file) { kept.drop('shared'); return open(new File([s.file], s.name, { type: s.type }), null, filtersOf(was)); }
         if (!k || !k.file) return;
+        if (was && was.look === 'none') Object.assign(was, { look: 'slice', slice: Object.assign({}, SLICES, { cols: 1 }) }); // Photo only, a Style until December 2026
         const ok = was && was.crop && Number.isFinite(was.crop.cx) && Number.isFinite(was.crop.zoom) && ['orig', 'custom'].concat(F.ratios(was.crop.portrait).map((r) => r.id)).includes(was.crop.ratio)
           && was.pose && [0, 1, 2, 3].includes(was.pose.q) && Object.keys(LIMIT).every((k) => was.pose[k] == null || (Number.isFinite(was.pose[k]) && Math.abs(was.pose[k]) <= LIMIT[k]))
-          && ['frame', 'slice', 'none'].includes(was.look) && was.slice && (was.slice.cols === 0 || (was.slice.cols >= 2 && was.slice.cols <= 20))
+          && ['frame', 'slice'].includes(was.look) && was.slice && (was.slice.cols === 0 || (was.slice.cols >= 1 && was.slice.cols <= 20))
           && (!was.slice.shape || SHAPES.some((x) => x.join(':') === was.slice.shape)) && (was.slice.at == null || (was.slice.at >= 0 && was.slice.at <= 1))
           && (was.blur == null || BLURS.some(([id]) => id === was.blur)) && [undefined, 'all', 'back', 'subject'].includes(was.area)
           && (was.hdf == null || HDFS.some(([id]) => id === was.hdf)) && (was.halation == null || HALATIONS.some(([id]) => id === was.halation))
@@ -1011,8 +1012,8 @@
         logo: editing ? null : logo,
       }, opts.radius, fit === 'off' ? null : fit.split(':').map(Number))
       : F.layout(rect, 0, {}));
-    // Slices cut the photo alone into columns.
-    const parts = photo && look === 'slice' ? F.sliceRects(rect, cols, 1) : null;
+    // Slices cut the photo alone into columns; one is the photo alone, whole.
+    const parts = photo && look === 'slice' && cols > 1 ? F.sliceRects(rect, cols, 1) : null;
     const sliced = !!parts;
     // Nothing around the photo (a frame with no border, details or Fit): the output is the photo alone.
     const bare = !!L && !sliced && L.W === rect.w && L.H === rect.h;
@@ -1715,8 +1716,8 @@
     const shaped = (id, ratio, inner) => ({ id, label: id === 'off' ? 'Off' : id, glyph: h(Glyph, { ratio: id === 'off' ? ratio : id.split(':').reduce((a, b) => a / b), inner }) });
     const layout = !photo ? [] : [
       // What the post is, its Style: called Export as, so it says what the choice does, and always in view.
-      { id: 'style', name: 'Export as', value: look, side: [{ id: 'frame', label: 'Frame' }, { id: 'slice', label: 'Slice' }, { id: 'none', label: 'Photo only' }], onChange: (v) => travel(() => setLook(v)) },
-    ].concat(look === 'none' ? [] : look === 'frame' ? [
+      { id: 'style', name: 'Export as', value: look, side: [{ id: 'frame', label: 'Frame' }, { id: 'slice', label: 'Slice' }], onChange: (v) => travel(() => setLook(v)) },
+    ].concat(look === 'frame' ? [
       // Shape: what is posted. The paper grows to it, drawn as paper round the photo; Off follows the crop. Slices
       // have their own, each image drawn alone; Photo only is the crop itself, so it has none.
       { id: 'shape', name: 'Shape', at: fit === 'off' ? 'Off' : fit, value: fit, options: FITS.filter(offered).map((id) => shaped(id, rect.w / rect.h, rect.w / rect.h)), onChange: (id) => { easeNext(); set('fit', id); } },
@@ -1731,7 +1732,7 @@
       { id: 'shape', name: 'Shape', at: shape || 'Off', value: shape || 'off', options: ['off'].concat(SHAPES.map((x) => x.join(':')).filter(offered)).map((id) => shaped(id, cropped.w / cols / cropped.h)),
         onChange: (id) => { easeNext(); setSlice((c) => Object.assign({}, c, { shape: id === 'off' ? '' : id, at: 0.5 })); } },
       { id: 'slices', name: 'Slices', at: String(cols), strip: h(Ruler, {
-        label: 'Slices', unit: '', min: 2, max: 20, step: 1, px: 28, home: F.slicesFor(cropped.w / cropped.h), value: cols, onChange: (v) => setSlice((c) => Object.assign({}, c, { cols: v })),
+        label: 'Slices', unit: '', min: 1, max: 20, step: 1, px: 28, home: F.slicesFor(cropped.w / cropped.h), value: cols, onChange: (v) => setSlice((c) => Object.assign({}, c, { cols: v })),
       }) },
     ]);
     // Edit's filters, in the owner's order: id, name, value, its setter and its steps, the first of them none of it, and its

@@ -5,7 +5,7 @@ import { TABLE } from './count.js';
 
 const DAY = 864e5, iso = (t) => new Date(t).toISOString().slice(0, 10), plus = (day, n) => iso(Date.parse(day) + n * DAY);
 const DEVICES = { iphone: 'iPhone', ipad: 'iPad', android: 'Android', mac: 'Mac', windows: 'Windows', other: 'Other' };
-const STYLES = { frame: 'Frame', slice: 'Slice', none: 'Photo only' };
+const STYLES = { frame: 'Frame', slice: 'Slice', none: 'Photo only' }; // Photo only: a Style until December 2026, now one slice
 const FILTERS = { bw: 'Black and white', blur: 'Motion blur', hdf: 'Diffusion', halation: 'Halation', grain: 'Grain' };
 const STEPS = [['light', 'soft'], ['medium'], ['heavy', 'hard']]; // black and white has two
 const ENOUGH = 20; // people or exports: under it a share or a change says nothing yet
