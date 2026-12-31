@@ -1,7 +1,7 @@
 // The photo's subject, found on the device by U²-Net-p (vendor/u2netp.onnx) on ONNX Runtime's WebAssembly (vendor/ort): for
 // Motion blur's Background. Loaded at its first use only (some 8 MB compressed), so it isn't in sw.js's FILES. The page calls
 // Subject.find(); this same file is its worker, so the page keeps moving, ended after each photo, as iOS needs its memory.
-(globalThis.BUILD ||= []).push(102); // the deploy it came with (app.js checks that all agree)
+(globalThis.BUILD ||= []).push(103); // the deploy it came with (app.js checks that all agree)
 (function (root) {
   'use strict';
   const N = 320; // the model's side

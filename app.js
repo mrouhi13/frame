@@ -1,5 +1,5 @@
 // Frame: the app screen, built from the GR III components (window.GR3) and its own shell (dock, sheet, notice).
-(globalThis.BUILD ||= []).push(102);
+(globalThis.BUILD ||= []).push(103);
 (function () {
   'use strict';
   // For a minute after a deploy the host can answer with files of two (seen twice, December 2026: a new app.js over the old
@@ -995,7 +995,7 @@
     // for this photo alone.
     const credit = opts.artist.trim(), social = opts.social !== 'none'; // a lone @ is a handle still to come
     const where = (at) => (photo ? F.fmtWhere(at, date, { street: opts.place === 'street', full: opts.date === 'full' }, lim.place) : '');
-    const placeOwn = where(spot), place = placeEdit != null ? placeEdit : placeOwn, unnamed = photo && photo.gps && !spot && !locating;
+    const placeOwn = where(spot), place = placeEdit != null ? F.middot(placeEdit) : placeOwn, unnamed = photo && photo.gps && !spot && !locating;
     const lineOwn = photo ? F.wordsTo(credit && credit !== '@' ? credit : photo.artist, lim.line) : '';
     const line = lineEdit != null ? lineEdit : lineOwn;
     // Your @handle's logo, in place of its @ in the byline, while the line holds the one letter more it takes.
@@ -1795,7 +1795,11 @@
           key: id, name: id, className: 'type__part type__part--' + id, 'aria-label': parts4[id].label[0].toUpperCase() + parts4[id].label.slice(1), placeholder: 'Add ' + parts4[id].label, value: parts4[id].value,
           enterKeyHint: 'done', autoComplete: 'off', autoCorrect: 'off', spellCheck: false, dir: 'auto',
           onFocus: () => setEditing(id), onKeyDown: (e) => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); end(); } },
-          onChange: (e) => parts4[id].set(within(e.target.value, parts4[id].value, parts4[id].max)),
+          onChange: (e) => {
+            const el = e.target, at = el.selectionStart, v = id === 'place' ? F.middot(el.value) : el.value;
+            if (v !== el.value) { el.value = v; el.setSelectionRange(at, at); } // here, or React's own change sends the caret to the end
+            parts4[id].set(within(v, parts4[id].value, parts4[id].max));
+          },
         })),
         h('div', { className: 'type-tools' },
           p.value && Array.from(p.value).length >= p.max && h('p', { className: 'gr-fineprint' }, 'Its line on the frame holds ' + p.max + ' letters.'),

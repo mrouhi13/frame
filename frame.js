@@ -1,5 +1,5 @@
 // Frame core: EXIF formatting, crop, layout, drawing and PNG encoding. No UI; used by app.js and test.js (Node).
-(globalThis.BUILD ||= []).push(102); // the deploy it came with (app.js checks that all agree)
+(globalThis.BUILD ||= []).push(103); // the deploy it came with (app.js checks that all agree)
 (function (root) {
   'use strict';
 
@@ -46,6 +46,9 @@
   const fmtTime = (d) => p2(d.getHours()) + ':' + p2(d.getMinutes());
   // The day it was taken, as the print says it: "December 2, 2026" (the Date field's first words, which it can change).
   const fmtWhen = (d) => MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear();
+  // A dot typed between a place and its day, as fmtWhere's: a keyboard's own (iOS's •) is another, larger character, and a full
+  // stop between spaces is meant for it. One letter for one, so a caret keeps its place.
+  const middot = (t) => t.replace(/[•‧∙⋅●・･⸱\u0387]/g, '·').replace(/(\s)\.(?=\s)/g, '$1·');
   // The line of a photo's place and day, either of them missing: "Leipzig · Dec 2026", or with the street, or the whole day
   // (`as`: { street, full }, Settings' Place and Date). In `max` letters: what doesn't fit goes to its shorter form, then the
   // day goes. spot: { road, town }, as OpenStreetMap names them.
@@ -1430,5 +1433,5 @@
     return out;
   }
 
-  root.Frame = { MONO, smoothRect, str, fmtCamera, fmtArtist, fmtSettings, fmtDate, fmtTime, fmtWhen, fmtWhere, taken, ratios, ratioName, cropRect, clamp, turn, unturn, warp, rotation, angles, repose, project, invert, lines, level, layout, limits, LOGOS, wordsTo, draw, BLUR, blurFor, streak, streakAll, HDF, glowOf, diffusion, HALATION, halationOf, halation, BW, bwTone, bwOver, GRAIN, grainFor, grainNoise, gl, correct, closeUp, jpegICC, pngICC, iccName, cleanJPEG, withExif, rawPreview, withOrientation, crc32, encodePNG, exportImage, output, MARK, slicesFor, sidesOf, sliceRects, fit, K, PAPERS };
+  root.Frame = { MONO, smoothRect, str, fmtCamera, fmtArtist, fmtSettings, fmtDate, fmtTime, fmtWhen, fmtWhere, middot, taken, ratios, ratioName, cropRect, clamp, turn, unturn, warp, rotation, angles, repose, project, invert, lines, level, layout, limits, LOGOS, wordsTo, draw, BLUR, blurFor, streak, streakAll, HDF, glowOf, diffusion, HALATION, halationOf, halation, BW, bwTone, bwOver, GRAIN, grainFor, grainNoise, gl, correct, closeUp, jpegICC, pngICC, iccName, cleanJPEG, withExif, rawPreview, withOrientation, crc32, encodePNG, exportImage, output, MARK, slicesFor, sidesOf, sliceRects, fit, K, PAPERS };
 })(typeof window !== 'undefined' ? window : globalThis);
